@@ -1,3 +1,79 @@
-# Agents Weather
+<div align="center">
 
-Yet to write
+<img src="assets/atmos-natural-logo.svg" alt="Atmos Logo" width="420" />
+
+### Autonomous Multi-Metric Weather & AQI Forecasting System
+
+[![Project Status](https://img.shields.io/badge/status-active--development-orange?style=for-the-badge)](https://github.com/cmd-HMN/atmos-forecast)
+[![Python Version](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
+[![Package Manager](https://img.shields.io/badge/managed%20by-uv-DE5FE9?style=for-the-badge&logo=uv&logoColor=white)](https://github.com/astral-sh/uv)
+[![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F?style=for-the-badge)](https://github.com/langchain-ai/langgraph)
+[![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699?style=for-the-badge)](https://www.hopsworks.ai)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
+
+<br/>
+
+**atmos** is an end-to-end machine learning system that predicts six weather and air-quality metrics 24 hours ahead, guided by an autonomous LangGraph agent reasoning layer.
+
+[Quick Start](#quick-start) • [Timeline](#timeline)
+
+</div>
+
+---
+
+## Quick Start
+
+### 1. Prerequisites
+- Python `>= 3.12`
+- [uv](https://github.com/astral-sh/uv) (recommended) or `pip`
+
+### 2. Installation
+
+Clone the repository and install dependencies:
+
+```bash
+git clone git@github.com:cmd-HMN/atmos-forecast.git
+cd atmos-forecast
+
+# Create virtual environment and sync dependencies with uv
+uv sync
+```
+
+### 3. Configure Credentials
+
+*(To be configured)*
+
+### 4. Running Locally
+
+```bash
+# Run hourly ingestion step
+uv run python -m atmos.features.ingest
+
+# Trigger model training benchmark
+uv run python -m atmos.models.train
+
+# Launch agent cycle
+uv run python -m atmos.agents.graph
+```
+
+---
+
+<details>
+<summary><b>Timeline</b></summary>
+
+<!-- TIMELINE:START -->
+<!-- TIMELINE:END -->
+
+</details>
+
+---
+
+## License
+
+Distributed under the MIT License. See [LICENSE](LICENSE) for details.
+
+---
+
+<div align="center">
+<sub>Crafted for 10Pearls SHINE Internship Cohort 10 (2026).</sub>
+</div>
