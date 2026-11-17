@@ -111,3 +111,7 @@ tensorboard/
 # OS
 .DS_Store
 Thumbs.db
+
+
+# include these files in the repo
+!dataset/**/*.csv
