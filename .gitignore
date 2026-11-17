@@ -62,3 +62,56 @@ venv.bak/
 
 # Project desc
 d.txt
+
+# Jupyter
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+**/.ipynb_checkpoints
+.jupyter/
+*.nbconvert.ipynb
+
+
+# Secrets
+.env.*
+*.key
+secrets.json
+
+# Data
+datasets/
+*.csv
+*.parquet
+*.feather
+*.h5
+*.hdf5
+
+# Models and artifacts
+models/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.pkl
+*.joblib
+*.safetensors
+
+# Experiment tracking / logs
+logs/
+runs/
+wandb/
+mlruns/
+lightning_logs/
+tensorboard/
+*.log
+
+# Caches
+.mypy_cache/
+.ruff_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+
+# include these files in the repo
+!dataset/**/*.csv
