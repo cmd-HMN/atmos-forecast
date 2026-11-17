@@ -1,0 +1,43 @@
+name: Fetch Previous Day History
+
+"on":
+    schedule:
+        - cron: "0 0 * * *"
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+jobs:
+    fetch-history:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: "3.12"
+
+            - name: Install uv
+              uses: astral-sh/setup-uv@v5
+
+            - name: Run fetch script
+              run: |
+                  chmod +x ./scripts/prev_day.sh
+                  ./scripts/prev_day.sh
+
+            - name: Upload dataset artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: daily-dataset
+                  path: dataset/raw/
+                  if-no-files-found: warn
+
+            - name: Commit and push dataset
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git add -f dataset/raw/
+                  git diff --cached --quiet || (git commit -m "chore(data): auto-fetch previous day weather data [skip ci]" && git push)

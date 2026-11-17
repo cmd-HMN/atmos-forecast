@@ -16,9 +16,8 @@ START = "<!-- TIMELINE:START -->"
 END = "<!-- TIMELINE:END -->"
 
 
-ENTRY_RE = re.compile(
-    r"^- \[(\d{4}-\d{2}-\d{2})\]\((https://github\.com/[^)]+/commit/([0-9a-fA-F]+))\) - (.*)$"
-)
+ENTRY_RE = re.compile(r"^- \[(\d{4}-\d{2}-\d{2})\]\((https://github\.com/[^)]+/commit/([0-9a-fA-F]+))\) - (.*)$")
+
 
 def get_git_fallback(format_str: str) -> str:
     try:
