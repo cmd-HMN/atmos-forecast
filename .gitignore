@@ -77,7 +77,6 @@ d.txt
 secrets.json
 
 # Data
-dataset/
 datasets/
 *.csv
 *.parquet
