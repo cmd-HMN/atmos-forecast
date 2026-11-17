@@ -1,9 +1,11 @@
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-import logging
 from pathlib import Path
 from typing import Any
+
 import pandas as pd
+
 from data.core.config import get_api_key, load_config
 from data.core.exceptions import DataValidationError
 from data.core.http import _common_params, _get, _reverse_name
@@ -12,11 +14,13 @@ from data.storage.paths import append_live_csv, get_live_path
 
 logger = logging.getLogger(__name__)
 
+
 def _validate_live_payload(w: dict, a: dict) -> None:
     if "current" not in w:
-        raise DataValidationError("Missing current field in weather response")
+        raise DataValidationError("Missing current field in weather")
     if "current" not in a:
-        raise DataValidationError("Missing current field in air quality response")
+        raise DataValidationError("Missing current field in air quality")
+
 
 def _extract_rain_prob(w_data: dict) -> float | None:
     try:
@@ -26,13 +30,15 @@ def _extract_rain_prob(w_data: dict) -> float | None:
             return float(probs[0])
     except Exception as e:
         logger.warning(f"Failed to parse rain_prob: {e}")
-    logger.warning("Optional rain_prob source missing or empty, degrading gracefully")
+    logger.warning("Optional rain_prob source missing, degrading gracefully")
     return None
+
 
 def _warn_nan_share(df: pd.DataFrame) -> None:
     for col, share in df.isna().mean().items():
         if share > 0.0:
             logger.warning(f"Live data '{col}' NaN share: {share:.2%}")
+
 
 def _build_live_record(w: dict, a: dict, lat: float, lon: float, name: str) -> dict:
     cw, ca = w["current"], a["current"]
@@ -55,17 +61,20 @@ def _build_live_record(w: dict, a: dict, lat: float, lon: float, name: str) -> d
         "pm10": ca.get("pm10"),
     }
 
+
 def _live_params(lat: float, lon: float, tz: str, key: str) -> tuple[dict[str, Any], dict[str, Any]]:
     base = {**_common_params(lat, lon, tz, key), "timeformat": "unixtime"}
+    w_curr = "temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,rain,uv_index"
     w_params = {
         **base,
-        "current": "temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,rain,uv_index",
+        "current": w_curr,
         "hourly": "precipitation_probability",
         "forecast_hours": 1,
         "wind_speed_unit": "ms",
     }
     a_params = {**base, "current": "us_aqi,pm2_5,pm10"}
     return w_params, a_params
+
 
 def fetch_live(
     lat: float,
@@ -91,6 +100,7 @@ def fetch_live(
         return append_live_csv(df, out_path)
     return df
 
+
 def run_live(
     lat: float | None = None,
     lon: float | None = None,
@@ -105,7 +115,9 @@ def run_live(
         name = _reverse_name(u_lat, u_lon)
         path = get_live_path(name)
         return fetch_live(
-            u_lat, u_lon, u_tz,
+            u_lat,
+            u_lon,
+            u_tz,
             api_base=cfg["api"]["forecast_base"],
             aq_base=cfg["api"]["aq_base"],
             key=get_api_key(),

@@ -12,7 +12,8 @@ def _get_file_handler(level: int) -> logging.FileHandler:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     fh = logging.FileHandler(LOG_DIR / "data.log", encoding="utf-8")
     fh.setLevel(level)
-    fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    fmt = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+    fh.setFormatter(logging.Formatter(fmt))
     return fh
 
 

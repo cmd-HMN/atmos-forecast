@@ -10,8 +10,8 @@ logger = logging.getLogger(__name__)
 
 
 def _format_name(name: str) -> str:
-    cleaned = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in name.strip().lower())
-    return cleaned or "unknown"
+    chars = [c if c.isalnum() or c in ("-", "_") else "_" for c in name.strip().lower()]
+    return "".join(chars) or "unknown"
 
 
 def get_history_path(name: str, start: str, end: str, base_dir: Path | None = None) -> Path:
@@ -58,7 +58,8 @@ def append_live_csv(df: pd.DataFrame, path: Path) -> pd.DataFrame:
         logger.info(f"Updated live data: {len(combined)} rows at {path}")
         return combined
     except Exception as e:
-        raise DataValidationError(f"Failed to append live CSV {path}: {e}") from e
+        msg = f"Failed to append live CSV {path}: {e}"
+        raise DataValidationError(msg) from e
 
 
 def append_today_csv(df: pd.DataFrame, path: Path) -> pd.DataFrame:
@@ -75,4 +76,5 @@ def append_today_csv(df: pd.DataFrame, path: Path) -> pd.DataFrame:
         logger.info(f"Updated today data: {len(combined)} rows at {path}")
         return combined
     except Exception as e:
-        raise DataValidationError(f"Failed to update today CSV {path}: {e}") from e
+        msg = f"Failed to update today CSV {path}: {e}"
+        raise DataValidationError(msg) from e
