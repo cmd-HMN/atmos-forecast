@@ -1,11 +1,14 @@
 from functools import lru_cache
 from typing import Any
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
+
 from data.core.exceptions import DataFetchError
 
 __all__ = ["_common_params", "_get", "_reverse_name"]
+
 
 def _build_session() -> requests.Session:
     s = requests.Session()
@@ -20,16 +23,17 @@ def _build_session() -> requests.Session:
     s.mount("https://", adapter)
     return s
 
+
 _SESSION = _build_session()
+
 
 def _sanitize_url(url: str, params: dict[str, Any] | None) -> str:
     cleaned = {k: v for k, v in (params or {}).items() if k != "apikey"}
     req = requests.Request("GET", url, params=cleaned)
     return req.prepare().url or url
 
-def _common_params(
-    lat: float, lon: float, tz: str, key: str = ""
-) -> dict[str, Any]:
+
+def _common_params(lat: float, lon: float, tz: str, key: str = "") -> dict[str, Any]:
     params: dict[str, Any] = {
         "latitude": float(lat),
         "longitude": float(lon),
@@ -39,9 +43,8 @@ def _common_params(
         params["apikey"] = key
     return params
 
-def _get(
-    url: str, params: dict[str, Any] | None = None, timeout: int = 15
-) -> dict[str, Any]:
+
+def _get(url: str, params: dict[str, Any] | None = None, timeout: int = 15) -> dict[str, Any]:
     try:
         r = _SESSION.get(url, params=params, timeout=timeout)
         r.raise_for_status()
@@ -50,6 +53,7 @@ def _get(
         safe_url = _sanitize_url(url, params)
         msg = f"HTTP request failed for {safe_url}: {err}"
         raise DataFetchError(msg) from err
+
 
 def _extract_name(addr: dict[str, Any], raw: dict[str, Any]) -> str:
     name = (
@@ -64,12 +68,15 @@ def _extract_name(addr: dict[str, Any], raw: dict[str, Any]) -> str:
         name = name[:-9]
     return str(name) if name else "unknown"
 
+
 @lru_cache(maxsize=256)
 def _reverse_name(lat: float, lon: float) -> str:
     url = "https://nominatim.openstreetmap.org/reverse"
     params = {
-        "lat": float(lat), "lon": float(lon),
-        "format": "jsonv2", "zoom": 10,
+        "lat": float(lat),
+        "lon": float(lon),
+        "format": "jsonv2",
+        "zoom": 10,
     }
     headers = {"User-Agent": "atmos-weather/1.0", "Accept-Language": "en"}
     try:

@@ -1,13 +1,16 @@
 import argparse
 from collections.abc import Sequence
+
 from data.core.log import setup_logging
 from data.fetchers.history import run_history
 from data.fetchers.live import run_live
+
 
 def _add_shared_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--lat", type=float, default=None)
     parser.add_argument("--lon", type=float, default=None)
     parser.add_argument("--tz", type=str, default=None)
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="data")
@@ -21,11 +24,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_shared_args(l_parser)
     return parser
 
+
 def _dispatch(args: argparse.Namespace) -> None:
     if args.command == "history":
         run_history(
-            lat=args.lat, lon=args.lon, tz=args.tz,
-            start=args.start, end=args.end, years=args.years,
+            lat=args.lat,
+            lon=args.lon,
+            tz=args.tz,
+            start=args.start,
+            end=args.end,
+            years=args.years,
         )
     elif args.command == "live":
         run_live(lat=args.lat, lon=args.lon, tz=args.tz)
@@ -33,10 +41,12 @@ def _dispatch(args: argparse.Namespace) -> None:
         run_history()
         run_live()
 
+
 def cli(argv: Sequence[str] | None = None) -> None:
     setup_logging()
     parser = build_parser()
     args = parser.parse_args(argv)
     _dispatch(args)
+
 
 cli_main = cli

@@ -1,21 +1,20 @@
 import logging
 from pathlib import Path
+
 import pandas as pd
+
 from data.core.config import PROJECT_ROOT
 from data.core.exceptions import DataValidationError
 
 logger = logging.getLogger(__name__)
 
+
 def _format_name(name: str) -> str:
-    chars = [
-        c if c.isalnum() or c in ("-", "_") else "_"
-        for c in name.strip().lower()
-    ]
+    chars = [c if c.isalnum() or c in ("-", "_") else "_" for c in name.strip().lower()]
     return "".join(chars) or "unknown"
 
-def get_history_path(
-    name: str, start: str, end: str, base_dir: Path | None = None
-) -> Path:
+
+def get_history_path(name: str, start: str, end: str, base_dir: Path | None = None) -> Path:
     folder = (base_dir or (PROJECT_ROOT / "dataset")) / "raw"
     folder.mkdir(parents=True, exist_ok=True)
     slug = _format_name(name)
@@ -24,11 +23,13 @@ def get_history_path(
     e_tag = end[:10] if same_m else end[:7]
     return folder / f"{slug}_hourly_{s_tag}_{e_tag}.csv"
 
+
 def get_live_path(name: str, base_dir: Path | None = None) -> Path:
     folder = (base_dir or (PROJECT_ROOT / "dataset")) / "live"
     folder.mkdir(parents=True, exist_ok=True)
     slug = _format_name(name)
     return folder / f"{slug}_live.csv"
+
 
 def save_csv(df: pd.DataFrame, path: Path) -> None:
     try:
@@ -37,6 +38,7 @@ def save_csv(df: pd.DataFrame, path: Path) -> None:
         logger.info(f"Saved {len(df)} rows to {path}")
     except Exception as e:
         raise DataValidationError(f"Failed to save CSV {path}: {e}") from e
+
 
 def append_live_csv(df: pd.DataFrame, path: Path) -> pd.DataFrame:
     try:

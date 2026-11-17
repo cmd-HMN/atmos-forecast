@@ -23,19 +23,6 @@ jobs:
             - name: Install uv
               uses: astral-sh/setup-uv@v5
 
-            - name: Configure environment
-              run: |
-                  cat << 'EOF' > .env
-                  CITY=${{ vars.CITY || 'Lahore' }}
-                  LAT=${{ vars.LAT || '31.558' }}
-                  LON=${{ vars.LON || '74.35071' }}
-                  TZ=${{ vars.TZ || 'Asia/Karachi' }}
-                  BASE_OM=${{ vars.BASE_OM || 'https://api.open-meteo.com/v1' }}
-                  AQ_BASE=${{ vars.AQ_BASE || 'https://air-quality-api.open-meteo.com/v1' }}
-                  ARCH_BASE=${{ vars.ARCH_BASE || 'https://archive-api.open-meteo.com/v1' }}
-                  OPEN_METEO_API_KEY=${{ secrets.OPEN_METEO_API_KEY || '' }}
-                  EOF
-
             - name: Run fetch script
               run: |
                   chmod +x ./scripts/prev_day.sh
