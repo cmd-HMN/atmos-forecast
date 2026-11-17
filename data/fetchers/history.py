@@ -1,10 +1,8 @@
-import logging
 from concurrent.futures import ThreadPoolExecutor
+import logging
 from pathlib import Path
 from typing import Any
-
 import pandas as pd
-
 from data.core.config import get_api_key, load_config, resolve_history_dates
 from data.core.exceptions import DataValidationError
 from data.core.http import _common_params, _get, _reverse_name
@@ -24,7 +22,6 @@ HISTORY_RENAME = {
     "pm2_5": "pm25",
 }
 
-
 def _validate_history_payload(w: dict, a: dict) -> None:
     if "hourly" not in w or not w["hourly"].get("time"):
         raise DataValidationError("Missing hourly data in weather archive")
@@ -33,14 +30,14 @@ def _validate_history_payload(w: dict, a: dict) -> None:
     if len(w["hourly"]["time"]) != len(a["hourly"]["time"]):
         raise DataValidationError("Length mismatch between weather and air")
 
-
 def _warn_nan_share(df: pd.DataFrame) -> None:
     for col, share in df.isna().mean().items():
         if share > 0.0:
             logger.warning(f"Column '{col}' NaN share: {share:.2%}")
 
-
-def _build_history_df(w: dict, a: dict, lat: float, lon: float, name: str) -> pd.DataFrame:
+def _build_history_df(
+    w: dict, a: dict, lat: float, lon: float, name: str
+) -> pd.DataFrame:
     df_w, df_a = pd.DataFrame(w["hourly"]), pd.DataFrame(a["hourly"])
     df = df_w.merge(df_a, on="time", how="outer")
     df = df.rename(columns=HISTORY_RENAME)
@@ -50,7 +47,6 @@ def _build_history_df(w: dict, a: dict, lat: float, lon: float, name: str) -> pd
     _warn_nan_share(df)
     return df
 
-
 def _history_params(
     lat: float, lon: float, tz: str, start: str, end: str, key: str
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -59,11 +55,13 @@ def _history_params(
         "start_date": start,
         "end_date": end,
     }
-    w_hourly = "temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,precipitation"
+    w_hourly = (
+        "temperature_2m,relative_humidity_2m,pressure_msl,"
+        "wind_speed_10m,wind_direction_10m,precipitation"
+    )
     w_p = {**base, "wind_speed_unit": "ms", "hourly": w_hourly}
     a_p = {**base, "hourly": "us_aqi,pm2_5,pm10,uv_index"}
     return w_p, a_p
-
 
 def fetch_history(
     lat: float,
@@ -90,7 +88,6 @@ def fetch_history(
         save_csv(df, out_path)
     return df
 
-
 def _resolve_history_inputs(
     cfg: dict[str, Any],
     lat: float | None,
@@ -108,7 +105,6 @@ def _resolve_history_inputs(
     f_s, f_e = resolve_history_dates(start, end, c_years, c_start, c_lag)
     return u_lat, u_lon, tz or cfg["location"]["tz"], f_s, f_e
 
-
 def run_history(
     lat: float | None = None,
     lon: float | None = None,
@@ -119,16 +115,14 @@ def run_history(
     cfg_path: Path | None = None,
 ) -> pd.DataFrame:
     cfg = load_config(cfg_path)
-    u_lat, u_lon, u_tz, f_s, f_e = _resolve_history_inputs(cfg, lat, lon, tz, start, end, years)
+    u_lat, u_lon, u_tz, f_s, f_e = _resolve_history_inputs(
+        cfg, lat, lon, tz, start, end, years
+    )
     with console.status(f"[bold green]Fetching history {f_s} to {f_e}..."):
         name = _reverse_name(u_lat, u_lon)
         path = get_history_path(name, f_s, f_e)
         return fetch_history(
-            u_lat,
-            u_lon,
-            u_tz,
-            f_s,
-            f_e,
+            u_lat, u_lon, u_tz, f_s, f_e,
             api_base=cfg["api"]["archive_base"],
             aq_base=cfg["api"]["aq_base"],
             key=get_api_key(),
