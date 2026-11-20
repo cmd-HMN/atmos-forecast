@@ -1,4 +1,4 @@
-# Data Module
+# Data
 
 Automated weather and air quality data collection pipeline using the Open-Meteo API.
 
