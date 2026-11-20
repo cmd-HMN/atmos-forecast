@@ -47,6 +47,3 @@ def cli(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
     _dispatch(args)
-
-
-cli_main = cli
