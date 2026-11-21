@@ -1,15 +1,15 @@
-name: Fetch Previous Day History
+name: Hourly Weather Pipeline
 
 "on":
     schedule:
-        - cron: "0 0 * * *"
+        - cron: "0 * * * *"
     workflow_dispatch:
 
 permissions:
     contents: write
 
 jobs:
-    fetch-history:
+    hourly-ingest:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout repository
@@ -23,21 +23,26 @@ jobs:
             - name: Install uv
               uses: astral-sh/setup-uv@v5
 
-            - name: Run fetch script
+            - name: Run hourly live fetch
               run: |
-                  chmod +x ./scripts/prev_day.sh
-                  ./scripts/prev_day.sh
+                  chmod +x ./scripts/every_hr.sh
+                  bash ./scripts/every_hr.sh
+
+            - name: Format dataset after 24 hrs
+              run: |
+                  chmod +x ./scripts/format_dataset.sh
+                  bash ./scripts/format_dataset.sh
 
             - name: Upload dataset artifact
               uses: actions/upload-artifact@v4
               with:
-                  name: daily-dataset
-                  path: dataset/raw/
+                  name: weather-dataset
+                  path: dataset/
                   if-no-files-found: warn
 
             - name: Commit and push dataset
               run: |
                   git config user.name "github-actions[bot]"
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                  git add -f dataset/raw/
-                  git diff --cached --quiet || (git commit -m "chore(data): auto-fetch previous day weather data [skip ci]" && git push)
+                  git add -f dataset/
+                  git diff --cached --quiet || (git commit -m "chore(data): auto-fetch hourly data and format daily [skip ci]" && git push)
