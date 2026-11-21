@@ -9,20 +9,10 @@ from data.core.config import get_api_key, load_config, resolve_history_dates
 from data.core.exceptions import DataValidationError
 from data.core.http import _common_params, _get, _reverse_name
 from data.core.log import console
+from data.scheme.schema import expected_columns, hist_fields, hist_rename
 from data.storage.paths import get_history_path, save_csv
 
 logger = logging.getLogger(__name__)
-
-HISTORY_RENAME = {
-    "temperature_2m": "temp",
-    "relative_humidity_2m": "humidity",
-    "pressure_msl": "pressure",
-    "wind_speed_10m": "wind_speed",
-    "wind_direction_10m": "wind_deg",
-    "precipitation": "rain_mm",
-    "us_aqi": "aqi",
-    "pm2_5": "pm25",
-}
 
 
 def _validate_history_payload(w: dict, a: dict) -> None:
@@ -40,13 +30,22 @@ def _warn_nan_share(df: pd.DataFrame) -> None:
             logger.warning(f"Column '{col}' NaN share: {share:.2%}")
 
 
-def _build_history_df(w: dict, a: dict, lat: float, lon: float, name: str) -> pd.DataFrame:
+def _validate_history_columns(df: pd.DataFrame) -> None:
+    missing = [c for c in expected_columns("history") if c not in df.columns]
+    if missing:
+        raise DataValidationError(f"Missing history columns: {missing}")
+
+
+def _build_history_df(
+    w: dict, a: dict, lat: float, lon: float, name: str
+) -> pd.DataFrame:
     df_w, df_a = pd.DataFrame(w["hourly"]), pd.DataFrame(a["hourly"])
     df = df_w.merge(df_a, on="time", how="outer")
-    df = df.rename(columns=HISTORY_RENAME)
+    df = df.rename(columns=hist_rename())
     df["location"], df["lat"], df["lon"] = name, lat, lon
     if "rain_mm" in df.columns:
         df["raining"] = (df["rain_mm"].fillna(0.0) >= 0.1).astype(int)
+    _validate_history_columns(df)
     _warn_nan_share(df)
     return df
 
@@ -59,9 +58,12 @@ def _history_params(
         "start_date": start,
         "end_date": end,
     }
-    w_hourly = "temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,precipitation"
-    w_p = {**base, "wind_speed_unit": "ms", "hourly": w_hourly}
-    a_p = {**base, "hourly": "us_aqi,pm2_5,pm10,uv_index"}
+    w_p = {
+        **base,
+        "wind_speed_unit": "ms",
+        "hourly": ",".join(hist_fields("weather")),
+    }
+    a_p = {**base, "hourly": ",".join(hist_fields("air"))}
     return w_p, a_p
 
 
@@ -109,7 +111,7 @@ def _resolve_history_inputs(
     return u_lat, u_lon, tz or cfg["location"]["tz"], f_s, f_e
 
 
-def run_history(
+def history(
     lat: float | None = None,
     lon: float | None = None,
     tz: str | None = None,
@@ -119,7 +121,9 @@ def run_history(
     cfg_path: Path | None = None,
 ) -> pd.DataFrame:
     cfg = load_config(cfg_path)
-    u_lat, u_lon, u_tz, f_s, f_e = _resolve_history_inputs(cfg, lat, lon, tz, start, end, years)
+    u_lat, u_lon, u_tz, f_s, f_e = _resolve_history_inputs(
+        cfg, lat, lon, tz, start, end, years
+    )
     with console.status(f"[bold green]Fetching history {f_s} to {f_e}..."):
         name = _reverse_name(u_lat, u_lon)
         path = get_history_path(name, f_s, f_e)
