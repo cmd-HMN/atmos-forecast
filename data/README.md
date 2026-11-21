@@ -153,14 +153,19 @@ _(You can also use `python -m data history` if running in an activated virtual e
 
 <<<<<<< Updated upstream
 ```python
-from data.fetchers.history import fetch_history, run_history
-from data.fetchers.live import fetch_live, run_live
+from data.fetchers.history import fetch_history, history
+from data.fetchers.live import fetch_live, live
 
 # Run configured orchestrators
+<<<<<<< HEAD
+history()
+live()
+=======
 run_history()
 run_live()
 =======
 Output destination: `dataset/raw/<city>_hourly_<start>_<end>.csv`
+>>>>>>> origin/main
 
 ### Live Data
 >>>>>>> Stashed changes
