@@ -82,12 +82,15 @@ def resolve_history_dates(
     final_end = end or calc_end
     if start and years:
         dt_start = pd.to_datetime(start)
-        offset_end = (dt_start + pd.DateOffset(years=years)).strftime("%Y-%m-%d")
-        return start, min(final_end, offset_end)
-    if start:
-        return start, final_end
-    if years:
+        offset = (dt_start + pd.DateOffset(years=years)).strftime("%Y-%m-%d")
+        final_start, final_end = start, min(final_end, offset)
+    elif start:
+        final_start = start
+    elif years:
         dt_end = pd.to_datetime(final_end)
-        calc_start = (dt_end - pd.DateOffset(years=years)).strftime("%Y-%m-%d")
-        return calc_start, final_end
-    return default_start, final_end
+        final_start = (dt_end - pd.DateOffset(years=years)).strftime("%Y-%m-%d")
+    else:
+        final_start = default_start
+    if final_start > final_end:
+        raise DataValidationError("Start date is after end date")
+    return final_start, final_end
