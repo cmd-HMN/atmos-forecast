@@ -25,6 +25,7 @@ license-files = ["LICENSE"]
 dev = [
     "ipykernel>=7.4.0",
     "jupyterlab>=4.6.6",
+    "pytest>=9.2.0",
 ]
 
 [build-system]

@@ -2,8 +2,8 @@ import argparse
 from collections.abc import Sequence
 
 from data.core.log import setup_logging
-from data.fetchers.history import run_history
-from data.fetchers.live import run_live
+from data.fetchers.history import history
+from data.fetchers.live import live
 
 
 def _add_shared_args(parser: argparse.ArgumentParser) -> None:
@@ -27,7 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _dispatch(args: argparse.Namespace) -> None:
     if args.command == "history":
-        run_history(
+        history(
             lat=args.lat,
             lon=args.lon,
             tz=args.tz,
@@ -36,10 +36,10 @@ def _dispatch(args: argparse.Namespace) -> None:
             years=args.years,
         )
     elif args.command == "live":
-        run_live(lat=args.lat, lon=args.lon, tz=args.tz)
+        live(lat=args.lat, lon=args.lon, tz=args.tz)
     else:
-        run_history()
-        run_live()
+        history()
+        live()
 
 
 def cli(argv: Sequence[str] | None = None) -> None:
