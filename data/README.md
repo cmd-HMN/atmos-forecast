@@ -45,12 +45,12 @@ uv run python -m data
 The pipeline can also be called directly in Python or Jupyter notebooks:
 
 ```python
-from data.fetchers.history import fetch_history, run_history
-from data.fetchers.live import fetch_live, run_live
+from data.fetchers.history import fetch_history, history
+from data.fetchers.live import fetch_live, live
 
 # Run configured orchestrators
-run_history()
-run_live()
+history()
+live()
 
 # Or call functional fetchers with explicit arguments
 df_hist = fetch_history(31.558, 74.35071, "Asia/Karachi", "2023-01-01", "2023-12-31")
