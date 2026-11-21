@@ -62,6 +62,7 @@ uv run python -m atmos.agents.graph
 <summary><b>Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-11-21](https://github.com/cmd-HMN/atmos-forecast/commit/76f41995bd877851d289c00a8d862d0f4d76be4f) - **Feat:** add hourly live ingestion and 24h dataset formatting
 - [2026-11-21](https://github.com/cmd-HMN/atmos-forecast/commit/b4f085657dd0f5d4634318d0824d4c1bc1e62329) - **Feat:** centralize schema, expand weather/AQI metrics, and add test suite
 - [2026-11-17](https://github.com/cmd-HMN/atmos-forecast/commit/5499ad60faffb61bb99ba95f611ddaa27f2570a2) - **Feat:** implement automated Open-Meteo ingestion pipeline, CLI, and daily CI
 - [2026-11-14](https://github.com/cmd-HMN/atmos-forecast/commit/3892aa47ff9ab6bef248492bf0ac663c61ed9e33) - **Setup:** initialize atmos configuration, documentation, and automated t…
