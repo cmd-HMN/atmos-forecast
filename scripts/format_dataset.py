@@ -1,3 +1,4 @@
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
@@ -8,16 +9,16 @@ from data.storage.paths import _format_name, get_live_path, save_csv
 def format_records(city: str, live_file: Path) -> None:
     if not live_file.exists():
         return
+    
     df = pd.read_csv(live_file)
     if df.empty or "time" not in df.columns:
         return
 
-    times = pd.to_datetime(df["time"], utc=True)
+    times = pd.to_datetime(df["time"], format="ISO8601", utc=True)
     df["dt"] = times
-
     df = df.sort_values("dt").reset_index(drop=True)
     now = datetime.now(timezone.utc)
-
+    
     hist_cols = [
         "time",
         "temp",
@@ -52,34 +53,44 @@ def format_records(city: str, live_file: Path) -> None:
         "lon",
         "raining",
     ]
-
     dates = df["dt"].dt.date.unique().tolist()
-
+    slug = _format_name(city)
+    to_drop_dates = []
+    prev_script = PROJECT_ROOT / "scripts" / "prev_day.sh"
+    
     for d in dates:
-        day_mask = df["dt"].dt.date == d
-        day_df = pd.DataFrame(df.loc[day_mask]).copy()
-
-        if d < now.date() or len(day_df) >= 24:
-            out_path = (
-                PROJECT_ROOT
-                / "dataset"
-                / "raw"
-                / f"{_format_name(city)}_hourly_{d}.csv"
-            )
-            if "raining" not in day_df.columns:
-                day_df["raining"] = (day_df["rain_mm"].fillna(0.0) >= 0.1).astype(int)
-            keep_cols = [c for c in hist_cols if c in day_df.columns]
-            for c in day_df.columns:
-                if c not in keep_cols and c not in ("dt", "rain_prob"):
-                    keep_cols.append(c)
-            sub_df = pd.DataFrame(day_df[keep_cols])
-            if out_path.exists():
-                old_df = pd.read_csv(out_path)
-                combined = pd.concat([old_df, sub_df], ignore_index=True)
-                deduped = combined.loc[~combined["time"].duplicated(keep="last")]
-                save_csv(pd.DataFrame(deduped), out_path)
+        if d < now.date():
+            day_mask = df["dt"].dt.date == d
+            day_df = pd.DataFrame(df.loc[day_mask]).copy()
+            
+            if len(day_df) >= 24:
+                out_path = PROJECT_ROOT / "dataset" / "raw" / f"{slug}_hourly_{d}.csv"
+                if "raining" not in day_df.columns:
+                    day_df["raining"] = (day_df["rain_mm"].fillna(0.0) >= 0.1).astype(
+                        int
+                    )
+                keep_cols = [c for c in hist_cols if c in day_df.columns]
+                for c in day_df.columns:
+                    if c not in keep_cols and c not in ("dt", "rain_prob"):
+                        keep_cols.append(c)
+                sub_df = pd.DataFrame(day_df[keep_cols])
+                if out_path.exists():
+                    old_df = pd.read_csv(out_path)
+                    combined = pd.concat([old_df, sub_df], ignore_index=True)
+                    deduped = combined.loc[~combined["time"].duplicated(keep="last")]
+                    save_csv(pd.DataFrame(deduped), out_path)
+                else:
+                    save_csv(sub_df, out_path)
+            
             else:
-                save_csv(sub_df, out_path)
+                # run the prev_day.sh
+                subprocess.run(["bash", str(prev_script), str(d)], check=False)
+            to_drop_dates.append(d)
+    
+    if to_drop_dates:
+        keep_mask = ~df["dt"].dt.date.isin(to_drop_dates)
+        remaining = df.loc[keep_mask].drop(columns=["dt"])
+        remaining.to_csv(live_file, index=False)
 
 
 def main() -> None:
