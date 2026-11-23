@@ -1,7 +1,9 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -36,11 +38,22 @@ def _validate_history_columns(df: pd.DataFrame) -> None:
         raise DataValidationError(f"Missing history columns: {missing}")
 
 
+def _format_iso_time(val: str, tz: ZoneInfo) -> str:
+    dt = datetime.fromisoformat(str(val))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=tz)
+    else:
+        dt = dt.astimezone(tz)
+    return dt.isoformat()
+
+
 def _build_history_df(
-    w: dict, a: dict, lat: float, lon: float, name: str
+    w: dict, a: dict, lat: float, lon: float, name: str, tz: str = "UTC"
 ) -> pd.DataFrame:
     df_w, df_a = pd.DataFrame(w["hourly"]), pd.DataFrame(a["hourly"])
     df = df_w.merge(df_a, on="time", how="outer")
+    tz_info = ZoneInfo(tz)
+    df["time"] = df["time"].map(lambda v: _format_iso_time(v, tz_info))
     df = df.rename(columns=hist_rename())
     df["location"], df["lat"], df["lon"] = name, lat, lon
     if "rain_mm" in df.columns:
@@ -86,7 +99,7 @@ def fetch_history(
         fn = ex.submit(_reverse_name, lat, lon)
         w_res, a_res, name = fw.result(), fa.result(), fn.result()
     _validate_history_payload(w_res, a_res)
-    df = _build_history_df(w_res, a_res, lat, lon, name)
+    df = _build_history_df(w_res, a_res, lat, lon, name, tz=tz)
     logger.info(f"Fetched {len(df)} historical rows for {name}")
     if out_path:
         save_csv(df, out_path)
