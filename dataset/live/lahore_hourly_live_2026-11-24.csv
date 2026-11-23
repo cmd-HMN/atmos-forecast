@@ -1,0 +1,2 @@
+time,lat,lon,location,temp,humidity,pressure,wind_speed,wind_deg,rain_mm,rain_prob,uv_index,aqi,pm25,pm10,cloud_cover,dew_point,feels_like,surface_pressure,shortwave_rad,direct_rad,diffuse_rad,wind_gust,weather_code,is_day,uv_clear_sky,no2,co,so2,o3,dust,aod
+2026-11-24T00:00:00+05:00,31.558,74.35071,Lahore,15.9,83,1019.4,1.86,306,0.0,0,0.0,151,63.8,64.5,0,13.0,15.8,993.4,0.0,0.0,0.0,3.6,0,0,0.0,48.9,1213.0,15.2,30.0,1.0,0.16
