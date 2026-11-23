@@ -59,11 +59,9 @@ def _build_live_record(
     w: dict, a: dict, lat: float, lon: float, name: str, tz: str = "UTC"
 ) -> dict[str, Any]:
     cw = w["current"]
-    local_time = datetime.fromtimestamp(cw["time"], ZoneInfo(tz)).strftime(
-        "%Y-%m-%dT%H:%M"
-    )
+    iso_time = datetime.fromtimestamp(cw["time"], ZoneInfo(tz)).isoformat()
     rec: dict[str, Any] = {
-        "time": local_time,
+        "time": iso_time,
         "lat": lat,
         "lon": lon,
         "location": name,
@@ -128,7 +126,8 @@ def live(
     u_tz = tz or cfg["location"]["tz"]
     with console.status("[bold green]Fetching live observation..."):
         name = _reverse_name(u_lat, u_lon)
-        path = get_live_path(name)
+        today = datetime.now(ZoneInfo(u_tz)).strftime("%Y-%m-%d")
+        path = get_live_path(name, date_str=today)
         return fetch_live(
             u_lat,
             u_lon,

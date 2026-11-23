@@ -70,7 +70,7 @@ def test_fetch_live__valid_response__appends_to_live_csv_for_location(
     assert df["location"].iloc[0] == "Lahore"
 
 
-def test_build_live_record__local_timezone__matches_history_time_format(
+def test_build_live_record__iso_format__uses_passed_timezone(
     fake_live_weather_payload, fake_live_air_payload
 ):
     w = {
@@ -85,5 +85,4 @@ def test_build_live_record__local_timezone__matches_history_time_format(
         "Lahore",
         tz="Asia/Karachi",
     )
-    # 1700000000 UTC is 2023-11-14T22:13:20Z -> 2023-11-15T03:13 in Asia/Karachi (UTC+5)
-    assert rec["time"] == "2023-11-15T03:13"
+    assert rec["time"] == "2023-11-15T03:13:20+05:00"
