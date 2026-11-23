@@ -1,3 +1,0 @@
-time,temp,humidity,pressure,wind_speed,wind_deg,rain_mm,cloud_cover,dew_point,feels_like,surface_pressure,shortwave_rad,direct_rad,diffuse_rad,wind_gust,weather_code,is_day,uv_index,aqi,pm25,pm10,uv_clear_sky,no2,co,so2,o3,dust,aod,location,lat,lon,raining
-2026-11-21T16:15:00+00:00,17.0,72,1020.2,1.26,7,0.0,2,11.8,16.8,994.3,0.0,0.0,0.0,2.4,0,0,0.0,213,198.8,201.2,0.0,118.5,2433.0,48.9,21.0,4.0,0.41,Lahore,31.558,74.35071,0
-2026-11-21T22:00:00+00:00,14.4,80,1019.0,0.89,333,0.0,0,11.0,14.2,992.9,0.0,0.0,0.0,1.6,0,0,0.0,234,232.8,236.6,0.0,80.6,3031.0,32.6,7.0,5.0,0.51,Lahore,31.558,74.35071,0

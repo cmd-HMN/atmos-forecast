@@ -1,8 +1,10 @@
+import concurrent.futures
+
 import pytest
 import requests
 
 from data.core.exceptions import DataFetchError
-from data.core.http import _SESSION, _get, _reverse_name
+from data.core.http import _SESSION, _get, _get_session, _reverse_name
 
 
 def test_get__successful_request__returns_parsed_json(monkeypatch):
@@ -66,3 +68,19 @@ def test_reverse_name__empty_or_failed_response__returns_unknown(monkeypatch):
     monkeypatch.setattr(_SESSION, "get", fake_fail)
     name = _reverse_name(99.999, 99.999)
     assert name == "unknown"
+
+
+def test_build_session__retry_policy__uses_resilient_retries_and_backoff():
+    retries = _SESSION.adapters["https://"].max_retries
+    assert retries.total == 5
+    assert retries.connect == 5
+    assert retries.read == 5
+    assert retries.backoff_factor == 2.0
+
+
+def test_get_session__worker_threads__use_isolated_sessions():
+    assert _get_session() is _SESSION
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        s1, s2 = ex.submit(_get_session).result(), ex.submit(_get_session).result()
+    assert s1 is not _SESSION
+    assert s2 is not _SESSION
