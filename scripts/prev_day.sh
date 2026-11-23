@@ -18,14 +18,14 @@ fi
 
 if [ -n "${1:-}" ]; then
     START_DATE="$1"
-    END_DATE=$(uv run --no-dev python -c "import datetime as d; print((d.date.fromisoformat('${START_DATE}') + d.timedelta(days=1)).isoformat())")
+    END_DATE="$START_DATE"
     shift
 elif date -u -d "yesterday" +%Y-%m-%d >/dev/null 2>&1; then
     START_DATE=$(date -u -d "yesterday" +%Y-%m-%d)
-    END_DATE=$(date -u +%Y-%m-%d)
+    END_DATE="$START_DATE"
 else
     START_DATE=$(uv run --no-dev python -c "import datetime as d; print((d.datetime.now(d.timezone.utc) - d.timedelta(days=1)).strftime('%Y-%m-%d'))")
-    END_DATE=$(uv run --no-dev python -c "import datetime as d; print(d.datetime.now(d.timezone.utc).strftime('%Y-%m-%d'))")
+    END_DATE="$START_DATE"
 fi
 
 uv run --no-dev python -m data history --start "${START_DATE}" --end "${END_DATE}" "$@"
