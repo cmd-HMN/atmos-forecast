@@ -68,3 +68,21 @@ def test_fetch_live__valid_response__appends_to_live_csv_for_location(
     assert out_file.exists()
     assert len(df) == 1
     assert df["location"].iloc[0] == "Lahore"
+
+
+def test_build_live_record__iso_format__uses_passed_timezone(
+    fake_live_weather_payload, fake_live_air_payload
+):
+    w = {
+        **fake_live_weather_payload,
+        "current": {**fake_live_weather_payload["current"], "time": 1700000000},
+    }
+    rec = _build_live_record(
+        w,
+        fake_live_air_payload,
+        31.55,
+        74.35,
+        "Lahore",
+        tz="Asia/Karachi",
+    )
+    assert rec["time"] == "2023-11-15T03:13:20+05:00"
