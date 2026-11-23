@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -14,7 +15,9 @@ def _format_name(name: str) -> str:
     return "".join(chars) or "unknown"
 
 
-def get_history_path(name: str, start: str, end: str, base_dir: Path | None = None) -> Path:
+def get_history_path(
+    name: str, start: str, end: str, base_dir: Path | None = None
+) -> Path:
     folder = (base_dir or (PROJECT_ROOT / "dataset")) / "raw"
     folder.mkdir(parents=True, exist_ok=True)
     slug = _format_name(name)
@@ -24,11 +27,16 @@ def get_history_path(name: str, start: str, end: str, base_dir: Path | None = No
     return folder / f"{slug}_hourly_{s_tag}_{e_tag}.csv"
 
 
-def get_live_path(name: str, base_dir: Path | None = None) -> Path:
+def get_live_path(
+    name: str,
+    date_str: str | None = None,
+    base_dir: Path | None = None,
+) -> Path:
     folder = (base_dir or (PROJECT_ROOT / "dataset")) / "live"
     folder.mkdir(parents=True, exist_ok=True)
     slug = _format_name(name)
-    return folder / f"{slug}_live.csv"
+    day = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return folder / f"{slug}_hourly_live_{day}.csv"
 
 
 def save_csv(df: pd.DataFrame, path: Path) -> None:
