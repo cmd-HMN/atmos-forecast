@@ -1,8 +1,9 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -55,12 +56,14 @@ def _validate_live_columns(rec: dict[str, Any]) -> None:
 
 
 def _build_live_record(
-    w: dict, a: dict, lat: float, lon: float, name: str
+    w: dict, a: dict, lat: float, lon: float, name: str, tz: str = "UTC"
 ) -> dict[str, Any]:
     cw = w["current"]
-    iso_time = datetime.fromtimestamp(cw["time"], timezone.utc).isoformat()
+    local_time = datetime.fromtimestamp(cw["time"], ZoneInfo(tz)).strftime(
+        "%Y-%m-%dT%H:%M"
+    )
     rec: dict[str, Any] = {
-        "time": iso_time,
+        "time": local_time,
         "lat": lat,
         "lon": lon,
         "location": name,
@@ -105,7 +108,7 @@ def fetch_live(
         fn = ex.submit(_reverse_name, lat, lon)
         w_res, a_res, name = fw.result(), fa.result(), fn.result()
     _validate_live_payload(w_res, a_res)
-    df = pd.DataFrame([_build_live_record(w_res, a_res, lat, lon, name)])
+    df = pd.DataFrame([_build_live_record(w_res, a_res, lat, lon, name, tz=tz)])
     _warn_nan_share(df)
     logger.info(f"Live record fetched for {name} at {df['time'].iloc[0]}")
     if out_path:

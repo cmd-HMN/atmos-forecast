@@ -1,12 +1,20 @@
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import pandas as pd
 from data.core.config import PROJECT_ROOT, load_config
 from data.storage.paths import _format_name, get_live_path, save_csv
 
 
-def format_records(city: str, live_file: Path) -> None:
+def _parse_local_time(val: str, tz: ZoneInfo) -> datetime:
+    dt = datetime.fromisoformat(str(val))
+    if dt.tzinfo is not None:
+        return dt.astimezone(tz).replace(tzinfo=None)
+    return dt
+
+
+def format_records(city: str, live_file: Path, tz_name: str = "UTC") -> None:
     if not live_file.exists():
         return
 
@@ -14,10 +22,10 @@ def format_records(city: str, live_file: Path) -> None:
     if df.empty or "time" not in df.columns:
         return
 
-    times = pd.to_datetime(df["time"], format="ISO8601", utc=True)
-    df["dt"] = times
+    tz = ZoneInfo(tz_name)
+    df["dt"] = pd.to_datetime(df["time"].map(lambda v: _parse_local_time(v, tz)))
     df = df.sort_values("dt").reset_index(drop=True)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(tz)
 
     hist_cols = [
         "time",
@@ -65,6 +73,7 @@ def format_records(city: str, live_file: Path) -> None:
 
             if len(day_df) >= 24:
                 out_path = PROJECT_ROOT / "dataset" / "raw" / f"{slug}_hourly_{d}.csv"
+                day_df["time"] = day_df["dt"].dt.strftime("%Y-%m-%dT%H:%M")
                 if "raining" not in day_df.columns:
                     day_df["raining"] = (day_df["rain_mm"].fillna(0.0) >= 0.1).astype(
                         int
@@ -97,8 +106,9 @@ def format_records(city: str, live_file: Path) -> None:
 def main() -> None:
     cfg = load_config()
     name = str(cfg["location"]["name"])
+    tz_name = str(cfg["location"]["tz"])
     path = get_live_path(name)
-    format_records(name, path)
+    format_records(name, path, tz_name=tz_name)
 
 
 if __name__ == "__main__":
