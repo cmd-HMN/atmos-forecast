@@ -1,4 +1,5 @@
 from functools import lru_cache
+import threading
 from typing import Any
 
 import requests
@@ -13,8 +14,10 @@ __all__ = ["_common_params", "_get", "_reverse_name"]
 def _build_session() -> requests.Session:
     s = requests.Session()
     retries = Retry(
-        total=3,
-        backoff_factor=0.5,
+        total=5,
+        connect=5,
+        read=5,
+        backoff_factor=2.0,
         status_forcelist=[429, 500, 502, 503, 504],
         raise_on_status=False,
     )
@@ -25,6 +28,17 @@ def _build_session() -> requests.Session:
 
 
 _SESSION = _build_session()
+_THREAD_LOCAL = threading.local()
+
+
+def _get_session() -> requests.Session:
+    if threading.current_thread() is threading.main_thread():
+        return _SESSION
+    sess = getattr(_THREAD_LOCAL, "session", None)
+    if sess is None:
+        sess = _build_session()
+        _THREAD_LOCAL.session = sess
+    return sess
 
 
 def _sanitize_url(url: str, params: dict[str, Any] | None) -> str:
@@ -44,9 +58,11 @@ def _common_params(lat: float, lon: float, tz: str, key: str = "") -> dict[str, 
     return params
 
 
-def _get(url: str, params: dict[str, Any] | None = None, timeout: int = 15) -> dict[str, Any]:
+def _get(
+    url: str, params: dict[str, Any] | None = None, timeout: int = 30
+) -> dict[str, Any]:
     try:
-        r = _SESSION.get(url, params=params, timeout=timeout)
+        r = _get_session().get(url, params=params, timeout=timeout)
         r.raise_for_status()
         return r.json()
     except (requests.RequestException, ValueError) as err:
@@ -80,8 +96,9 @@ def _reverse_name(lat: float, lon: float) -> str:
     }
     headers = {"User-Agent": "atmos-weather/1.0", "Accept-Language": "en"}
     try:
-        r = _SESSION.get(url, params=params, headers=headers, timeout=10)
+        r = _get_session().get(url, params=params, headers=headers, timeout=15)
         r.raise_for_status()
-        return _extract_name(r.json().get("address", {}), r.json())
+        data = r.json()
+        return _extract_name(data.get("address", {}), data)
     except Exception:
         return "unknown"

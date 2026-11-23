@@ -9,7 +9,7 @@ from data.storage.paths import _format_name, get_live_path, save_csv
 def format_records(city: str, live_file: Path) -> None:
     if not live_file.exists():
         return
-    
+
     df = pd.read_csv(live_file)
     if df.empty or "time" not in df.columns:
         return
@@ -18,7 +18,7 @@ def format_records(city: str, live_file: Path) -> None:
     df["dt"] = times
     df = df.sort_values("dt").reset_index(drop=True)
     now = datetime.now(timezone.utc)
-    
+
     hist_cols = [
         "time",
         "temp",
@@ -57,12 +57,12 @@ def format_records(city: str, live_file: Path) -> None:
     slug = _format_name(city)
     to_drop_dates = []
     prev_script = PROJECT_ROOT / "scripts" / "prev_day.sh"
-    
+
     for d in dates:
         if d < now.date():
             day_mask = df["dt"].dt.date == d
             day_df = pd.DataFrame(df.loc[day_mask]).copy()
-            
+
             if len(day_df) >= 24:
                 out_path = PROJECT_ROOT / "dataset" / "raw" / f"{slug}_hourly_{d}.csv"
                 if "raining" not in day_df.columns:
@@ -81,12 +81,13 @@ def format_records(city: str, live_file: Path) -> None:
                     save_csv(pd.DataFrame(deduped), out_path)
                 else:
                     save_csv(sub_df, out_path)
-            
+                to_drop_dates.append(d)
+
             else:
-                # run the prev_day.sh
-                subprocess.run(["bash", str(prev_script), str(d)], check=False)
-            to_drop_dates.append(d)
-    
+                res = subprocess.run(["bash", str(prev_script), str(d)], check=False)
+                if res.returncode == 0:
+                    to_drop_dates.append(d)
+
     if to_drop_dates:
         keep_mask = ~df["dt"].dt.date.isin(to_drop_dates)
         remaining = df.loc[keep_mask].drop(columns=["dt"])
