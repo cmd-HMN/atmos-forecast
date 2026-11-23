@@ -16,4 +16,4 @@ OPEN_METEO_API_KEY=
 EOF
 fi
 
-uv run python -m data live "$@"
+uv run --no-dev python -m data live "$@"
