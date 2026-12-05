@@ -3,32 +3,129 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
+import seaborn as sns
+from scipy import stats
 
 from eda.analysis.quality import flag_spikes
-from eda.analysis.temporal import add_time_parts
-from eda.core.constants import MONTH_LABELS, YEAR_COLORS
+
+
+def plot_time_continuity(df: pl.DataFrame, out_path: Path) -> Path:
+    ordered = df.sort("time")
+    hourly = ordered.group_by(pl.col("time").dt.truncate("1d").alias("day")).agg(pl.len().alias("hours")).sort("day")
+    fig, ax = plt.subplots(figsize=(15, 3.2))
+    ax.plot(hourly["day"].to_list(), hourly["hours"].to_list(), color="#1b3b5c", linewidth=0.9, label="Hours per day")
+    ax.axhline(24, color="#1b9e77", linestyle="--", linewidth=1.1, label="Expected 24h/day")
+    ax.set_ylabel("Recorded hours / day")
+    ax.set_title("Daily Hourly Coverage & Continuity Check", fontsize=11, fontweight="bold")
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
+    ax.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+    ax.legend(fontsize=8, loc="lower right")
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def plot_numeric_distributions(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
+    selected = [c for c in cols if c in df.columns and df.schema[c].is_numeric()]
+    n_cols = 3
+    n_rows = int(np.ceil(len(selected) / n_cols))
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3.0 * n_rows), squeeze=False)
+    axes_flat = list(axes.flat)
+    for ax, col in zip(axes_flat, selected):
+        arr = df[col].cast(pl.Float64).drop_nulls().to_numpy()
+        sns.histplot(x=arr, kde=len(np.unique(arr)) > 1, bins=30, color="#2b5c8f", ax=ax)
+        ax.set_title(col, fontsize=10, fontweight="bold")
+        ax.set_xlabel("")
+        ax.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+    for ax in axes_flat[len(selected):]:
+        ax.axis("off")
+    fig.suptitle("Numerical Feature Distributions (Raw)", fontsize=12, y=1.003)
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def plot_qq_grid(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
+    selected = [c for c in cols if c in df.columns]
+    n_cols = 3
+    n_rows = int(np.ceil(len(selected) / n_cols))
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(14, 3.6 * n_rows), squeeze=False)
+    axes_flat = list(axes.flat)
+    for ax, col in zip(axes_flat, selected):
+        arr = df[col].cast(pl.Float64).drop_nulls().to_numpy()
+        stats.probplot(arr, dist="norm", plot=ax)
+        ax.set_title(col, fontsize=10, fontweight="bold")
+        ax.set_xlabel("")
+        ax.set_ylabel("")
+        ax.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+    for ax in axes_flat[len(selected):]:
+        ax.axis("off")
+    fig.suptitle("Normal Q-Q Plots (Key Numerical Features)", fontsize=12, y=1.003)
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
 
 
 def plot_log1p_distributions(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
-    selected = [c for c in cols if c in df.columns][:6]
-    fig, axes = plt.subplots(len(selected), 2, figsize=(12, 2.2 * len(selected)))
+    selected = [c for c in cols if c in df.columns]
+    fig, axes = plt.subplots(len(selected), 2, figsize=(13, 2.3 * len(selected)))
     if len(selected) == 1:
         axes = np.array([axes])
     for idx, col in enumerate(selected):
         raw = df[col].cast(pl.Float64).drop_nulls().to_numpy()
         logged = np.log1p(np.clip(raw, 0.0, None))
-        axes[idx, 0].hist(raw, bins=45, color="#1b3b5c", alpha=0.85)
+        sns.histplot(x=raw, kde=len(np.unique(raw)) > 1, bins=35, color="#1b3b5c", ax=axes[idx, 0])
         axes[idx, 0].set_ylabel(col, fontsize=9)
+        axes[idx, 0].set_xlabel("")
         axes[idx, 0].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
-        axes[idx, 1].hist(logged, bins=45, color="#1b9e77", alpha=0.85)
+        sns.histplot(x=logged, kde=len(np.unique(logged)) > 1, bins=35, color="#1b9e77", ax=axes[idx, 1])
+        axes[idx, 1].set_ylabel("")
+        axes[idx, 1].set_xlabel("")
         axes[idx, 1].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
         if idx == 0:
-            axes[idx, 0].set_title("Raw Distribution", fontsize=10, fontweight="bold")
-            axes[idx, 1].set_title("After log1p", fontsize=10, fontweight="bold")
-    fig.suptitle("Skewed Distributions — Raw vs log1p", fontsize=12, y=1.002)
+            axes[idx, 0].set_title("Raw Distribution (with KDE)", fontsize=10, fontweight="bold")
+            axes[idx, 1].set_title("After log1p (with KDE)", fontsize=10, fontweight="bold")
+    fig.suptitle("Skewed Features — Before vs After log1p Transform", fontsize=12, y=1.002)
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def plot_categorical_bins(df: pl.DataFrame, out_path: Path) -> Path:
+    binned = df.with_columns(
+        pl.col("aqi").cut([50, 100, 150, 200, 300], labels=["good", "moderate", "usg", "unhealthy", "very_unhealthy", "hazardous"]).alias("aqi_bin"),
+        pl.col("uv_index").cut([2, 5, 7, 10], labels=["low", "moderate", "high", "very_high", "extreme"]).alias("uv_bin"),
+        pl.col("rain_mm").cut([0, 2.5, 7.6], labels=["none", "light", "moderate", "heavy"]).alias("rain_bin"),
+        pl.col("cloud_cover").cut([10, 50, 90], labels=["clear", "partly", "mostly", "overcast"]).alias("cloud_bin"),
+        pl.col("wind_speed").cut([1.5, 5.5, 10.8, 17.2], labels=["calm", "light", "moderate", "strong", "gale"]).alias("wind_bin"),
+    )
+    bin_cols = ["aqi_bin", "uv_bin", "rain_bin", "cloud_bin", "wind_bin"]
+    fig, axes = plt.subplots(2, 3, figsize=(15, 7.5))
+    axes_flat = list(axes.flat)
+    for ax, col in zip(axes_flat, bin_cols):
+        counts = binned[col].cast(pl.String).value_counts().sort("count")
+        labels = counts[col].to_list()
+        vals = counts["count"].to_list()
+        total = max(sum(vals), 1)
+        ax.barh(labels, vals, color="#2b5c8f", alpha=0.85)
+        for i, v in enumerate(vals):
+            ax.text(v, i, f" {100.0 * v / total:.1f}%", va="center", fontsize=8)
+        ax.set_title(col, fontsize=10, fontweight="bold")
+        ax.grid(True, axis="x", linestyle="--", linewidth=0.4, alpha=0.5)
+    axes_flat[-1].axis("off")
+    fig.suptitle("Domain-Binned Categorical Distributions", fontsize=12, y=1.005)
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=130, bbox_inches="tight")
@@ -37,99 +134,22 @@ def plot_log1p_distributions(df: pl.DataFrame, cols: list[str], out_path: Path) 
 
 
 def plot_spikes_overview(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
-    selected = [c for c in cols if c in df.columns][:4]
+    selected = [c for c in cols if c in df.columns]
     flagged = flag_spikes(df, selected)
     times = flagged["time"].to_list()
-    fig, axes = plt.subplots(len(selected), 1, figsize=(14, 2.4 * len(selected)), sharex=True)
+    fig, axes = plt.subplots(len(selected), 1, figsize=(15, 2.1 * len(selected)), sharex=True)
     if len(selected) == 1:
         axes = [axes]
     for ax, col in zip(axes, selected):
-        ax.plot(times, flagged[col].to_list(), color="#1b3b5c", linewidth=0.6, label=col)
+        ax.plot(times, flagged[col].to_list(), color="#2b5c8f", linewidth=0.6, alpha=0.85, label=col)
         sp = flagged.filter(pl.col(f"{col}_spike"))
         if sp.height > 0:
-            ax.scatter(sp["time"].to_list(), sp[col].to_list(), color="#d95f02", s=14, zorder=3, label=f"spikes ({sp.height})")
+            ax.scatter(sp["time"].to_list(), sp[col].to_list(), color="#d9381e", s=14, zorder=3, label=f"spike ({sp.height})")
         ax.set_ylabel(col, fontsize=9)
         ax.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
-        ax.legend(loc="upper right", fontsize=8)
-    fig.suptitle("Rolling-MAD Flagged Spikes Overview", fontsize=12, y=1.002)
-    plt.tight_layout()
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=130, bbox_inches="tight")
-    plt.close(fig)
-    return out_path
-
-
-def plot_temporal_profiles(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
-    selected = [c for c in cols if c in df.columns][:4]
-    enriched = add_time_parts(df)
-    fig, axes = plt.subplots(len(selected), 2, figsize=(13, 2.5 * len(selected)))
-    if len(selected) == 1:
-        axes = np.array([axes])
-    for idx, col in enumerate(selected):
-        hr = enriched.group_by("hour").agg(pl.col(col).median().alias("m")).sort("hour")
-        mo = enriched.group_by("month").agg(pl.col(col).median().alias("m")).sort("month")
-        axes[idx, 0].plot(hr["hour"].to_list(), hr["m"].to_list(), color="#1b3b5c", marker="o", markersize=3)
-        axes[idx, 0].set_ylabel(col, fontsize=9)
-        axes[idx, 0].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
-        axes[idx, 1].plot(mo["month"].to_list(), mo["m"].to_list(), color="#d95f02", marker="o", markersize=3)
-        axes[idx, 1].set_xticks(list(range(1, 13)))
-        axes[idx, 1].set_xticklabels(MONTH_LABELS, fontsize=8)
-        axes[idx, 1].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
-        if idx == 0:
-            axes[idx, 0].set_title("Hourly Median Profile", fontsize=10, fontweight="bold")
-            axes[idx, 1].set_title("Monthly Median Profile", fontsize=10, fontweight="bold")
-    fig.suptitle("Diurnal & Annual Temporal Profiles", fontsize=12, y=1.002)
-    plt.tight_layout()
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=130, bbox_inches="tight")
-    plt.close(fig)
-    return out_path
-
-
-def plot_correlation_heatmap(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
-    selected = [c for c in cols if c in df.columns and df.schema[c].is_numeric()]
-    mat = df.select(selected).to_numpy().astype(np.float64)
-    corr = np.corrcoef(mat, rowvar=False)
-    fig, ax = plt.subplots(figsize=(10, 8))
-    im = ax.imshow(corr, cmap="coolwarm", vmin=-1.0, vmax=1.0)
-    ax.set_xticks(range(len(selected)))
-    ax.set_yticks(range(len(selected)))
-    ax.set_xticklabels(selected, rotation=45, ha="right", fontsize=8)
-    ax.set_yticklabels(selected, fontsize=8)
-    ax.set_title("Pearson Correlation Matrix", fontsize=11, fontweight="bold")
-    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-    plt.tight_layout()
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=130, bbox_inches="tight")
-    plt.close(fig)
-    return out_path
-
-
-def plot_yoy_smog(df: pl.DataFrame, out_path: Path) -> Path:
-    enriched = add_time_parts(df)
-    years = sorted(enriched["year"].unique().to_list())
-    fig, ax = plt.subplots(figsize=(11, 4.5))
-    for idx, yr in enumerate(years):
-        sub = (
-            enriched.filter(pl.col("year") == yr)
-            .group_by("month")
-            .agg(pl.col("aqi").median().alias("m"))
-            .sort("month")
-        )
-        ax.plot(
-            sub["month"].to_list(),
-            sub["m"].to_list(),
-            color=YEAR_COLORS[idx % len(YEAR_COLORS)],
-            marker="o",
-            linewidth=1.7,
-            label=str(yr),
-        )
-    ax.set_xticks(list(range(1, 13)))
-    ax.set_xticklabels(MONTH_LABELS)
-    ax.set_ylabel("Median AQI")
-    ax.set_title("Year-over-Year Monthly Median AQI", fontsize=11, fontweight="bold")
-    ax.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
-    ax.legend(fontsize=8)
+        ax.legend(loc="upper right", fontsize=8, frameon=True)
+    axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
+    fig.suptitle("Time Series & Rolling-MAD Flagged Spikes", fontsize=12, y=1.002)
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=130, bbox_inches="tight")
