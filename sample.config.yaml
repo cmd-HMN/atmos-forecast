@@ -1,0 +1,115 @@
+location:
+  name: Lahore
+  lat: 31.558
+  lon: 74.35071
+  tz: Asia/Karachi
+
+api:
+  forecast_base: https://api.open-meteo.com/v1
+  aq_base: https://air-quality-api.open-meteo.com/v1
+  archive_base: https://archive-api.open-meteo.com/v1
+  historical_forecast_base: https://historical-forecast-api.open-meteo.com/v1
+
+history:
+  start: "2022-08-01"
+  end_lag_days: 5
+  years: 4
+
+paths:
+  dataset_dir: dataset
+  raw_dir: dataset/raw
+  live_dir: dataset/live
+  processed_dir: dataset/processed
+  splits_dir: dataset/processed/splits
+
+time:
+  source_tz: Asia/Karachi
+  target_tz: UTC
+  horizon_hours: 24
+  ffill_limit_hours: 3
+  min_live_context_hours: 72
+  seq_window_hours: 72
+  embargo_hours: 48
+
+splits:
+  train_start: "2022-09-01T00:00:00+00:00"
+  train_end: "2024-08-31T23:00:00+00:00"
+  val_start: "2024-09-03T00:00:00+00:00"
+  val_end: "2025-08-31T23:00:00+00:00"
+  test_start: "2025-09-03T00:00:00+00:00"
+  test_end: null
+
+bounds:
+  temp: [-90.0, 60.0]
+  humidity: [0.0, 100.0]
+  pressure: [950.0, 1050.0]
+  wind_speed: [0.0, 120.0]
+  wind_gust: [0.0, 150.0]
+  wind_deg: [0.0, 360.0]
+  rain_mm: [0.0, 500.0]
+  cloud_cover: [0.0, 100.0]
+  uv_index: [0.0, 15.0]
+  aqi: [0.0, 500.0]
+  shortwave_rad: [0.0, 1500.0]
+  dew_point_tol: 0.5
+  rain_threshold_mm: 0.1
+  min_concentration: 0.0
+
+parity:
+  live_only_cols:
+    - time_local
+    - rain_prob
+    - location
+    - lat
+    - lon
+  drop_cols:
+    - location
+    - lat
+    - lon
+    - surface_pressure
+    - feels_like
+    - uv_clear_sky
+    - direct_rad
+    - diffuse_rad
+    - weather_code
+    - is_day
+    - rain_prob
+    - time_local
+  required_units:
+    wind_speed: "m/s"
+    wind_gust: "m/s"
+    pressure: "hPa"
+    rain_mm: "mm"
+  overlap_mae_thresholds:
+    default: 5.0
+    temp: 1.5
+    humidity: 8.0
+    pressure: 2.0
+    wind_speed: 1.5
+    rain_mm: 1.0
+    uv_index: 1.0
+    aqi: 20.0
+    pm25: 15.0
+    pm10: 25.0
+    aod: 0.3
+    co: 300.0
+
+features:
+  log1p_cols:
+    - dust
+    - co
+    - pm10
+    - so2
+    - pm25
+    - no2
+    - wind_speed
+    - wind_gust
+    - rain_mm
+  wind_anom_window_hours: 720
+  lags_primary: [1, 2, 3, 6, 12, 24, 48]
+  lags_driver: [1, 24, 48]
+  lags_compact: [24]
+  roll_mean_windows: [6, 24]
+  roll_std_window: 24
+  rain_sum_windows: [6, 24]
+  recency_half_life_days: 365.0
