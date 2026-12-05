@@ -29,14 +29,16 @@ def test_load_yaml_config__invalid_yaml__raises_config_error(tmp_path: Path) -> 
 
 
 def test_eta_tracker__step_increments_and_formats_duration() -> None:
-    tracker = ETATracker(total_steps=2)
+    tracker = ETATracker(total_steps=2, refresh_interval=0.05)
     assert tracker.eta_seconds() is None
     assert tracker.format_duration(None) == "--"
+    assert tracker.format_duration(0.2) == "<1s"
     assert tracker.format_duration(65.0) == "1m 05s"
     with tracker.step("First step"):
         pass
     assert tracker.completed_steps == 1
     assert tracker.eta_seconds() is not None
+    assert "elapsed" in tracker.status_label("Second step")
 
 
 def test_eta_tracker__invalid_total__raises_value_error() -> None:

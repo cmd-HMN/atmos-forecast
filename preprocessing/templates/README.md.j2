@@ -6,6 +6,7 @@ Leakage-free, 4-stage feature engineering and multi-model dataset export pipelin
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Polars](https://img.shields.io/badge/polars-2.1+-CD792C?logo=polars&logoColor=white)
+![Plots](https://img.shields.io/badge/plots-11%20charts-11557C)
 ![Horizon](https://img.shields.io/badge/horizon-24h-1b9e77)
 ![Embargo](https://img.shields.io/badge/split%20gap-48h-d95f02)
 ![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
@@ -15,7 +16,7 @@ Leakage-free, 4-stage feature engineering and multi-model dataset export pipelin
 
 ---
 
-The `preprocessing` package transforms raw archive and live Open-Meteo CSVs into verified, leakage-free datasets ready for tree models (`tab_raw`), linear models (`tab_scaled`), 72-hour LSTM sequences (`seq_*.npz`), and statistical time-series models (`series_*.parquet`).
+The `preprocessing` package transforms raw archive and live Open-Meteo CSVs into verified, leakage-free datasets ready for tree models (`tab_raw`), linear models (`tab_scaled`), 72-hour LSTM sequences (`seq_*.npz`), and statistical time-series models (`series_*.parquet`). All figures and explanations below regenerate dynamically from the current dataset snapshot.
 
 Contents
 
@@ -24,10 +25,10 @@ Contents
   - [Why Each Decision Was Made](#why-each-decision-was-made)
 - [Quick Start (CLI)](#quick-start-cli)
 - [Pipeline Summary](#pipeline-summary)
-- [Archive vs Live Parity](#archive-vs-live-parity)
-- [Chronological Splits (48h Embargo Gaps)](#chronological-splits-48h-embargo-gaps)
-- [Baseline Metrics (Value-at-t Persistence)](#baseline-metrics-value-at-t-persistence)
-- [Base & Target Diagnostics](#base--target-diagnostics)
+- [Stage P1 — Archive vs Live Parity & Clean Hourly Grid](#stage-p1--archive-vs-live-parity--clean-hourly-grid)
+- [Stage P2 — Skew Transforms & Wind Vectors](#stage-p2--skew-transforms--wind-vectors)
+- [Stage P3 — Causal Lags, Targets & Warm-Up Bounds](#stage-p3--causal-lags-targets--warm-up-bounds)
+- [Stage P4 — Chronological Splits, Drift & Baseline Metrics](#stage-p4--chronological-splits-drift--baseline-metrics)
 
 ---
 
@@ -44,12 +45,12 @@ Contents
 
 ### Why Each Decision Was Made
 
-- **UTC `:15` snapping (`snap_to_hour`):** Open-Meteo's live `current` endpoint emits 15-minute timestamps; flooring to UTC hour and keeping the latest observation per hour guarantees strict hourly continuity across archive and live data.
-- **Causal 3-hour forward fill & row-wise physical clipping:** Short gaps (<=3h) are forward-filled strictly causally without lookahead; longer gaps are dropped rather than interpolated across.
-- **Raw + `log1p` side-by-side without spike clipping:** Compresses heavy pollutant/wind tails for linear and neural models while preserving extreme storm and winter smog dynamics for trees.
-- **Perturbation leakage guard (`assert_no_leakage`):** Programmatically perturbs all rows after a cutoff timestamp and asserts zero features change at earlier rows while only `y_*`/`yd_*` targets react.
-- **48-hour embargo splits & train-only scalers:** Prevents 48h lags and 24h targets from leaking across split boundaries while ensuring every split contains a Nov–Jan winter smog season.
-- **Past-only `wind_speed` recency weights & 30d anomaly:** Addresses the multi-year downward wind drift detected in EDA without leaking future observations.
+- **UTC `:15` snapping (`snap_to_hour`):** Floors Open-Meteo 15-minute live timestamps to UTC hours and retains the latest observation per hour (`{{ parity.raw_snap_stats.sub_hourly_snapped }}` raw, `{{ parity.live_snap_stats.sub_hourly_snapped }}` live snapped in this run).
+- **Causal 3-hour forward fill & row-wise physical clipping:** Applies `{{ bound_fixes_total }}` row-wise physical fixes and fills `{{ ffill_stats.rows_gap_filled }}` short-gap row(s) strictly causally while dropping `{{ ffill_stats.rows_dropped_long_gap }}` long-gap row(s).
+- **Raw + `log1p` side-by-side without spike clipping:** Applies parameter-free `log1p` to `{{ log_col_count }}` skewed variables while preserving raw columns and extreme weather/smog events.
+- **Perturbation leakage guard (`assert_no_leakage`):** Verifies zero of `{{ feature_count }}` features react to future perturbations while all `{{ target_count }}` forward targets respond.
+- **48-hour embargo splits & train-only scalers:** Enforces `{{ splits_meta.gaps_hours.train_to_val }}h` (`train -> val`) and `{{ splits_meta.gaps_hours.val_to_test }}h` (`val -> test`) gaps with scalers fit strictly on `train`.
+- **Past-only `wind_speed` recency weights & 30d anomaly:** Accounts for live wind-regime drift (`train` median `{{ insights.wind_train_med }}` vs `test` `{{ insights.wind_test_med }} m/s`, `{{ insights.wind_shift_pct }}%`).
 
 ---
 
@@ -68,11 +69,12 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ## Pipeline Summary
 
-*Generated automatically on **{{ generated_at }}**.*
+*Generated dynamically on **{{ generated_at }}** from the live dataset snapshot.*
 
 | Metric | Value |
 | --- | --- |
 | Stage Executed | `{{ stage }}` |
+| Clean Hourly Rows | `{{ clean_rows }}` |
 | Feature Columns | `{{ feature_count }}` |
 | Target Columns | `{{ target_count }}` |
 | Live Readiness | `{{ readiness.overall_pass }}` (`t={{ readiness.latest_issue_time_utc }}` -> `t+24={{ readiness.forecast_time_utc }}`) |
@@ -80,7 +82,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ---
 
-## Archive vs Live Parity
+## Stage P1 — Archive vs Live Parity & Clean Hourly Grid
 
 | Check | Result |
 | --- | --- |
@@ -91,11 +93,57 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 {% if plots.p1_overview %}
 ![Clean Hourly Overview](../{{ plots.p1_overview }})
+
+*Explanation (live snapshot):* Full-timeline overview across `{{ clean_rows }}` strictly hourly UTC rows (`aqi`, `temp`, `humidity`, `wind_speed`) showing the archive (navy), live tail (orange), `{{ parity.raw_snap_stats.sub_hourly_snapped + parity.live_snap_stats.sub_hourly_snapped }}` snapped sub-hourly row(s) (magenta), and `{{ ffill_stats.rows_gap_filled }}` gap-filled hour(s).
+{% endif %}
+
+{% if plots.p1_parity %}
+![Archive vs Live Comparison](../{{ plots.p1_parity }})
+
+*Explanation (live snapshot):* Compares shared weather and air-quality series between archive and live (`overlap_hours={{ parity.overlap_report.overlap_hours }}`, `flagged={{ parity.overlap_report.flagged_columns }}`) to confirm seamless unit, scale, and diurnal continuity into the live horizon.
 {% endif %}
 
 ---
 
-## Chronological Splits (48h Embargo Gaps)
+## Stage P2 — Skew Transforms & Wind Vectors
+
+{% if plots.p2_log1p %}
+![Log1p Histograms](../{{ plots.p2_log1p }})
+
+*Explanation (live snapshot):* Before-and-after histograms for all `{{ log_col_count }}` skewed variables verify right-tail compression via parameter-free `log1p`, keeping original raw columns intact beside the `_log` copies with zero spike clipping.
+{% endif %}
+
+{% if plots.p2_wind %}
+![Wind Vectors](../{{ plots.p2_wind }})
+
+*Explanation (live snapshot):* Orthogonal wind vector scatter (`wind_u` vs `wind_v` colored by `wind_speed`) confirms smooth radial geometry free of `0°/360°` directional wrap-around discontinuities.
+{% endif %}
+
+---
+
+## Stage P3 — Causal Lags, Targets & Warm-Up Bounds
+
+{% if plots.p3_aqi_target %}
+![AQI Issue-Time vs 24h Target](../{{ plots.p3_aqi_target }})
+
+*Explanation (live snapshot):* Issue-time `aqi` plotted against `y_aqi` at `t+24` with the `y = x` persistence diagonal; test persistence RMSE is `{{ baseline.test.y_aqi.rmse }}` (`R²={{ baseline.test.y_aqi.r2 }}`), highlighting smog build-ups and washouts where models must beat persistence.
+{% endif %}
+
+{% if plots.p3_temp_target %}
+![Temperature Issue-Time vs 24h Target](../{{ plots.p3_temp_target }})
+
+*Explanation (live snapshot):* Issue-time `temp` aligns tightly along `y = x` with `y_temp` at `t+24` (test persistence RMSE `{{ baseline.test.y_temp.rmse }} °C`, `R²={{ baseline.test.y_temp.r2 }}`), confirming why delta target `yd_temp` isolates synoptic weather shifts cleanly.
+{% endif %}
+
+{% if plots.p3_nulls %}
+![Nulls per Row — Warm-Up & Horizon Tail](../{{ plots.p3_nulls }})
+
+*Explanation (live snapshot):* Verifies nulls occur strictly in the first 48 warm-up rows (48-hour lags) and final 24 rows (missing `t+24` targets), leaving zero interior nulls across all `{{ feature_count }}` features and non-conditional targets.
+{% endif %}
+
+---
+
+## Stage P4 — Chronological Splits, Drift & Baseline Metrics
 
 | Split | Rows | Nov–Jan Smog Rows | Sequence Shape | UTC Range |
 | --- | ---: | ---: | --- | --- |
@@ -108,11 +156,23 @@ Embargo gaps verified: `train -> val = {{ splits_meta.gaps_hours.train_to_val }}
 
 {% if plots.p4_splits %}
 ![Chronological Splits](../{{ plots.p4_splits }})
+
+*Explanation (live snapshot):* Chronological `train` (`{{ splits_meta.train.rows }}` rows), `val` (`{{ splits_meta.val.rows }}` rows), and `test` (`{{ splits_meta.test.rows }}` rows) partitions with shaded `{{ splits_meta.gaps_hours.train_to_val }}h`/`{{ splits_meta.gaps_hours.val_to_test }}h` embargo gaps and Nov–Jan smog seasons confirming full winter coverage in every split.
 {% endif %}
 
----
+{% if plots.p4_months %}
+![Rows per Split per Month](../{{ plots.p4_months }})
 
-## Baseline Metrics (Value-at-t Persistence)
+*Explanation (live snapshot):* Calendar-month row counts verify full 12-month seasonal balance across `train`, `val`, and `test`, updating automatically as new live months accumulate into `test`.
+{% endif %}
+
+{% if plots.p4_dist %}
+![Per-Split Distribution — AQI vs Wind Speed](../{{ plots.p4_dist }})
+
+*Explanation (live snapshot):* Per-split boxplots compare `aqi` (`train` median `{{ insights.aqi_train_med }}` -> `test` `{{ insights.aqi_test_med }}`, `{{ insights.aqi_shift_pct }}%`) against `wind_speed` (`train` median `{{ insights.wind_train_med }}` -> `test` `{{ insights.wind_test_med }} m/s`, `{{ insights.wind_shift_pct }}%`), tracking live distribution shift across splits.
+{% endif %}
+
+### Baseline Metrics (Value-at-`t` Persistence, Original Units)
 
 | Target | Train RMSE | Val RMSE | Test RMSE | Test MAE | Test R² |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -122,16 +182,6 @@ Embargo gaps verified: `train -> val = {{ splits_meta.gaps_hours.train_to_val }}
 
 {% if plots.p4_baseline %}
 ![Baseline RMSE by Split](../{{ plots.p4_baseline }})
-{% endif %}
 
----
-
-## Base & Target Diagnostics
-
-{% if plots.p2_wind %}
-![Wind Vectors](../{{ plots.p2_wind }})
-{% endif %}
-
-{% if plots.p3_targets %}
-![Issue-Time vs 24h Targets](../{{ plots.p3_targets }})
+*Explanation (live snapshot):* Persistence (`value-at-t`) baseline RMSE across all continuous targets (e.g. test `y_aqi={{ baseline.test.y_aqi.rmse }}`, `y_temp={{ baseline.test.y_temp.rmse }}`, `y_wind_speed={{ baseline.test.y_wind_speed.rmse }}`), providing the live original-unit benchmark every trained model must beat.
 {% endif %}
