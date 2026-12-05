@@ -1,0 +1,178 @@
+<div align="center">
+
+# AgentWeather EDA Layer
+
+Exploratory data analysis, physical quality audits, temporal diagnostics, and drift checks for Lahore hourly weather and AQI data.
+
+![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
+![Polars](https://img.shields.io/badge/polars-2.1+-CD792C?logo=polars&logoColor=white)
+![Matplotlib](https://img.shields.io/badge/plots-5%20charts-11557C)
+![Jinja2](https://img.shields.io/badge/docs-Jinja2-B41717?logo=jinja&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+</div>
+
+---
+
+The `eda` package converts the four exploratory notebooks into a reproducible CLI that audits data integrity, distributions, seasonality, correlations, and multi-year drift, saves visual diagnostics to `assets/eda/`, and renders this report automatically.
+
+Contents
+
+- [Why This EDA Matters](#why-this-eda-matters)
+  - [Notebooks & Module Mapping](#notebooks--module-mapping)
+  - [Design Reasoning](#design-reasoning)
+- [Quick Start (CLI)](#quick-start-cli)
+- [Dataset Overview](#dataset-overview)
+- [Physical Bounds & Spike Audit](#physical-bounds--spike-audit)
+  - [Rolling-MAD Spike Summary](#rolling-mad-spike-summary)
+- [Distributions & Skewness](#distributions--skewness)
+  - [AQI Category Distribution](#aqi-category-distribution)
+- [Temporal Structure & Autocorrelation](#temporal-structure--autocorrelation)
+  - [Lag Autocorrelation](#lag-autocorrelation)
+- [Relationships & Drift (PSI / KS)](#relationships--drift-psi--ks)
+  - [Near-Duplicate Pairs](#near-duplicate-pairs)
+  - [Chronological Split Drift](#chronological-split-drift)
+
+---
+
+## Why This EDA Matters
+
+### Notebooks & Module Mapping
+
+| Stage | Notebook | Module | Focus |
+| --- | --- | --- | --- |
+| Part 1 | [eda_p1.ipynb](notebooks/eda_p1.ipynb) | `eda.core.loader`, `eda.analysis.quality` | Nulls, hourly continuity, `:15` sub-hourly timestamps, physical bounds |
+| Part 2 | [eda_p2.ipynb](notebooks/eda_p2.ipynb) | `eda.analysis.distributions`, `eda.analysis.quality` | Skewness (`log1p` vs Yeo-Johnson), AQI bands, rolling-MAD spike audit |
+| Part 3 | [eda_p3.ipynb](notebooks/eda_p3.ipynb) | `eda.analysis.temporal` | Diurnal/weekly/monthly profiles, YoY smog, MSTL variance, ACF/PACF |
+| Part 4 | [eda_p4.ipynb](notebooks/eda_p4.ipynb) | `eda.analysis.relationships` | Correlations, near-duplicates, leakage audit, chronological PSI/KS drift |
+
+### Design Reasoning
+
+- **Retain all flagged spikes:** Rolling-MAD flags under 0.5% of rows; manual inspection confirms they are real convective gusts, summer dust storms, and winter smog inversions rather than sensor corruption.
+- **Prefer `log1p` over Yeo-Johnson:** Eight of nine skewed columns have Yeo-Johnson `lambda ≈ 0`; `log1p` is parameter-free, prevents train/test leakage, and has an exact `expm1` inverse.
+- **Drop weekday and 168-hour lags:** Weekly seasonality accounts for under 5% of variance across pollutants, while diurnal (24h) and seasonal (`hour x month`) cycles dominate.
+- **Handle `wind_speed` regime drift and rain sparsity:** `wind_speed` shows a multi-year downward shift (highest PSI/KPSS), motivating causal recency weights and a 30-day rolling anomaly; rain occurs on ~7% of hours, motivating a 2-stage hurdle target (`y_raining` + `log1p(rain_mm)`).
+
+---
+
+## Quick Start (CLI)
+
+```bash
+uv run eda
+uv run eda --cols aqi pm25 temp wind_speed
+uv run eda --skip-plots --no-readme
+```
+
+Logs (including full tracebacks on error) are saved to `log/eda.log`.
+
+---
+
+## Dataset Overview
+
+*Generated automatically on **{{ generated_at }}**.*
+
+| Metric | Value |
+| --- | --- |
+| Total Hourly Rows | `{{ rows }}` |
+| Columns | `{{ cols }}` |
+| Time Range | `{{ time_min }}` -> `{{ time_max }}` |
+| Missing Columns (raw) | `{{ missing_count }}` |
+| Time Gaps (>1h) | `{{ gap_count }}` |
+
+---
+
+## Physical Bounds & Spike Audit
+
+{% if bound_violations %}
+| Physical Rule | Rows Flagged |
+| --- | ---: |
+{% for rule, count in bound_violations.items() %}
+| `{{ rule }}` | {{ count }} |
+{% endfor %}
+{% else %}
+No physical bound violations detected.
+{% endif %}
+
+### Rolling-MAD Spike Summary
+
+| Column | Flagged | Share (%) | Isolated |
+| --- | ---: | ---: | ---: |
+{% for r in spikes %}
+| `{{ r.column }}` | {{ r.flagged }} | {{ r.pct }}% | {{ r.isolated }} |
+{% endfor %}
+
+{% if plots.spikes %}
+![Flagged Spikes Overview](../{{ plots.spikes }})
+{% endif %}
+
+---
+
+## Distributions & Skewness
+
+| Column | Skew Before | Skew After `log1p` |
+| --- | ---: | ---: |
+{% for r in log1p_skew %}
+| `{{ r.column }}` | {{ r.skew_before }} | {{ r.skew_after }} |
+{% endfor %}
+
+{% if plots.distributions %}
+![Skewed Distributions](../{{ plots.distributions }})
+{% endif %}
+
+### AQI Category Distribution
+
+| Band | Hours | Share (%) |
+| --- | ---: | ---: |
+{% for r in aqi_bands %}
+| {{ r.band }} | {{ r.hours }} | {{ r.pct }}% |
+{% endfor %}
+
+---
+
+## Temporal Structure & Autocorrelation
+
+| Column | Hour Min | Hour Max | Weekday Spread (%) | Month Min | Month Max |
+| --- | --- | --- | ---: | --- | --- |
+{% for r in temporal %}
+| `{{ r.column }}` | {{ r.hour_min }} | {{ r.hour_max }} | {{ r.weekday_spread_pct }}% | {{ r.month_min }} | {{ r.month_max }} |
+{% endfor %}
+
+### Lag Autocorrelation
+
+| Column | ACF 1h | ACF 24h | ACF 48h | ACF 168h |
+| --- | ---: | ---: | ---: | ---: |
+{% for r in autocorr %}
+| `{{ r.column }}` | {{ r.acf_1h }} | {{ r.acf_24h }} | {{ r.acf_48h }} | {{ r.acf_168h }} |
+{% endfor %}
+
+{% if plots.temporal %}
+![Temporal Profiles](../{{ plots.temporal }})
+{% endif %}
+
+{% if plots.yoy_smog %}
+![Year-over-Year Monthly AQI](../{{ plots.yoy_smog }})
+{% endif %}
+
+---
+
+## Relationships & Drift (PSI / KS)
+
+### Near-Duplicate Pairs
+
+| Column A | Column B | Pearson `r` |
+| --- | --- | ---: |
+{% for r in near_duplicates %}
+| `{{ r.col_a }}` | `{{ r.col_b }}` | {{ r.pearson_r }} |
+{% endfor %}
+
+### Chronological Split Drift
+
+| Column | PSI (Val) | PSI (Test) | KS (Test) | Status |
+| --- | ---: | ---: | ---: | --- |
+{% for r in drift %}
+| `{{ r.column }}` | {{ r.psi_val }} | {{ r.psi_test }} | {{ r.ks_test }} | {{ r.status }} |
+{% endfor %}
+
+{% if plots.correlation %}
+![Correlation Matrix](../{{ plots.correlation }})
+{% endif %}

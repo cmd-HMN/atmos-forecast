@@ -1,0 +1,137 @@
+<div align="center">
+
+# AgentWeather Preprocessing Layer
+
+Leakage-free, 4-stage feature engineering and multi-model dataset export pipeline for 24-hour weather and AQI forecasting.
+
+![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
+![Polars](https://img.shields.io/badge/polars-2.1+-CD792C?logo=polars&logoColor=white)
+![Horizon](https://img.shields.io/badge/horizon-24h-1b9e77)
+![Embargo](https://img.shields.io/badge/split%20gap-48h-d95f02)
+![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+</div>
+
+---
+
+The `preprocessing` package transforms raw archive and live Open-Meteo CSVs into verified, leakage-free datasets ready for tree models (`tab_raw`), linear models (`tab_scaled`), 72-hour LSTM sequences (`seq_*.npz`), and statistical time-series models (`series_*.parquet`).
+
+Contents
+
+- [Pipeline Design & Reasoning](#pipeline-design--reasoning)
+  - [Notebooks & Stage Modules](#notebooks--stage-modules)
+  - [Why Each Decision Was Made](#why-each-decision-was-made)
+- [Quick Start (CLI)](#quick-start-cli)
+- [Pipeline Summary](#pipeline-summary)
+- [Archive vs Live Parity](#archive-vs-live-parity)
+- [Chronological Splits (48h Embargo Gaps)](#chronological-splits-48h-embargo-gaps)
+- [Baseline Metrics (Value-at-t Persistence)](#baseline-metrics-value-at-t-persistence)
+- [Base & Target Diagnostics](#base--target-diagnostics)
+
+---
+
+## Pipeline Design & Reasoning
+
+### Notebooks & Stage Modules
+
+| Stage | Notebook | Module | Output Artifact |
+| --- | --- | --- | --- |
+| P1 | [preprocess_p1.ipynb](notebooks/preprocess_p1.ipynb) | `preprocessing.stages.ingest` | `clean_hourly.parquet`, `parity_report.json`, `manifest.json` |
+| P2 | [preprocess_p2.ipynb](notebooks/preprocess_p2.ipynb) | `preprocessing.stages.features_base` | `features_base.parquet` |
+| P3 | [preprocess_p3.ipynb](notebooks/preprocess_p3.ipynb) | `preprocessing.stages.features_lag` | `tabular_full.parquet`, updated `manifest.json` |
+| P4 | [preprocess_p4.ipynb](notebooks/preprocess_p4.ipynb) | `preprocessing.stages.splits` | `splits/{train,val,test}/{tab_raw,tab_scaled,seq,series}`, `scalers.json`, `splits.json`, `baseline_metrics.json` |
+
+### Why Each Decision Was Made
+
+- **UTC `:15` snapping (`snap_to_hour`):** Open-Meteo's live `current` endpoint emits 15-minute timestamps; flooring to UTC hour and keeping the latest observation per hour guarantees strict hourly continuity across archive and live data.
+- **Causal 3-hour forward fill & row-wise physical clipping:** Short gaps (<=3h) are forward-filled strictly causally without lookahead; longer gaps are dropped rather than interpolated across.
+- **Raw + `log1p` side-by-side without spike clipping:** Compresses heavy pollutant/wind tails for linear and neural models while preserving extreme storm and winter smog dynamics for trees.
+- **Perturbation leakage guard (`assert_no_leakage`):** Programmatically perturbs all rows after a cutoff timestamp and asserts zero features change at earlier rows while only `y_*`/`yd_*` targets react.
+- **48-hour embargo splits & train-only scalers:** Prevents 48h lags and 24h targets from leaking across split boundaries while ensuring every split contains a Nov–Jan winter smog season.
+- **Past-only `wind_speed` recency weights & 30d anomaly:** Addresses the multi-year downward wind drift detected in EDA without leaking future observations.
+
+---
+
+## Quick Start (CLI)
+
+```bash
+uv run preprocess
+uv run preprocess --stage p2 --log-cols pm25 pm10 co dust
+uv run preprocess --fetch-live --push
+uv run preprocess --skip-plots --no-readme
+```
+
+Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
+
+---
+
+## Pipeline Summary
+
+*Generated automatically on **{{ generated_at }}**.*
+
+| Metric | Value |
+| --- | --- |
+| Stage Executed | `{{ stage }}` |
+| Feature Columns | `{{ feature_count }}` |
+| Target Columns | `{{ target_count }}` |
+| Live Readiness | `{{ readiness.overall_pass }}` (`t={{ readiness.latest_issue_time_utc }}` -> `t+24={{ readiness.forecast_time_utc }}`) |
+| Hopsworks Pushed | `{{ pushed_count }}` file(s) |
+
+---
+
+## Archive vs Live Parity
+
+| Check | Result |
+| --- | --- |
+| Raw Snapped Sub-Hourly Rows | `{{ parity.raw_snap_stats.sub_hourly_snapped }}` |
+| Live Snapped Sub-Hourly Rows | `{{ parity.live_snap_stats.sub_hourly_snapped }}` |
+| Overlap Hours | `{{ parity.overlap_report.overlap_hours }}` |
+| Flagged Columns | `{{ parity.overlap_report.flagged_columns }}` |
+
+{% if plots.p1_overview %}
+![Clean Hourly Overview](../{{ plots.p1_overview }})
+{% endif %}
+
+---
+
+## Chronological Splits (48h Embargo Gaps)
+
+| Split | Rows | Nov–Jan Smog Rows | Sequence Shape | UTC Range |
+| --- | ---: | ---: | --- | --- |
+{% for name in ["train", "val", "test"] %}
+{% set m = splits_meta[name] %}
+| `{{ name }}` | {{ m.rows }} | {{ m.smog_nov_jan_rows }} | `{{ m.seq_shape }}` | `{{ m.start_utc }}` -> `{{ m.end_utc }}` |
+{% endfor %}
+
+Embargo gaps verified: `train -> val = {{ splits_meta.gaps_hours.train_to_val }}h`, `val -> test = {{ splits_meta.gaps_hours.val_to_test }}h`.
+
+{% if plots.p4_splits %}
+![Chronological Splits](../{{ plots.p4_splits }})
+{% endif %}
+
+---
+
+## Baseline Metrics (Value-at-t Persistence)
+
+| Target | Train RMSE | Val RMSE | Test RMSE | Test MAE | Test R² |
+| --- | ---: | ---: | ---: | ---: | ---: |
+{% for t in baseline.train.keys() %}
+| `{{ t }}` | {{ baseline.train[t].rmse }} | {{ baseline.val[t].rmse }} | {{ baseline.test[t].rmse }} | {{ baseline.test[t].mae }} | {{ baseline.test[t].r2 }} |
+{% endfor %}
+
+{% if plots.p4_baseline %}
+![Baseline RMSE by Split](../{{ plots.p4_baseline }})
+{% endif %}
+
+---
+
+## Base & Target Diagnostics
+
+{% if plots.p2_wind %}
+![Wind Vectors](../{{ plots.p2_wind }})
+{% endif %}
+
+{% if plots.p3_targets %}
+![Issue-Time vs 24h Targets](../{{ plots.p3_targets }})
+{% endif %}
