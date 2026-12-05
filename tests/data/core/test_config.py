@@ -14,7 +14,7 @@ from data.core.exceptions import DataValidationError
     ids=["missing_lat", "missing_lon", "missing_both"],
 )
 def test_load_config__missing_lat_or_lon__raises_data_validation_error(
-    monkeypatch, lat, lon
+    monkeypatch, tmp_path, lat, lon
 ):
     monkeypatch.setattr("data.core.config.load_dotenv", lambda *a, **k: None)
     monkeypatch.delenv("LAT", raising=False)
@@ -23,8 +23,18 @@ def test_load_config__missing_lat_or_lon__raises_data_validation_error(
         monkeypatch.setenv("LAT", lat)
     if lon is not None:
         monkeypatch.setenv("LON", lon)
-    with pytest.raises(DataValidationError, match="Missing LAT or LON in .env"):
-        load_config()
+    with pytest.raises(DataValidationError, match="Missing LAT or LON"):
+        load_config(tmp_path / "missing.yaml")
+
+
+def test_load_config__reads_from_config_yaml(monkeypatch):
+    monkeypatch.setattr("data.core.config.load_dotenv", lambda *a, **k: None)
+    for key in ("LAT", "LON", "TZ", "CITY", "YEARS"):
+        monkeypatch.delenv(key, raising=False)
+    cfg = load_config()
+    assert cfg["location"]["name"] == "Lahore"
+    assert cfg["location"]["tz"] == "Asia/Karachi"
+    assert cfg["history"]["years"] == 4
 
 
 def test_load_config__missing_tz__raises_data_validation_error(monkeypatch):
