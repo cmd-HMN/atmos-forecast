@@ -32,6 +32,9 @@ dev = [
     "seaborn>=0.13.2",
 ]
 
+[project.scripts]
+data = "data.cli.parser:cli"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
