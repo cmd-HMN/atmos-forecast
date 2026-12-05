@@ -1,6 +1,6 @@
 import pytest
 
-from data.core.config import load_config, resolve_history_dates
+from data.core.config import PROJECT_ROOT, load_config, resolve_history_dates
 from data.core.exceptions import DataValidationError
 
 
@@ -14,7 +14,7 @@ from data.core.exceptions import DataValidationError
     ids=["missing_lat", "missing_lon", "missing_both"],
 )
 def test_load_config__missing_lat_or_lon__raises_data_validation_error(
-    monkeypatch, lat, lon
+    monkeypatch, tmp_path, lat, lon
 ):
     monkeypatch.setattr("data.core.config.load_dotenv", lambda *a, **k: None)
     monkeypatch.delenv("LAT", raising=False)
@@ -23,8 +23,34 @@ def test_load_config__missing_lat_or_lon__raises_data_validation_error(
         monkeypatch.setenv("LAT", lat)
     if lon is not None:
         monkeypatch.setenv("LON", lon)
-    with pytest.raises(DataValidationError, match="Missing LAT or LON in .env"):
-        load_config()
+    with pytest.raises(DataValidationError, match="Missing LAT or LON"):
+        load_config(tmp_path / "missing.yaml")
+
+
+def test_load_config__reads_from_config_yaml(monkeypatch, tmp_path):
+    monkeypatch.setattr("data.core.config.load_dotenv", lambda *a, **k: None)
+    for key in ("LAT", "LON", "TZ", "CITY", "YEARS"):
+        monkeypatch.delenv(key, raising=False)
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text(
+        "location:\n  name: Lahore\n  lat: 31.558\n  lon: 74.35071\n  tz: Asia/Karachi\n"
+        "history:\n  years: 4\n",
+        encoding="utf-8",
+    )
+    cfg = load_config(cfg_file)
+    assert cfg["location"]["name"] == "Lahore"
+    assert cfg["location"]["tz"] == "Asia/Karachi"
+    assert cfg["history"]["years"] == 4
+
+
+def test_load_config__sample_config_yaml__valid(monkeypatch):
+    monkeypatch.setattr("data.core.config.load_dotenv", lambda *a, **k: None)
+    for key in ("LAT", "LON", "TZ", "CITY", "YEARS"):
+        monkeypatch.delenv(key, raising=False)
+    cfg = load_config(PROJECT_ROOT / "sample.config.yaml")
+    assert -90.0 <= cfg["location"]["lat"] <= 90.0
+    assert -180.0 <= cfg["location"]["lon"] <= 180.0
+    assert cfg["location"]["tz"]
 
 
 def test_load_config__missing_tz__raises_data_validation_error(monkeypatch):
