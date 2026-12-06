@@ -7,10 +7,11 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from common.eta import ETATracker
+from common.logging import log_exception
 from data.core.config import get_api_key, load_config
 from data.core.exceptions import DataValidationError
 from data.core.http import _common_params, _get, _reverse_name
-from data.core.log import console
 from data.scheme.schema import (
     expected_columns,
     live_fields,
@@ -119,21 +120,33 @@ def live(
     lon: float | None = None,
     tz: str | None = None,
     cfg_path: Path | None = None,
+    use_rich: bool = True,
 ) -> pd.DataFrame:
     cfg = load_config(cfg_path)
     u_lat = float(lat if lat is not None else cfg["location"]["lat"])
     u_lon = float(lon if lon is not None else cfg["location"]["lon"])
     u_tz = tz or cfg["location"]["tz"]
-    with console.status("[bold green]Fetching live observation..."):
-        name = _reverse_name(u_lat, u_lon)
-        today = datetime.now(ZoneInfo(u_tz)).strftime("%Y-%m-%d")
-        path = get_live_path(name, date_str=today)
-        return fetch_live(
-            u_lat,
-            u_lon,
-            u_tz,
-            api_base=cfg["api"]["forecast_base"],
-            aq_base=cfg["api"]["aq_base"],
-            key=get_api_key(),
-            out_path=path,
+    eta = ETATracker(total_steps=2, use_rich=use_rich)
+    try:
+        with eta:
+            with eta.step("Resolving location & live output path..."):
+                name = _reverse_name(u_lat, u_lon)
+                today = datetime.now(ZoneInfo(u_tz)).strftime("%Y-%m-%d")
+                path = get_live_path(name, date_str=today)
+            with eta.step("Fetching & appending live observation..."):
+                df = fetch_live(
+                    u_lat,
+                    u_lon,
+                    u_tz,
+                    api_base=cfg["api"]["forecast_base"],
+                    aq_base=cfg["api"]["aq_base"],
+                    key=get_api_key(),
+                    out_path=path,
+                )
+        logger.info(
+            f"Live fetch completed in {eta.format_duration(eta.elapsed_seconds())}"
         )
+        return df
+    except Exception as exc:
+        log_exception(logger, exc, context="Live fetch failed")
+        raise

@@ -99,3 +99,37 @@ def test_dispatch__live_subcommand__calls_live_with_parsed_args(monkeypatch):
     _dispatch(args)
     assert called_with["lat"] == 12.3
     assert called_with["lon"] == 45.6
+    assert called_with["use_rich"] is True
+
+
+def test_dispatch__norich_flag__passes_use_rich_false_to_subcommands(monkeypatch):
+    calls: list[tuple[str, bool]] = []
+    monkeypatch.setattr(
+        "data.cli.parser.history",
+        lambda **kw: calls.append(("history", kw["use_rich"])),
+    )
+    monkeypatch.setattr(
+        "data.cli.parser.live", lambda **kw: calls.append(("live", kw["use_rich"]))
+    )
+    monkeypatch.setattr(
+        "data.cli.parser.pull_dataset",
+        lambda **kw: calls.append(("pull", kw["use_rich"])),
+    )
+    monkeypatch.setattr(
+        "data.cli.parser.push_dataset",
+        lambda **kw: calls.append(("push", kw["use_rich"])),
+    )
+    parser = build_parser()
+    for argv in (
+        ["--norich", "history"],
+        ["live", "--norich"],
+        ["pull", "--norich"],
+        ["push", "--norich"],
+    ):
+        _dispatch(parser.parse_args(argv))
+    assert calls == [
+        ("history", False),
+        ("live", False),
+        ("pull", False),
+        ("push", False),
+    ]
