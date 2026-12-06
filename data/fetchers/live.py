@@ -1,11 +1,11 @@
+from __future__ import annotations
+
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
-
-import pandas as pd
 
 from common.eta import ETATracker
 from common.logging import log_exception
@@ -18,6 +18,9 @@ from data.scheme.schema import (
     live_rename,
 )
 from data.storage.paths import append_live_csv, get_live_path
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +110,8 @@ def fetch_live(
         fn = ex.submit(_reverse_name, lat, lon)
         w_res, a_res, name = fw.result(), fa.result(), fn.result()
     _validate_live_payload(w_res, a_res)
+    import pandas as pd
+
     df = pd.DataFrame([_build_live_record(w_res, a_res, lat, lon, name, tz=tz)])
     _warn_nan_share(df)
     logger.info(f"Live record fetched for {name} at {df['time'].iloc[0]}")
