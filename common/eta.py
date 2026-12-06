@@ -69,6 +69,13 @@ class ETATracker:
             self._progress = None
             self._task_id = None
 
+    def set_total(self, total_steps: int) -> None:
+        if total_steps < 1:
+            raise ValueError(f"total_steps must be >= 1, got {total_steps}")
+        self.total_steps = total_steps
+        if self._progress is not None and self._task_id is not None:
+            self._progress.update(self._task_id, total=total_steps)
+
     def elapsed_seconds(self) -> float:
         return time.monotonic() - self.start_time
 
