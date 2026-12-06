@@ -93,10 +93,28 @@ def test_eda_plots__write_png_files(tmp_path: Path) -> None:
     assert p2.is_file() and p2.stat().st_size > 0
 
 
+def test_audit_physical_bounds__respects_config_bounds() -> None:
+    df = _sample_eda_df(10)
+    custom_bounds = {"temp": [0.0, 10.0], "aqi": [0.0, 50.0]}
+    violations = audit_physical_bounds(df, bounds=custom_bounds)
+    assert violations.get("temp_out_of_range", 0) == 10
+    assert violations.get("aqi_out_of_range", 0) == 10
+
+
 def test_eda_cli_parser__parses_flags() -> None:
     args = build_parser().parse_args(
-        ["--cols", "aqi", "temp", "--skip-plots", "--no-readme", "--norich"]
+        [
+            "--config",
+            "sample.config.yaml",
+            "--cols",
+            "aqi",
+            "temp",
+            "--skip-plots",
+            "--no-readme",
+            "--norich",
+        ]
     )
+    assert args.config == Path("sample.config.yaml")
     assert args.cols == ["aqi", "temp"]
     assert args.skip_plots is True
     assert args.no_readme is True
