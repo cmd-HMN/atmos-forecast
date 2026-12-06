@@ -6,8 +6,11 @@ matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import polars as pl
 import seaborn as sns
+from matplotlib.colors import ListedColormap
+from matplotlib.patches import Patch
 from scipy import stats
 
 from eda.analysis.quality import flag_spikes
@@ -15,15 +18,33 @@ from eda.analysis.quality import flag_spikes
 
 def plot_time_continuity(df: pl.DataFrame, out_path: Path) -> Path:
     ordered = df.sort("time")
-    hourly = ordered.group_by(pl.col("time").dt.truncate("1d").alias("day")).agg(pl.len().alias("hours")).sort("day")
-    fig, ax = plt.subplots(figsize=(15, 3.2))
-    ax.plot(hourly["day"].to_list(), hourly["hours"].to_list(), color="#1b3b5c", linewidth=0.9, label="Hours per day")
-    ax.axhline(24, color="#1b9e77", linestyle="--", linewidth=1.1, label="Expected 24h/day")
-    ax.set_ylabel("Recorded hours / day")
-    ax.set_title("Daily Hourly Coverage & Continuity Check", fontsize=11, fontweight="bold")
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
-    ax.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
-    ax.legend(fontsize=8, loc="lower right")
+    t_min, t_max = ordered["time"].min(), ordered["time"].max()
+    full_grid = pl.datetime_range(t_min, t_max, interval="1h", eager=True).alias("time").to_frame()
+    present = ordered.select(pl.col("time").dt.truncate("1h").alias("time")).unique().with_columns(pl.lit(1).alias("ok"))
+    merged = full_grid.join(present, on="time", how="left").with_columns(pl.col("ok").fill_null(0))
+    pdf = merged.with_columns(
+        pl.col("time").dt.date().alias("date"),
+        pl.col("time").dt.hour().alias("hour"),
+    ).to_pandas()
+    piv = pdf.pivot_table(index="hour", columns="date", values="ok", fill_value=0)
+    n_days = piv.shape[1]
+    fig, ax = plt.subplots(figsize=(min(20.0, max(11.0, n_days * 0.014)), 4.2))
+    cmap = ListedColormap(["#d9381e", "#2b5c8f"])
+    ax.imshow(piv.values, aspect="auto", cmap=cmap, vmin=0, vmax=1, interpolation="nearest")
+    ax.set_yticks(list(range(0, 24, 3)))
+    ax.set_yticklabels([f"{h:02d}:00" for h in range(0, 24, 3)], fontsize=8)
+    step = max(1, n_days // 12)
+    xticks = list(range(0, n_days, step))
+    ax.set_xticks(xticks)
+    ax.set_xticklabels([str(piv.columns[i])[:7] for i in xticks], rotation=30, fontsize=8)
+    ax.set_ylabel("Hour of Day")
+    ax.set_xlabel("Date")
+    ax.set_title("Hourly Timestamp Availability Heatmap (24h × Calendar Day)", fontsize=11, fontweight="bold")
+    legend_handles = [
+        Patch(facecolor="#2b5c8f", label="Present"),
+        Patch(facecolor="#d9381e", label="Missing"),
+    ]
+    ax.legend(handles=legend_handles, loc="upper right", fontsize=8, frameon=True)
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=130, bbox_inches="tight")
@@ -78,24 +99,25 @@ def plot_qq_grid(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
 
 def plot_log1p_distributions(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
     selected = [c for c in cols if c in df.columns]
-    fig, axes = plt.subplots(len(selected), 2, figsize=(13, 2.3 * len(selected)))
-    if len(selected) == 1:
-        axes = np.array([axes])
+    fig, axes = plt.subplots(len(selected), 3, figsize=(15, 2.2 * len(selected)), squeeze=False)
     for idx, col in enumerate(selected):
         raw = df[col].cast(pl.Float64).drop_nulls().to_numpy()
         logged = np.log1p(np.clip(raw, 0.0, None))
+        yj_vals = stats.yeojohnson(raw)[0] if len(np.unique(raw)) > 1 else raw
         sns.histplot(x=raw, kde=len(np.unique(raw)) > 1, bins=35, color="#1b3b5c", ax=axes[idx, 0])
+        sns.histplot(x=yj_vals, kde=len(np.unique(yj_vals)) > 1, bins=35, color="#7570b3", ax=axes[idx, 1])
+        sns.histplot(x=logged, kde=len(np.unique(logged)) > 1, bins=35, color="#1b9e77", ax=axes[idx, 2])
         axes[idx, 0].set_ylabel(col, fontsize=9)
-        axes[idx, 0].set_xlabel("")
-        axes[idx, 0].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
-        sns.histplot(x=logged, kde=len(np.unique(logged)) > 1, bins=35, color="#1b9e77", ax=axes[idx, 1])
-        axes[idx, 1].set_ylabel("")
-        axes[idx, 1].set_xlabel("")
-        axes[idx, 1].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+        for c_i in range(3):
+            if c_i > 0:
+                axes[idx, c_i].set_ylabel("")
+            axes[idx, c_i].set_xlabel("")
+            axes[idx, c_i].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
         if idx == 0:
-            axes[idx, 0].set_title("Raw Distribution (with KDE)", fontsize=10, fontweight="bold")
-            axes[idx, 1].set_title("After log1p (with KDE)", fontsize=10, fontweight="bold")
-    fig.suptitle("Skewed Features — Before vs After log1p Transform", fontsize=12, y=1.002)
+            axes[idx, 0].set_title("Raw Distribution", fontsize=10, fontweight="bold")
+            axes[idx, 1].set_title("After Yeo-Johnson", fontsize=10, fontweight="bold")
+            axes[idx, 2].set_title("After log1p (Chosen)", fontsize=10, fontweight="bold")
+    fig.suptitle("Skewed Features — Raw vs Yeo-Johnson vs log1p Comparison", fontsize=12, y=1.002)
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=130, bbox_inches="tight")

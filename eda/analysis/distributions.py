@@ -1,4 +1,6 @@
+import numpy as np
 import polars as pl
+from scipy import stats
 
 from eda.core.constants import RAIN_THRESHOLD
 
@@ -15,6 +17,9 @@ def summarize_distributions(df: pl.DataFrame, cols: list[str]) -> list[dict[str,
             {
                 "column": col,
                 "skew": round(float(s.skew() or 0.0), 3),
+                "kurtosis": round(float(s.kurtosis() or 0.0), 3),
+                "p1": round(float(s.quantile(0.01)), 2),
+                "p5": round(float(s.quantile(0.05)), 2),
                 "p50": round(float(s.median()), 2),
                 "p95": round(float(s.quantile(0.95)), 2),
                 "p99": round(float(s.quantile(0.99)), 2),
@@ -30,11 +35,21 @@ def log1p_skew_comparison(df: pl.DataFrame, cols: list[str]) -> list[dict[str, o
         if col not in df.columns:
             continue
         raw = df[col].cast(pl.Float64).drop_nulls()
+        arr = raw.to_numpy()
         logged = raw.clip(lower_bound=0.0).log1p()
+        if len(arr) > 2 and float(np.std(arr)) > 0.0:
+            lmbda = float(stats.yeojohnson_normmax(arr))
+            yj_vals = stats.yeojohnson(arr, lmbda=lmbda)
+            skew_yj = round(float(stats.skew(yj_vals)), 3)
+        else:
+            lmbda = 1.0
+            skew_yj = round(float(raw.skew() or 0.0), 3)
         rows.append(
             {
                 "column": col,
                 "skew_before": round(float(raw.skew() or 0.0), 3),
+                "yj_lambda": round(lmbda, 4),
+                "skew_after_yj": skew_yj,
                 "skew_after": round(float(logged.skew() or 0.0), 3),
             }
         )

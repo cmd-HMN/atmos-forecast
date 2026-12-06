@@ -96,15 +96,54 @@ class PreprocessRunner:
                     ws_te = float(te_df["wind_speed"].median())
                     aqi_tr = float(tr_df["aqi"].median())
                     aqi_te = float(te_df["aqi"].median())
+                    clean_df = results["p1"]["clean"]
+                    base_df = results["p2"]
+                    feat_cols = results["p4"]["feature_cols"]
+                    feature_groups = [
+                        {"group": "Raw cleaned sensors", "count": len([c for c in feat_cols if c in clean_df.columns]), "examples": "aqi, pm25, temp, humidity, pressure, wind_speed, rain_mm"},
+                        {"group": "log1p skew transforms", "count": len([c for c in feat_cols if c.endswith("_log")]), "examples": "pm25_log, pm10_log, co_log, dust_log, wind_speed_log, rain_mm_log"},
+                        {"group": "Wind vectors & 30d anomaly", "count": len([c for c in feat_cols if c in {"wind_u", "wind_v", "wind_speed_anom_30d"}]), "examples": "wind_u, wind_v, wind_speed_anom_30d"},
+                        {"group": "Cyclical calendar & interactions", "count": len([c for c in feat_cols if c.startswith(("hour_", "month_")) and c != "hours_since_last_rain"]), "examples": "hour_sin, hour_cos, month_sin, month_cos, hour_sin_x_month_sin"},
+                        {"group": "Causal lags (1..48h)", "count": len([c for c in feat_cols if "_lag_" in c]), "examples": "aqi_lag_1h, aqi_lag_24h, temp_lag_48h, pm25_lag_24h"},
+                        {"group": "Rolling stats & rain recency", "count": len([c for c in feat_cols if "_roll_" in c or c == "hours_since_last_rain"]), "examples": "aqi_roll_mean_24h, aqi_roll_std_24h, rain_mm_roll_sum_24h, hours_since_last_rain"},
+                        {"group": "Short-term changes", "count": len([c for c in feat_cols if "_diff_" in c]), "examples": "aqi_diff_1h, temp_diff_1h, pressure_diff_3h"},
+                    ]
+                    preview_cols = ["time", "aqi", "pm25", "temp", "humidity", "wind_speed", "rain_mm", "raining"]
+                    clean_preview = [
+                        {k: (str(v)[:19] if k == "time" else round(float(v), 2) if isinstance(v, float) else v) for k, v in row.items()}
+                        for row in clean_df.select(preview_cols).head(5).iter_rows(named=True)
+                    ]
+                    base_preview_cols = ["time", "wind_u", "wind_v", "pm25_log", "hour_sin", "month_cos", "aqi_band", "wind_speed_anom_30d"]
+                    base_preview = [
+                        {k: (str(v)[:19] if k == "time" else round(float(v), 3) if isinstance(v, float) else v) for k, v in row.items()}
+                        for row in base_df.select(base_preview_cols).head(5).iter_rows(named=True)
+                    ]
+                    artifacts = [
+                        {
+                            "path": str(p.relative_to(self.root)),
+                            "size_mb": round(p.stat().st_size / (1024 * 1024), 2),
+                        }
+                        for p in sorted(proc_dir.rglob("*"))
+                        if p.is_file()
+                    ]
+                    manifest = json.loads((proc_dir / "manifest.json").read_text(encoding="utf-8"))
                     context = {
                         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-                        "stage": stage,
-                        "clean_rows": results["p1"]["clean"].height,
+                        "clean_rows": clean_df.height,
+                        "clean_cols": clean_df.width,
+                        "base_cols": base_df.width,
+                        "bound_fixes": results["p1"]["bound_fixes"],
                         "bound_fixes_total": sum(results["p1"]["bound_fixes"].values()),
                         "ffill_stats": results["p1"]["ffill_stats"],
+                        "dropped_reasons": manifest.get("dropped_reasons", {}),
                         "log_col_count": len(self.cfg["features"]["log1p_cols"]),
-                        "feature_count": len(results["p4"]["feature_cols"]),
+                        "feature_count": len(feat_cols),
                         "target_count": len(TARGET_COLS),
+                        "feature_groups": feature_groups,
+                        "clean_preview": clean_preview,
+                        "base_preview": base_preview,
+                        "artifacts": artifacts,
+                        "cfg": self.cfg,
                         "readiness": results["p3"]["readiness"],
                         "pushed_count": pushed_count,
                         "parity": parity,

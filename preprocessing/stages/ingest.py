@@ -81,15 +81,24 @@ def snap_to_hour(df: pl.DataFrame, time_col: str = "time") -> tuple[pl.DataFrame
         parsed = df.with_columns(pl.col(time_col).dt.replace_time_zone("UTC"))
 
     parsed = parsed.sort(time_col)
-    sub_hourly = parsed.filter((pl.col(time_col).dt.minute() != 0) | (pl.col(time_col).dt.second() != 0))
+    is_sub = (pl.col(time_col).dt.minute() != 0) | (pl.col(time_col).dt.second() != 0)
+    sub_hourly = parsed.filter(is_sub)
     snapped_hours = (
         sub_hourly.select(pl.col(time_col).dt.truncate("1h").alias(time_col))
         .unique()
         .sort(time_col)[time_col]
         .to_list()
     )
-    floored = parsed.with_columns(pl.col(time_col).dt.truncate("1h"))
-    deduped = floored.unique(subset=[time_col], keep="last", maintain_order=True).sort(time_col)
+    ranked = parsed.with_columns(
+        pl.col(time_col).dt.truncate("1h").alias("_hour"),
+        is_sub.cast(pl.Int8).alias("_is_sub"),
+    ).sort(["_hour", "_is_sub", time_col])
+    deduped = (
+        ranked.unique(subset=["_hour"], keep="first", maintain_order=True)
+        .with_columns(pl.col("_hour").alias(time_col))
+        .drop(["_hour", "_is_sub"])
+        .sort(time_col)
+    )
     stats = {
         "rows_in": df.height,
         "sub_hourly_snapped": sub_hourly.height,
