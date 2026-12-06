@@ -135,9 +135,9 @@ Invalid coordinates or missing required variables raise `DataValidationError` be
 ### Historical Data
 
 ```bash
-uv run data history --years 2
-uv run data history --start 2024-01-01 --end 2025-12-31
-uv run data history --lat 31.558 --lon 74.35071 --tz Asia/Karachi --years 1
+uv run atmos data history --years 2
+uv run atmos data history --start 2024-01-01 --end 2025-12-31
+uv run atmos data history --lat 31.558 --lon 74.35071 --tz Asia/Karachi --years 1
 ```
 
 _(You can also use `python -m data history` if running in an activated virtual environment)._
@@ -171,7 +171,7 @@ Output destination: `dataset/raw/<city>_hourly_<start>_<end>.csv`
 >>>>>>> Stashed changes
 
 ```bash
-uv run data live
+uv run atmos data live
 ```
 
 Fetches current meteorological and air quality observations, constructs a single observation record, and appends it to `dataset/live/<city>_live.csv`. If a record with an existing timestamp is fetched, the earlier row is replaced.

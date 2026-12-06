@@ -38,10 +38,6 @@ dev = [
 
 [project.scripts]
 atmos = "atmos.cli:cli"
-data = "data.cli.parser:cli"
-eda = "eda.cli.parser:cli"
-preprocess = "preprocessing.cli.parser:cli"
-model = "model.cli.parser:cli"
 
 [build-system]
 requires = ["hatchling"]
