@@ -1,4 +1,5 @@
 import argparse
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -64,14 +65,18 @@ def cli(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
     from model.runner import run_models
 
-    run_models(
-        family=args.family,
-        model_keys=args.models,
-        config_path=args.config,
-        eval_only=args.eval_only,
-        push=args.push,
-        download_data=args.download_data,
-        skip_plots=args.skip_plots,
-        write_readme=not args.no_readme,
-        use_rich=not args.norich,
-    )
+    try:
+        run_models(
+            family=args.family,
+            model_keys=args.models,
+            config_path=args.config,
+            eval_only=args.eval_only,
+            push=args.push,
+            download_data=args.download_data,
+            skip_plots=args.skip_plots,
+            write_readme=not args.no_readme,
+            use_rich=not args.norich,
+        )
+    except KeyboardInterrupt:
+        sys.stderr.write("\nInterrupted by user.\n")
+        raise SystemExit(130) from None
