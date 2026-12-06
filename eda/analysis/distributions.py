@@ -88,19 +88,23 @@ def aqi_band_summary(df: pl.DataFrame) -> list[dict[str, Any]]:
     ]
 
 
-def monthly_rain_rate(df: pl.DataFrame, time_col: str = "time") -> list[dict[str, Any]]:
+def monthly_rain_rate(
+    df: pl.DataFrame,
+    time_col: str = "time",
+    rain_threshold: float = RAIN_THRESHOLD,
+) -> list[dict[str, Any]]:
     if "rain_mm" not in df.columns or time_col not in df.columns:
         return []
     grouped = (
         df.with_columns(
             pl.col(time_col).dt.month().alias("month"),
-            (pl.col("rain_mm") >= RAIN_THRESHOLD).cast(pl.Float64).alias("wet"),
+            (pl.col("rain_mm") >= rain_threshold).cast(pl.Float64).alias("wet"),
         )
         .group_by("month")
         .agg(
             (pl.col("wet").mean() * 100.0).alias("wet_pct"),
             pl.col("rain_mm")
-            .filter(pl.col("rain_mm") >= RAIN_THRESHOLD)
+            .filter(pl.col("rain_mm") >= rain_threshold)
             .median()
             .alias("wet_median_mm"),
         )
