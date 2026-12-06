@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 import polars as pl
 
+from data.storage.hopsworks import pull_dataset
+
 MIN_SPEED: float = 0.0
 MAX_SPEED: float = 120.0
 RAIN_THRESHOLD: float = 0.1
@@ -77,11 +79,15 @@ QUANTILES: list[float] = [0.01, 0.05, 0.50, 0.95, 0.99]
 
 
 def find_raw_dir() -> Path:
-    """Walk upward from cwd to locate dataset/raw."""
+    """Walk upward from cwd to locate dataset/raw, pulling from Hopsworks if absent."""
     for parent in [Path.cwd(), *Path.cwd().parents]:
         candidate = parent / "dataset" / "raw"
-        if candidate.is_dir():
+        if candidate.is_dir() and any(candidate.glob("*.csv")):
             return candidate
+        if (parent / "pyproject.toml").is_file():
+            pull_dataset(subdirs=["raw"], local_dir=parent / "dataset")
+            if candidate.is_dir() and any(candidate.glob("*.csv")):
+                return candidate
     raise FileNotFoundError(f"Could not find 'dataset/raw' above {Path.cwd()}")
 
 

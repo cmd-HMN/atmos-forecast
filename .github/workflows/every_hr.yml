@@ -31,7 +31,7 @@ jobs:
             - name: Prepare config and pull dataset from Hopsworks
               run: |
                   cp sample.config.yaml config.yaml
-                  uv run --no-dev python -m data get --subdir raw --subdir live
+                  uv run --no-dev python -m data pull --subdir raw --subdir live
 
             - name: Run hourly live fetch and push to Hopsworks
               run: |
