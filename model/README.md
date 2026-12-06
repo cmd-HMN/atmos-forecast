@@ -9,12 +9,30 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 ![Models](https://img.shields.io/badge/registered-4%20models-11557C)
 ![Champion](https://img.shields.io/badge/champion-linear__v4__tab__scaled-1b9e77)
 ![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 </div>
 
 ---
 
-*Generated dynamically on **2026-12-06 12:36 UTC** from the live model registry run.*
+*Generated dynamically on **2026-12-06 16:12 UTC** from the live model registry run.*
+
+Contents
+
+- [Champion Model & Sanity Gates](#champion-model--sanity-gates)
+- [Test-Split RMSE Leaderboard (Persistence vs Registered Models)](#test-split-rmse-leaderboard-persistence-vs-registered-models)
+    - [Overall Ranking](#overall-ranking)
+    - [Per-Target Test RMSE (Lower is Better; Best in Bold)](#per-target-test-rmse-lower-is-better-best-in-bold)
+- [Champion vs 24h Persistence Baseline (`test` split)](#champion-vs-24h-persistence-baseline-test-split)
+- [Best Model per Target](#best-model-per-target)
+- [Saved Model Artifacts (`models/`)](#saved-model-artifacts-models)
+- [Quick Start (CLI)](#quick-start-cli)
+- [Extending the Registry (Future Models)](#extending-the-registry-future-models)
+- [Resources](#resources)
+- [Data Source and License](#data-source-and-license)
+- [Author](#author)
+
+---
 
 ## Champion Model & Sanity Gates
 
@@ -141,3 +159,20 @@ class LightGBMV1(BaseModel):
 ```
 
 Artifacts automatically save to `models/<family>/<name>_<version>_<dataset_variant>.pkl`, run through `ChampionSelector` sanity gates, and appear on the leaderboard and `model/README.md`.
+
+---
+
+## Resources
+
+- [Scikit-Learn Linear Models & TimeSeriesSplit](https://scikit-learn.org/stable/modules/linear_model.html)
+- [Hopsworks Feature Store](https://www.hopsworks.ai/)
+- [Open-Meteo API Documentation](https://open-meteo.com/en/docs)
+- [Polars Documentation](https://docs.pola.rs/)
+
+## Data Source and License
+
+Data is sourced from [Open-Meteo](https://open-meteo.com/), licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). Code in this repository is licensed under the [MIT License](../LICENSE).
+
+## Author
+
+Hafiz Muhammad Noor · [GitHub](https://github.com/cmd-HMN) · [Website](https://hafiz-muhammad-noor.site)
