@@ -78,7 +78,7 @@ def test_build_history_df__complete_payloads__no_hist_field_is_mostly_null(
         fake_weather_payload, fake_air_payload, 31.55, 74.35, "Lahore"
     )
     for col in expected_columns("history"):
-        assert df[col].isna().mean() < 0.5
+        assert float(df[col].isna().to_numpy().mean()) < 0.5
 
 
 def test_build_history_df__time_column__uses_iso_with_passed_timezone(

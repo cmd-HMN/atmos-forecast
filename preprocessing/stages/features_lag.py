@@ -6,17 +6,45 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from common.exceptions import DataMissingError, LeakageError, ParityError, SchemaMismatchError
-from preprocessing.stages.features_base import build_base_features, fit_yeojohnson_lambdas
+from common.exceptions import (
+    DataMissingError,
+    LeakageError,
+    ParityError,
+    SchemaMismatchError,
+)
+from preprocessing.stages.features_base import (
+    build_base_features,
+    fit_yeojohnson_lambdas,
+)
 
 PRIMARY_LAG_COLS: list[str] = ["aqi", "temp", "humidity", "uv_index", "wind_speed"]
-DRIVER_LAG_COLS: list[str] = ["pm25", "wind_u", "wind_v", "pressure", "cloud_cover", "shortwave_rad", "o3", "pm10"]
+DRIVER_LAG_COLS: list[str] = [
+    "pm25",
+    "wind_u",
+    "wind_v",
+    "pressure",
+    "cloud_cover",
+    "shortwave_rad",
+    "o3",
+    "pm10",
+]
 COMPACT_LAG_COLS: list[str] = ["no2", "co", "so2", "dust", "aod"]
 DELTA_TARGET_COLS: list[str] = ["aqi", "temp", "humidity", "uv_index", "wind_speed"]
 TARGET_COLS: list[str] = [
-    "y_aqi", "y_temp", "y_humidity", "y_uv_index", "y_wind_speed",
-    "y_wind_u", "y_wind_v", "y_raining", "y_rain_wet",
-    "yd_aqi", "yd_temp", "yd_humidity", "yd_uv_index", "yd_wind_speed",
+    "y_aqi",
+    "y_temp",
+    "y_humidity",
+    "y_uv_index",
+    "y_wind_speed",
+    "y_wind_u",
+    "y_wind_v",
+    "y_raining",
+    "y_rain_wet",
+    "yd_aqi",
+    "yd_temp",
+    "yd_humidity",
+    "yd_uv_index",
+    "yd_wind_speed",
 ]
 
 
@@ -45,8 +73,14 @@ def add_temporal_features(df: pl.DataFrame, cfg: dict[str, Any]) -> pl.DataFrame
         for lag in lags_p:
             exprs.append(pl.col(col).shift(lag).alias(f"{col}_lag_{lag}h"))
         for w in roll_means:
-            exprs.append(pl.col(col).rolling_mean(window_size=w).alias(f"{col}_roll_mean_{w}h"))
-        exprs.append(pl.col(col).rolling_std(window_size=roll_std).alias(f"{col}_roll_std_{roll_std}h"))
+            exprs.append(
+                pl.col(col).rolling_mean(window_size=w).alias(f"{col}_roll_mean_{w}h")
+            )
+        exprs.append(
+            pl.col(col)
+            .rolling_std(window_size=roll_std)
+            .alias(f"{col}_roll_std_{roll_std}h")
+        )
         exprs.append((pl.col(col) - pl.col(col).shift(1)).alias(f"{col}_diff_1h"))
 
     for col in DRIVER_LAG_COLS:
@@ -54,7 +88,9 @@ def add_temporal_features(df: pl.DataFrame, cfg: dict[str, Any]) -> pl.DataFrame
             continue
         for lag in lags_d:
             exprs.append(pl.col(col).shift(lag).alias(f"{col}_lag_{lag}h"))
-        exprs.append(pl.col(col).rolling_mean(window_size=24).alias(f"{col}_roll_mean_24h"))
+        exprs.append(
+            pl.col(col).rolling_mean(window_size=24).alias(f"{col}_roll_mean_24h")
+        )
         exprs.append((pl.col(col) - pl.col(col).shift(1)).alias(f"{col}_diff_1h"))
 
     for col in COMPACT_LAG_COLS:
@@ -64,10 +100,16 @@ def add_temporal_features(df: pl.DataFrame, cfg: dict[str, Any]) -> pl.DataFrame
             exprs.append(pl.col(col).shift(lag).alias(f"{col}_lag_{lag}h"))
 
     if "pressure" in df.columns:
-        exprs.append((pl.col("pressure") - pl.col("pressure").shift(3)).alias("pressure_diff_3h"))
+        exprs.append(
+            (pl.col("pressure") - pl.col("pressure").shift(3)).alias("pressure_diff_3h")
+        )
     if "rain_mm" in df.columns:
         for w in rain_sums:
-            exprs.append(pl.col("rain_mm").rolling_sum(window_size=w).alias(f"rain_mm_roll_sum_{w}h"))
+            exprs.append(
+                pl.col("rain_mm")
+                .rolling_sum(window_size=w)
+                .alias(f"rain_mm_roll_sum_{w}h")
+            )
         hsr = compute_hours_since_rain(df["rain_mm"].to_numpy(), rain_thr)
         return df.with_columns(*exprs, pl.Series("hours_since_last_rain", hsr))
     return df.with_columns(*exprs)
@@ -85,10 +127,18 @@ def add_targets(df: pl.DataFrame, cfg: dict[str, Any]) -> pl.DataFrame:
         pl.col("wind_speed").shift(-h).alias("y_wind_speed"),
         pl.col("wind_u").shift(-h).alias("y_wind_u"),
         pl.col("wind_v").shift(-h).alias("y_wind_v"),
-        pl.when(rain_future.is_not_null()).then((rain_future >= rain_thr).cast(pl.Int8)).otherwise(None).alias("y_raining"),
-        pl.when(rain_future >= rain_thr).then(rain_future.log1p()).otherwise(None).alias("y_rain_wet"),
+        pl.when(rain_future.is_not_null())
+        .then((rain_future >= rain_thr).cast(pl.Int8))
+        .otherwise(None)
+        .alias("y_raining"),
+        pl.when(rain_future >= rain_thr)
+        .then(rain_future.log1p())
+        .otherwise(None)
+        .alias("y_rain_wet"),
     ]
-    delta_targets = [(pl.col(c).shift(-h) - pl.col(c)).alias(f"yd_{c}") for c in DELTA_TARGET_COLS]
+    delta_targets = [
+        (pl.col(c).shift(-h) - pl.col(c)).alias(f"yd_{c}") for c in DELTA_TARGET_COLS
+    ]
     return df.with_columns(*base_targets, *delta_targets)
 
 
@@ -102,7 +152,9 @@ def build_features(
 ) -> pl.DataFrame:
     out = df.sort("time")
     if "wind_u" not in out.columns or "hour_sin" not in out.columns:
-        out = build_base_features(out, cfg, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
+        out = build_base_features(
+            out, cfg, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas
+        )
     out = add_temporal_features(out, cfg)
     if with_targets:
         out = add_targets(out, cfg)
@@ -125,32 +177,67 @@ def assert_no_leakage(
     if effective_yj is None and active_skew in ("yeojohnson", "both"):
         yj_cols = list(cfg["features"].get("yeojohnson_cols", []))
         effective_yj = fit_yeojohnson_lambdas(sample.head(cutoff_idx + 1), yj_cols)
-    orig = build_features(sample, cfg, with_targets=True, log_cols=log_cols, skew_method=active_skew, yj_lambdas=effective_yj)
-    num_cols = [c for c in sample.columns if c != "time" and sample.schema[c].is_numeric()]
-    perturbed = sample.with_row_index("_idx").with_columns(
-        [
-            pl.when(pl.col("_idx") > cutoff_idx).then((pl.col(c).cast(pl.Float64) * 3.7) + 99.0).otherwise(pl.col(c).cast(pl.Float64)).alias(c)
-            for c in num_cols
-        ]
-    ).drop("_idx")
-    changed = build_features(perturbed, cfg, with_targets=True, log_cols=log_cols, skew_method=active_skew, yj_lambdas=effective_yj)
+    orig = build_features(
+        sample,
+        cfg,
+        with_targets=True,
+        log_cols=log_cols,
+        skew_method=active_skew,
+        yj_lambdas=effective_yj,
+    )
+    num_cols = [
+        c for c in sample.columns if c != "time" and sample.schema[c].is_numeric()
+    ]
+    perturbed = (
+        sample.with_row_index("_idx")
+        .with_columns(
+            [
+                pl.when(pl.col("_idx") > cutoff_idx)
+                .then((pl.col(c).cast(pl.Float64) * 3.7) + 99.0)
+                .otherwise(pl.col(c).cast(pl.Float64))
+                .alias(c)
+                for c in num_cols
+            ]
+        )
+        .drop("_idx")
+    )
+    changed = build_features(
+        perturbed,
+        cfg,
+        with_targets=True,
+        log_cols=log_cols,
+        skew_method=active_skew,
+        yj_lambdas=effective_yj,
+    )
 
     leaked = [
-        col for col in feature_names
-        if not np.allclose(orig.head(cutoff_idx + 1)[col].to_numpy(), changed.head(cutoff_idx + 1)[col].to_numpy(), rtol=0.0, atol=0.0, equal_nan=True)
+        col
+        for col in feature_names
+        if not np.allclose(
+            orig.head(cutoff_idx + 1)[col].to_numpy(),
+            changed.head(cutoff_idx + 1)[col].to_numpy(),
+            rtol=0.0,
+            atol=0.0,
+            equal_nan=True,
+        )
     ]
     if leaked:
         raise LeakageError(f"Temporal leakage detected in feature columns: {leaked}")
     reacting = [
-        col for col in target_names
+        col
+        for col in target_names
         if not np.allclose(
             orig.slice(cutoff_idx - 23, 24)[col].cast(pl.Float64).to_numpy(),
             changed.slice(cutoff_idx - 23, 24)[col].cast(pl.Float64).to_numpy(),
-            rtol=0.0, atol=0.0, equal_nan=True,
+            rtol=0.0,
+            atol=0.0,
+            equal_nan=True,
         )
     ]
     if not reacting:
-        raise LeakageError("Expected forward targets y_/yd_ to react to future perturbation")
+        raise LeakageError(
+            "Expected forward targets y_/yd_ to react to future perturbation"
+        )
 
 
 def check_live_readiness(
@@ -161,7 +248,14 @@ def check_live_readiness(
     skew_method: str | None = None,
     yj_lambdas: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    live_feats = build_features(clean_df, cfg, with_targets=False, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
+    live_feats = build_features(
+        clean_df,
+        cfg,
+        with_targets=False,
+        log_cols=log_cols,
+        skew_method=skew_method,
+        yj_lambdas=yj_lambdas,
+    )
     live_cols = [c for c in live_feats.columns if c not in {"time", "aqi_band"}]
     latest = live_feats.tail(1)
     latest_time = latest["time"][0]
@@ -169,11 +263,16 @@ def check_live_readiness(
     null_latest = [c for c in live_cols if latest[c].null_count() > 0]
     min_ctx = int(cfg["time"]["min_live_context_hours"])
     tail_ctx = live_feats.tail(min_ctx + 1)
-    steps = tail_ctx.select((pl.col("time") - pl.col("time").shift(1)).dt.total_hours()).drop_nulls()["time"].to_list()
+    steps = (
+        tail_ctx.select((pl.col("time") - pl.col("time").shift(1)).dt.total_hours())
+        .drop_nulls()["time"]
+        .to_list()
+    )
     checks = {
         "latest_hour_no_nulls": len(null_latest) == 0,
         "schema_matches_tab_raw": live_cols == expected_features,
-        "continuous_72h_context": (tail_ctx.height >= min_ctx) and all(s == 1 for s in steps),
+        "continuous_72h_context": (tail_ctx.height >= min_ctx)
+        and all(s == 1 for s in steps),
     }
     report = {
         "latest_issue_time_utc": str(latest_time),
@@ -202,20 +301,54 @@ def run_p3(
             raise DataMissingError(f"Missing {p}; run stages p1 and p2 first")
 
     yj_path = proc_dir / "yeojohnson_lambdas.json"
-    yj_lambdas = json.loads(yj_path.read_text(encoding="utf-8")) if yj_path.is_file() else None
+    yj_lambdas = (
+        json.loads(yj_path.read_text(encoding="utf-8")) if yj_path.is_file() else None
+    )
     clean_df = pl.read_parquet(clean_path).sort("time")
     base_df = pl.read_parquet(base_path).sort("time")
-    tabular = build_features(base_df, cfg, with_targets=True, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
-    feature_cols = [c for c in tabular.columns if c not in {"time", "aqi_band"} and c not in set(TARGET_COLS)]
+    tabular = build_features(
+        base_df,
+        cfg,
+        with_targets=True,
+        log_cols=log_cols,
+        skew_method=skew_method,
+        yj_lambdas=yj_lambdas,
+    )
+    feature_cols = [
+        c
+        for c in tabular.columns
+        if c not in {"time", "aqi_band"} and c not in set(TARGET_COLS)
+    ]
     if len(feature_cols) > 165:
-        raise SchemaMismatchError(f"Feature count {len(feature_cols)} exceeds compact ceiling (~165)")
+        raise SchemaMismatchError(
+            f"Feature count {len(feature_cols)} exceeds compact ceiling (~165)"
+        )
 
-    assert_no_leakage(clean_df, cfg, feature_cols, TARGET_COLS, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
-    readiness = check_live_readiness(clean_df, feature_cols, cfg, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
+    assert_no_leakage(
+        clean_df,
+        cfg,
+        feature_cols,
+        TARGET_COLS,
+        log_cols=log_cols,
+        skew_method=skew_method,
+        yj_lambdas=yj_lambdas,
+    )
+    readiness = check_live_readiness(
+        clean_df,
+        feature_cols,
+        cfg,
+        log_cols=log_cols,
+        skew_method=skew_method,
+        yj_lambdas=yj_lambdas,
+    )
     tabular.write_parquet(proc_dir / "tabular_full.parquet")
 
     manifest_path = proc_dir / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    manifest = (
+        json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest_path.is_file()
+        else {}
+    )
     manifest["feature_cols"] = feature_cols
     manifest["target_cols"] = TARGET_COLS
     manifest["live_readiness"] = readiness
