@@ -34,12 +34,15 @@ class PreprocessRunner:
         self,
         stage: str = "all",
         log_cols: list[str] | None = None,
+        skew_method: str | None = None,
         fetch_live: bool = False,
         push: bool = False,
         push_all: bool = False,
     ) -> dict[str, Any]:
         stages = ["p1", "p2", "p3", "p4"] if stage == "all" else [stage]
-        plot_counts = {"p1": 2, "p2": 2, "p3": 3, "p4": 4}
+        active_skew = skew_method or str(self.cfg["features"].get("skew_method", "log1p"))
+        p2_plot_count = 3 if active_skew == "both" else 2
+        plot_counts = {"p1": 2, "p2": p2_plot_count, "p3": 3, "p4": 4}
         n_plots = 0 if self.skip_plots else sum(plot_counts[s] for s in stages)
         total = len(stages) + n_plots + (1 if push else 0) + (1 if self.write_readme and stage == "all" else 0)
         eta = ETATracker(total_steps=max(total, 1), use_rich=self.use_rich)
@@ -52,20 +55,20 @@ class PreprocessRunner:
 
                         results["p1"] = run_p1(self.root, self.cfg, fetch_live_flag=fetch_live)
                 if "p2" in stages:
-                    with eta.step("Domain transforms: wind vectors, log1p, cyclical & anomaly..."):
+                    with eta.step("Domain transforms: wind vectors, log1p/YJ, cyclical & anomaly..."):
                         from preprocessing.stages.features_base import run_p2
 
-                        results["p2"] = run_p2(self.root, self.cfg, log_cols=log_cols)
+                        results["p2"] = run_p2(self.root, self.cfg, log_cols=log_cols, skew_method=skew_method)
                 if "p3" in stages:
                     with eta.step("Causal lags, t+24 targets, leakage & live readiness..."):
                         from preprocessing.stages.features_lag import run_p3
 
-                        results["p3"] = run_p3(self.root, self.cfg, log_cols=log_cols)
+                        results["p3"] = run_p3(self.root, self.cfg, log_cols=log_cols, skew_method=skew_method)
                 if "p4" in stages:
                     with eta.step("Chronological 48h-gap splits, scalers, exports & checks..."):
                         from preprocessing.stages.splits import run_p4
 
-                        results["p4"] = run_p4(self.root, self.cfg, log_cols=log_cols)
+                        results["p4"] = run_p4(self.root, self.cfg, log_cols=log_cols, skew_method=skew_method)
 
                 plots: dict[str, str] = {}
                 if not self.skip_plots:
@@ -96,6 +99,7 @@ class PreprocessRunner:
                         feature_groups = [
                             {"group": "Raw cleaned sensors", "count": len([c for c in feat_cols if c in clean_df.columns]), "examples": "aqi, pm25, temp, humidity, pressure, wind_speed, rain_mm"},
                             {"group": "log1p skew transforms", "count": len([c for c in feat_cols if c.endswith("_log")]), "examples": "pm25_log, pm10_log, co_log, dust_log, wind_speed_log, rain_mm_log"},
+                            {"group": "Yeo-Johnson skew transforms", "count": len([c for c in feat_cols if c.endswith("_yj")]), "examples": "pm25_yj, pm10_yj, co_yj, dust_yj, aod_yj, wind_speed_yj"},
                             {"group": "Wind vectors & 30d anomaly", "count": len([c for c in feat_cols if c in {"wind_u", "wind_v", "wind_speed_anom_30d"}]), "examples": "wind_u, wind_v, wind_speed_anom_30d"},
                             {"group": "Cyclical calendar & interactions", "count": len([c for c in feat_cols if c.startswith(("hour_", "month_")) and c != "hours_since_last_rain"]), "examples": "hour_sin, hour_cos, month_sin, month_cos, hour_sin_x_month_sin"},
                             {"group": "Causal lags (1..48h)", "count": len([c for c in feat_cols if "_lag_" in c]), "examples": "aqi_lag_1h, aqi_lag_24h, temp_lag_48h, pm25_lag_24h"},
@@ -107,11 +111,40 @@ class PreprocessRunner:
                             {k: (str(v)[:19] if k == "time" else round(float(v), 2) if isinstance(v, float) else v) for k, v in row.items()}
                             for row in clean_df.select(preview_cols).head(5).iter_rows(named=True)
                         ]
-                        base_preview_cols = ["time", "wind_u", "wind_v", "pm25_log", "hour_sin", "month_cos", "aqi_band", "wind_speed_anom_30d"]
+                        base_preview_cols = ["time", "wind_u", "wind_v"]
+                        if "pm25_log" in base_df.columns:
+                            base_preview_cols.append("pm25_log")
+                        if "pm25_yj" in base_df.columns:
+                            base_preview_cols.append("pm25_yj")
+                        base_preview_cols.extend(["hour_sin", "month_cos", "aqi_band", "wind_speed_anom_30d"])
                         base_preview = [
                             {k: (str(v)[:19] if k == "time" else round(float(v), 3) if isinstance(v, float) else v) for k, v in row.items()}
                             for row in base_df.select(base_preview_cols).head(5).iter_rows(named=True)
                         ]
+                        yj_path = proc_dir / "yeojohnson_lambdas.json"
+                        yj_rows: list[dict[str, Any]] = []
+                        if yj_path.exists():
+                            from scipy.stats import skew as scipy_skew
+
+                            yj_lambdas = json.loads(yj_path.read_text(encoding="utf-8"))
+                            for col, lmbda in yj_lambdas.items():
+                                if col in base_df.columns and f"{col}_yj" in base_df.columns:
+                                    raw_s = float(scipy_skew(base_df[col].drop_nulls().to_numpy()))
+                                    yj_s = float(scipy_skew(base_df[f"{col}_yj"].drop_nulls().to_numpy()))
+                                    log_s = (
+                                        round(float(scipy_skew(base_df[f"{col}_log"].drop_nulls().to_numpy())), 3)
+                                        if f"{col}_log" in base_df.columns
+                                        else None
+                                    )
+                                    yj_rows.append(
+                                        {
+                                            "col": col,
+                                            "lmbda": round(float(lmbda), 4),
+                                            "raw_skew": round(raw_s, 3),
+                                            "log_skew": log_s,
+                                            "yj_skew": round(yj_s, 3),
+                                        }
+                                    )
                         artifacts = [
                             {"path": str(p.relative_to(self.root)), "size_mb": round(p.stat().st_size / (1024 * 1024), 2)}
                             for p in sorted(proc_dir.rglob("*"))
@@ -126,11 +159,15 @@ class PreprocessRunner:
                             "bound_fixes_total": sum(results["p1"]["bound_fixes"].values()),
                             "ffill_stats": results["p1"]["ffill_stats"],
                             "dropped_reasons": manifest.get("dropped_reasons", {}),
+                            "skew_method": active_skew,
                             "log_col_count": len(self.cfg["features"]["log1p_cols"]),
+                            "yj_col_count": len(self.cfg["features"].get("yeojohnson_cols", [])),
+                            "yeojohnson_rows": yj_rows,
                             "feature_count": len(feat_cols),
                             "target_count": len(TARGET_COLS),
                             "feature_groups": feature_groups,
                             "clean_preview": clean_preview,
+                            "base_preview_cols": base_preview_cols,
                             "base_preview": base_preview,
                             "artifacts": artifacts,
                             "cfg": self.cfg,
@@ -168,6 +205,7 @@ class PreprocessRunner:
             plot_p1_overview,
             plot_p2_log1p_histograms,
             plot_p2_wind_vectors,
+            plot_p2_yeojohnson_histograms,
             plot_p3_row_nulls,
             plot_p3_single_target,
         )
@@ -185,8 +223,16 @@ class PreprocessRunner:
             jobs.append(("p1_overview", "Plot: clean hourly overview", lambda: plot_p1_overview(results["p1"]["clean"], results["p1"]["archive_end"], results["p1"]["gap_times"], results["p1"]["snapped_times"], self.assets_dir / "p1_overview.png")))
             jobs.append(("p1_parity", "Plot: archive vs live", lambda: plot_p1_archive_vs_live(results["p1"]["raw_aligned"], results["p1"]["live_aligned"], self.assets_dir / "p1_archive_vs_live.png")))
         if "p2" in results:
-            jobs.append(("p2_log1p", "Plot: log1p histograms", lambda: plot_p2_log1p_histograms(results["p2"], list(self.cfg["features"]["log1p_cols"]), self.assets_dir / "p2_log1p_histograms.png")))
-            jobs.append(("p2_wind", "Plot: wind vectors", lambda: plot_p2_wind_vectors(results["p2"], self.assets_dir / "p2_wind_vectors.png")))
+            p2_df = results["p2"]
+            log_cols = list(self.cfg["features"]["log1p_cols"])
+            yj_cols = list(self.cfg["features"].get("yeojohnson_cols", []))
+            if any(f"{c}_log" in p2_df.columns for c in log_cols):
+                jobs.append(("p2_log1p", "Plot: log1p histograms", lambda: plot_p2_log1p_histograms(p2_df, log_cols, self.assets_dir / "p2_log1p_histograms.png")))
+            if any(f"{c}_yj" in p2_df.columns for c in yj_cols):
+                yj_path = self.root / self.cfg["paths"]["processed_dir"] / "yeojohnson_lambdas.json"
+                yj_lambdas = json.loads(yj_path.read_text(encoding="utf-8")) if yj_path.exists() else {}
+                jobs.append(("p2_yj", "Plot: Yeo-Johnson histograms", lambda: plot_p2_yeojohnson_histograms(p2_df, yj_cols, yj_lambdas, self.assets_dir / "p2_yeojohnson_histograms.png")))
+            jobs.append(("p2_wind", "Plot: wind vectors", lambda: plot_p2_wind_vectors(p2_df, self.assets_dir / "p2_wind_vectors.png")))
         if "p3" in results:
             non_cond = [c for c in TARGET_COLS if c != "y_rain_wet"]
             jobs.append(("p3_aqi_target", "Plot: AQI vs t+24", lambda: plot_p3_single_target(results["p3"]["tabular"], "aqi", "y_aqi", self.assets_dir / "p3_aqi_vs_target.png")))
@@ -209,6 +255,7 @@ def run_preprocessing(
     stage: str = "all",
     config_path: Path | None = None,
     log_cols: list[str] | None = None,
+    skew_method: str | None = None,
     fetch_live: bool = False,
     skip_plots: bool = False,
     write_readme: bool = True,
@@ -225,6 +272,7 @@ def run_preprocessing(
     return runner.run(
         stage=stage,
         log_cols=log_cols,
+        skew_method=skew_method,
         fetch_live=fetch_live,
         push=push,
         push_all=push_all,

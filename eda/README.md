@@ -56,7 +56,7 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 ## Dataset Overview & Hourly Availability
 
-*Generated dynamically on **2026-12-06 03:06 UTC** from the live dataset snapshot.*
+*Generated dynamically on **2026-12-06 03:21 UTC** from the live dataset snapshot.*
 
 | Metric | Value |
 | --- | --- |
@@ -170,7 +170,7 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Column | Hour Min | Hour Max | Weekday Spread (%) | Month Min | Month Max |
 | --- | --- | --- | ---: | --- | --- |
-| `aqi` | 09h (152.0) | 18h (172.0) | 1.9% | M04 (103.0) | M01 (221.0) |
+| `aqi` | 06h (152.0) | 18h (172.0) | 1.9% | M04 (103.0) | M01 (221.0) |
 | `pm25` | 15h (39.8) | 22h (72.2) | 6.3% | M04 (32.0) | M01 (133.8) |
 | `pm10` | 15h (64.7) | 23h (102.2) | 3.5% | M04 (53.0) | M01 (167.6) |
 | `no2` | 13h (5.2) | 21h (77.0) | 8.1% | M05 (18.4) | M12 (60.0) |

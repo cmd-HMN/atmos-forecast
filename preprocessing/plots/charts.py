@@ -77,6 +77,8 @@ def plot_p1_archive_vs_live(raw: pl.DataFrame, live: pl.DataFrame, out_path: Pat
 
 def plot_p2_log1p_histograms(df: pl.DataFrame, cols: list[str], out_path: Path) -> Path:
     selected = [c for c in cols if c in df.columns and f"{c}_log" in df.columns]
+    if not selected:
+        return out_path
     fig, axes = plt.subplots(len(selected), 2, figsize=(13, 2.3 * len(selected)))
     if len(selected) == 1:
         axes = np.array([axes])
@@ -90,6 +92,48 @@ def plot_p2_log1p_histograms(df: pl.DataFrame, cols: list[str], out_path: Path) 
             axes[idx, 0].set_title("Raw Distribution", fontsize=10, fontweight="bold")
             axes[idx, 1].set_title("After log1p", fontsize=10, fontweight="bold")
     fig.suptitle("Skewed Features — Before vs After log1p Transform", fontsize=12, y=1.002)
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def plot_p2_yeojohnson_histograms(
+    df: pl.DataFrame,
+    cols: list[str],
+    lambdas: dict[str, float],
+    out_path: Path,
+) -> Path:
+    selected = [c for c in cols if c in df.columns and f"{c}_yj" in df.columns]
+    if not selected:
+        return out_path
+    fig, axes = plt.subplots(len(selected), 2, figsize=(13, 2.3 * len(selected)))
+    if len(selected) == 1:
+        axes = np.array([axes])
+    for idx, col in enumerate(selected):
+        raw_vals = df[col].drop_nulls().to_numpy()
+        yj_vals = df[f"{col}_yj"].drop_nulls().to_numpy()
+        lmbda = lambdas.get(col, 0.0)
+        axes[idx, 0].hist(raw_vals, bins=50, color="#1b3b5c", alpha=0.85)
+        axes[idx, 0].set_ylabel(col, fontsize=9)
+        axes[idx, 0].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+        axes[idx, 1].hist(yj_vals, bins=50, color="#d95f02", alpha=0.85)
+        axes[idx, 1].text(
+            0.98,
+            0.85,
+            f"λ = {lmbda:.3f}",
+            transform=axes[idx, 1].transAxes,
+            ha="right",
+            va="top",
+            fontsize=8,
+            bbox={"boxstyle": "round,pad=0.25", "facecolor": "white", "alpha": 0.85},
+        )
+        axes[idx, 1].grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+        if idx == 0:
+            axes[idx, 0].set_title("Raw Distribution", fontsize=10, fontweight="bold")
+            axes[idx, 1].set_title("After Train-Fit Yeo-Johnson", fontsize=10, fontweight="bold")
+    fig.suptitle("Skewed Features — Before vs After Train-Fit Yeo-Johnson Transform", fontsize=12, y=1.002)
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=130, bbox_inches="tight")

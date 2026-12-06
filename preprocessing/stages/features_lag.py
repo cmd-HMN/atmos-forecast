@@ -7,7 +7,7 @@ import numpy as np
 import polars as pl
 
 from common.exceptions import DataMissingError, LeakageError, ParityError, SchemaMismatchError
-from preprocessing.stages.features_base import build_base_features
+from preprocessing.stages.features_base import build_base_features, fit_yeojohnson_lambdas
 
 PRIMARY_LAG_COLS: list[str] = ["aqi", "temp", "humidity", "uv_index", "wind_speed"]
 DRIVER_LAG_COLS: list[str] = ["pm25", "wind_u", "wind_v", "pressure", "cloud_cover", "shortwave_rad", "o3", "pm10"]
@@ -97,10 +97,12 @@ def build_features(
     cfg: dict[str, Any],
     with_targets: bool = True,
     log_cols: list[str] | None = None,
+    skew_method: str | None = None,
+    yj_lambdas: dict[str, float] | None = None,
 ) -> pl.DataFrame:
     out = df.sort("time")
     if "wind_u" not in out.columns or "hour_sin" not in out.columns:
-        out = build_base_features(out, cfg, log_cols=log_cols)
+        out = build_base_features(out, cfg, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
     out = add_temporal_features(out, cfg)
     if with_targets:
         out = add_targets(out, cfg)
@@ -114,9 +116,16 @@ def assert_no_leakage(
     target_names: list[str],
     cutoff_idx: int = 500,
     log_cols: list[str] | None = None,
+    skew_method: str | None = None,
+    yj_lambdas: dict[str, float] | None = None,
 ) -> None:
     sample = df.head(cutoff_idx + 100)
-    orig = build_features(sample, cfg, with_targets=True, log_cols=log_cols)
+    active_skew = skew_method or str(cfg["features"].get("skew_method", "log1p"))
+    effective_yj = yj_lambdas
+    if effective_yj is None and active_skew in ("yeojohnson", "both"):
+        yj_cols = list(cfg["features"].get("yeojohnson_cols", []))
+        effective_yj = fit_yeojohnson_lambdas(sample.head(cutoff_idx + 1), yj_cols)
+    orig = build_features(sample, cfg, with_targets=True, log_cols=log_cols, skew_method=active_skew, yj_lambdas=effective_yj)
     num_cols = [c for c in sample.columns if c != "time" and sample.schema[c].is_numeric()]
     perturbed = sample.with_row_index("_idx").with_columns(
         [
@@ -124,7 +133,7 @@ def assert_no_leakage(
             for c in num_cols
         ]
     ).drop("_idx")
-    changed = build_features(perturbed, cfg, with_targets=True, log_cols=log_cols)
+    changed = build_features(perturbed, cfg, with_targets=True, log_cols=log_cols, skew_method=active_skew, yj_lambdas=effective_yj)
 
     leaked = [
         col for col in feature_names
@@ -149,8 +158,10 @@ def check_live_readiness(
     expected_features: list[str],
     cfg: dict[str, Any],
     log_cols: list[str] | None = None,
+    skew_method: str | None = None,
+    yj_lambdas: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    live_feats = build_features(clean_df, cfg, with_targets=False, log_cols=log_cols)
+    live_feats = build_features(clean_df, cfg, with_targets=False, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
     live_cols = [c for c in live_feats.columns if c not in {"time", "aqi_band"}]
     latest = live_feats.tail(1)
     latest_time = latest["time"][0]
@@ -177,7 +188,12 @@ def check_live_readiness(
     return report
 
 
-def run_p3(root: Path, cfg: dict[str, Any], log_cols: list[str] | None = None) -> dict[str, Any]:
+def run_p3(
+    root: Path,
+    cfg: dict[str, Any],
+    log_cols: list[str] | None = None,
+    skew_method: str | None = None,
+) -> dict[str, Any]:
     proc_dir = root / cfg["paths"]["processed_dir"]
     clean_path = proc_dir / "clean_hourly.parquet"
     base_path = proc_dir / "features_base.parquet"
@@ -185,15 +201,17 @@ def run_p3(root: Path, cfg: dict[str, Any], log_cols: list[str] | None = None) -
         if not p.is_file():
             raise DataMissingError(f"Missing {p}; run stages p1 and p2 first")
 
+    yj_path = proc_dir / "yeojohnson_lambdas.json"
+    yj_lambdas = json.loads(yj_path.read_text(encoding="utf-8")) if yj_path.is_file() else None
     clean_df = pl.read_parquet(clean_path).sort("time")
     base_df = pl.read_parquet(base_path).sort("time")
-    tabular = build_features(base_df, cfg, with_targets=True, log_cols=log_cols)
+    tabular = build_features(base_df, cfg, with_targets=True, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
     feature_cols = [c for c in tabular.columns if c not in {"time", "aqi_band"} and c not in set(TARGET_COLS)]
-    if len(feature_cols) > 155:
-        raise SchemaMismatchError(f"Feature count {len(feature_cols)} exceeds compact ceiling (~150)")
+    if len(feature_cols) > 165:
+        raise SchemaMismatchError(f"Feature count {len(feature_cols)} exceeds compact ceiling (~165)")
 
-    assert_no_leakage(clean_df, cfg, feature_cols, TARGET_COLS, log_cols=log_cols)
-    readiness = check_live_readiness(clean_df, feature_cols, cfg, log_cols=log_cols)
+    assert_no_leakage(clean_df, cfg, feature_cols, TARGET_COLS, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
+    readiness = check_live_readiness(clean_df, feature_cols, cfg, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
     tabular.write_parquet(proc_dir / "tabular_full.parquet")
 
     manifest_path = proc_dir / "manifest.json"

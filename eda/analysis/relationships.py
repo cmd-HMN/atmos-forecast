@@ -7,8 +7,15 @@ def near_duplicate_pairs(df: pl.DataFrame, cols: list[str], threshold: float = 0
     valid = [c for c in cols if c in df.columns and df.schema[c].is_numeric()]
     if len(valid) < 2:
         return []
-    mat = df.select(valid).to_numpy().astype(np.float64)
-    corr = np.corrcoef(mat, rowvar=False)
+    sub = df.select(valid).drop_nulls()
+    if sub.height < 2:
+        return []
+    mat = sub.to_numpy().astype(np.float64)
+    keep = np.std(mat, axis=0) > 0.0
+    valid = [c for c, ok in zip(valid, keep) if ok]
+    if len(valid) < 2:
+        return []
+    corr = np.corrcoef(mat[:, keep], rowvar=False)
     pairs: list[dict[str, object]] = []
     for i in range(len(valid)):
         for j in range(i + 1, len(valid)):
