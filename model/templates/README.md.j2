@@ -7,7 +7,7 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.9+-F7931E?logo=scikit-learn&logoColor=white)
 ![Models](https://img.shields.io/badge/registered-{{ registered_count }}%20models-11557C)
-![Champion](https://img.shields.io/badge/champion-{{ champion.registry_key }}-1b9e77)
+![Champion](https://img.shields.io/badge/champion-{{ champion_badge }}-1b9e77)
 ![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
 
 </div>
@@ -31,10 +31,20 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 
 ## Test-Split RMSE Leaderboard (Persistence vs Registered Models)
 
-| Model | Family | Dataset | Mean RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_uv_index` | `y_wind_speed` | `y_wind_u` | `y_wind_v` | `y_raining` | `y_rain_wet_mm` |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+### Overall Ranking
+
+| Model | Family | Dataset | Mean RMSE Gain | KPIs Beaten | Sanity Gates |
+| --- | --- | --- | ---: | ---: | --- |
 {% for row in leaderboard_rows %}
-| `{{ row.model }}` | `{{ row.family }}` | `{{ row.dataset }}` | {{ row.mean_rmse_gain_pct }}% | {{ row.kpis_beaten }} | {{ row.y_aqi_rmse }} | {{ row.y_temp_rmse }} | {{ row.y_humidity_rmse }} | {{ row.y_uv_index_rmse }} | {{ row.y_wind_speed_rmse }} | {{ row.y_wind_u_rmse }} | {{ row.y_wind_v_rmse }} | {{ row.y_raining_rmse }} | {{ row.y_rain_wet_mm_rmse }} |
+| `{{ row.model }}` | `{{ row.family }}` | `{{ row.dataset }}` | {{ "%.2f"|format(row.mean_rmse_gain_pct) }}% | {{ row.kpis_beaten }} | {{ "PASS" if row.sanity_pass else "FAIL" }} |
+{% endfor %}
+
+### Per-Target Test RMSE (Lower is Better; Best in Bold)
+
+| Target | {% for m in model_names %}`{{ m }}` | {% endfor %}{{ "" }}
+| --- | {% for _ in model_names %}---: | {% endfor %}{{ "" }}
+{% for row in per_target_matrix %}
+| `{{ row.target }}` | {% for cell in row.cells %}{{ "**" ~ cell.val ~ "**" if cell.is_best else cell.val }} | {% endfor %}{{ "" }}
 {% endfor %}
 
 {% if plots.leaderboard_rmse %}

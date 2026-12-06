@@ -7,14 +7,14 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.9+-F7931E?logo=scikit-learn&logoColor=white)
 ![Models](https://img.shields.io/badge/registered-4%20models-11557C)
-![Champion](https://img.shields.io/badge/champion-linear_v4_tab_scaled-1b9e77)
+![Champion](https://img.shields.io/badge/champion-linear__v4__tab__scaled-1b9e77)
 ![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
 
 </div>
 
 ---
 
-*Generated dynamically on **2026-12-06 12:34 UTC** from the live model registry run.*
+*Generated dynamically on **2026-12-06 12:36 UTC** from the live model registry run.*
 
 ## Champion Model & Sanity Gates
 
@@ -31,13 +31,29 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 
 ## Test-Split RMSE Leaderboard (Persistence vs Registered Models)
 
-| Model | Family | Dataset | Mean RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_uv_index` | `y_wind_speed` | `y_wind_u` | `y_wind_v` | `y_raining` | `y_rain_wet_mm` |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `persistence_24h` | `reference` | `tab_raw` | 0.0% | 0/9 | 28.4554 | 1.9722 | 9.9783 | 0.515 | 1.0789 | 1.5486 | 1.3091 | 0.3221 | 2.0767 |
-| `linear_v1_tab_raw` | `baseline` | `tab_raw` | 2.83% | 7/9 | 25.1952 | 1.916 | 9.2504 | 0.5188 | 0.9532 | 1.343 | 1.1028 | 0.4858 | 1.771 |
-| `linear_v2_tab_scaled` | `baseline` | `tab_scaled` | 13.1% | 9/9 | 22.514 | 1.8604 | 8.7212 | 0.4579 | 0.9471 | 1.295 | 1.0693 | 0.3137 | 1.7 |
-| `linear_v3_tab_scaled` | `baseline` | `tab_scaled` | 13.23% | 9/9 | 23.1422 | 1.8566 | 8.6054 | 0.459 | 1.0071 | 1.2831 | 1.0272 | 0.304 | 1.6834 |
-| `linear_v4_tab_scaled` | `baseline` | `tab_scaled` | 14.05% | 9/9 | 23.4524 | 1.804 | 8.6599 | 0.4567 | 0.943 | 1.2831 | 1.0272 | 0.304 | 1.6834 |
+### Overall Ranking
+
+| Model | Family | Dataset | Mean RMSE Gain | KPIs Beaten | Sanity Gates |
+| --- | --- | --- | ---: | ---: | --- |
+| `persistence_24h` | `reference` | `tab_raw` | 0.00% | 0/9 | PASS |
+| `linear_v1_tab_raw` | `baseline` | `tab_raw` | 2.83% | 7/9 | PASS |
+| `linear_v2_tab_scaled` | `baseline` | `tab_scaled` | 13.10% | 9/9 | PASS |
+| `linear_v3_tab_scaled` | `baseline` | `tab_scaled` | 13.23% | 9/9 | PASS |
+| `linear_v4_tab_scaled` | `baseline` | `tab_scaled` | 14.05% | 9/9 | PASS |
+
+### Per-Target Test RMSE (Lower is Better; Best in Bold)
+
+| Target | `persistence_24h` | `linear_v1_tab_raw` | `linear_v2_tab_scaled` | `linear_v3_tab_scaled` | `linear_v4_tab_scaled` | 
+| --- | ---: | ---: | ---: | ---: | ---: | 
+| `y_aqi` | 28.455 | 25.195 | **22.514** | 23.142 | 23.452 | 
+| `y_temp` | 1.972 | 1.916 | 1.860 | 1.857 | **1.804** | 
+| `y_humidity` | 9.978 | 9.250 | 8.721 | **8.605** | 8.660 | 
+| `y_uv_index` | 0.515 | 0.519 | 0.458 | 0.459 | **0.457** | 
+| `y_wind_speed` | 1.079 | 0.953 | 0.947 | 1.007 | **0.943** | 
+| `y_wind_u` | 1.549 | 1.343 | 1.295 | **1.283** | **1.283** | 
+| `y_wind_v` | 1.309 | 1.103 | 1.069 | **1.027** | **1.027** | 
+| `y_raining` | 0.322 | 0.486 | 0.314 | **0.304** | **0.304** | 
+| `y_rain_wet_mm` | 2.077 | 1.771 | 1.700 | **1.683** | **1.683** | 
 
 ![Test RMSE Leaderboard](../assets/model/baseline_leaderboard_rmse.png)
 
