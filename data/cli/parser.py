@@ -23,9 +23,9 @@ def build_parser() -> argparse.ArgumentParser:
     h_parser.add_argument("--years", type=int, default=None)
     l_parser = subs.add_parser("live")
     _add_shared_args(l_parser)
-    g_parser = subs.add_parser("get")
+    g_parser = subs.add_parser("pull", help="Download dataset files from Hopsworks into dataset/.")
     g_parser.add_argument("--subdir", action="append", default=None)
-    p_parser = subs.add_parser("push")
+    p_parser = subs.add_parser("push", help="Upload local dataset files to Hopsworks.")
     p_parser.add_argument("--subdir", action="append", default=None)
     p_parser.add_argument("--all", action="store_true", dest="push_all")
     return parser
@@ -43,7 +43,7 @@ def _dispatch(args: argparse.Namespace) -> None:
         )
     elif args.command == "live":
         live(lat=args.lat, lon=args.lon, tz=args.tz)
-    elif args.command == "get":
+    elif args.command == "pull":
         pull_dataset(subdirs=args.subdir)
     elif args.command == "push":
         subdirs = None if args.push_all else (args.subdir or ["raw", "live"])

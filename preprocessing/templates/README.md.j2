@@ -1,0 +1,276 @@
+<div align="center">
+
+# AgentWeather Preprocessing Layer
+
+Leakage-free feature engineering, archive-to-live parity alignment, and multi-model dataset export pipeline for 24-hour weather and AQI forecasting.
+
+![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
+![Polars](https://img.shields.io/badge/polars-2.1+-CD792C?logo=polars&logoColor=white)
+![Plots](https://img.shields.io/badge/plots-{{ plots | length }}%20charts-11557C)
+![Horizon](https://img.shields.io/badge/horizon-24h-1b9e77)
+![Embargo](https://img.shields.io/badge/split%20gap-48h-d95f02)
+![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+</div>
+
+---
+
+The `preprocessing` package converts raw Open-Meteo archive and live hourly CSVs into verified, leakage-free datasets tailored for four model families: tree ensembles (`tab_raw`), regularized linear models (`tab_scaled`), 72-hour LSTM sequences (`seq_*.npz`), and statistical time-series models (`series_*.parquet`). Every table, plot, and metric below regenerates dynamically from the live dataset snapshot.
+
+Contents
+
+- [Why These Choices Were Made](#why-these-choices-were-made)
+  - [Notebooks & Module Architecture](#notebooks--module-architecture)
+- [Quick Start (CLI)](#quick-start-cli)
+- [Configuration (`config.yaml`) & Generated Artifacts](#configuration-configyaml--generated-artifacts)
+- [Data Ingestion, Parity & Physical Cleaning](#data-ingestion-parity--physical-cleaning)
+- [Domain Transforms & Base Features](#domain-transforms--base-features)
+- [Causal Lags, Horizon Targets & Leakage Guard](#causal-lags-horizon-targets--leakage-guard)
+- [Chronological Splits, Scaling & Model Exports](#chronological-splits-scaling--model-exports)
+
+---
+
+## Why These Choices Were Made
+
+| Design Choice | Alternative Considered | Why This Was Chosen |
+| --- | --- | --- |
+| **Configurable `log1p` & train-fit Yeo-Johnson** alongside raw columns | Single fixed transform or global Yeo-Johnson fit | `log1p` is parameter-free with an exact `expm1` inverse, while train-fit Yeo-Johnson (`time <= train_end`, saved to `yeojohnson_lambdas.json`) pulls continuous skewed features (including `aod`) closer to Gaussian without val/test leakage. `rain_mm` is excluded from Yeo-Johnson because >92% zeros drive `λ ≈ -22.87` and flatten positive rain. Active mode (`--skew-method {log1p,yeojohnson,both}`): `{{ skew_method }}`. |
+| **Retain all flagged spikes** | Rolling-MAD clipping / deletion | Flagged points (<0.5%) are real convective gusts, summer dust storms, and winter smog inversions; clipping destroys extreme-event signal. |
+| **Causal 3-hour forward fill** (drop longer gaps) | Linear / spline interpolation | Interpolation uses future observations and leaks across gaps; short causal ffill (`limit=3h`) preserves causality. |
+| **Drop weekday & 168h lags** (~145 compact features) | Full 168h lag grid + weekday dummies | MSTL showed weekly seasonality is <5% everywhere; compact diurnal lags (`1..48h`) + `hour x month` interactions reduce overfitting. |
+| **48-hour embargo chronological splits** | Random split or contiguous split | Random splits leak temporal autocorrelation; 48h embargo gaps ensure 48h lags and 24h targets never cross split boundaries while every split retains a full Nov–Jan smog season. |
+| **Past-only `wind_speed` anomaly + recency weights** | Global detrending or dropping wind | Addresses the multi-year downward wind shift (`{{ insights.wind_shift_pct }}%`) strictly causally without touching future rows. |
+| **Four synchronized dataset variants** | Single flat CSV | Trees need unscaled raw values (`tab_raw`), linear models need train-standardized features (`tab_scaled`), LSTMs need gap-free 72h tensors (`seq_*.npz`), and SARIMAX/Prophet need Fourier calendar series (`series_*.parquet`). |
+
+### Notebooks & Module Architecture
+
+| Responsibility | Notebook | Python Module |
+| --- | --- | --- |
+| Ingestion, UTC `:15` snapping, parity & physical bounds | [preprocess_p1.ipynb](notebooks/preprocess_p1.ipynb) | `preprocessing.stages.ingest` |
+| Wind vectors, `log1p` & train-fit Yeo-Johnson, cyclical time & 30d wind anomaly | [preprocess_p2.ipynb](notebooks/preprocess_p2.ipynb) | `preprocessing.stages.features_base` |
+| Causal lags, rolling stats, `t+24` targets, leakage & live checks | [preprocess_p3.ipynb](notebooks/preprocess_p3.ipynb) | `preprocessing.stages.features_lag` |
+| 48h-gap splits, train-only scalers, exports, checks & baselines | [preprocess_p4.ipynb](notebooks/preprocess_p4.ipynb) | `preprocessing.stages.splits` |
+
+---
+
+## Quick Start (CLI)
+
+```bash
+uv run preprocess
+uv run preprocess --skew-method both
+uv run preprocess --skew-method yeojohnson
+uv run preprocess --skew-method log1p --log-cols pm25 pm10 co dust
+uv run preprocess --fetch-live --push
+uv run preprocess --skip-plots --no-readme --norich
+```
+
+Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
+
+---
+
+## Configuration (`config.yaml`) & Generated Artifacts
+
+*Generated dynamically on **{{ generated_at }}** from the live dataset snapshot.*
+
+### Active `config.yaml` Settings Applied
+
+| Section | Parameter | Active Value |
+| --- | --- | --- |
+| `time` | `horizon_hours` / `ffill_limit_hours` / `embargo_hours` | `{{ cfg.time.horizon_hours }}h` / `{{ cfg.time.ffill_limit_hours }}h` / `{{ cfg.time.embargo_hours }}h` |
+| `time` | `seq_window_hours` / `min_live_context_hours` | `{{ cfg.time.seq_window_hours }}h` / `{{ cfg.time.min_live_context_hours }}h` |
+| `splits` | `train` | `{{ cfg.splits.train_start }}` -> `{{ cfg.splits.train_end }}` |
+| `splits` | `val` | `{{ cfg.splits.val_start }}` -> `{{ cfg.splits.val_end }}` |
+| `splits` | `test` | `{{ cfg.splits.test_start }}` -> `{{ cfg.splits.test_end or "latest" }}` |
+| `features` | `skew_method` | `{{ skew_method }}` (`log1p`, `yeojohnson`, or `both`) |
+| `features` | `log1p_cols` ({{ log_col_count }}) | `{{ cfg.features.log1p_cols | join(", ") }}` |
+| `features` | `yeojohnson_cols` ({{ yj_col_count }}) | `{{ cfg.features.yeojohnson_cols | join(", ") }}` |
+| `features` | `lags_primary` / `lags_driver` / `lags_compact` | `{{ cfg.features.lags_primary }}` / `{{ cfg.features.lags_driver }}` / `{{ cfg.features.lags_compact }}` |
+| `features` | `wind_anom_window_hours` / `recency_half_life_days` | `{{ cfg.features.wind_anom_window_hours }}h` / `{{ cfg.features.recency_half_life_days }}d` |
+
+### Generated Files (`dataset/processed/`)
+
+| File Path | Size (MB) |
+| --- | ---: |
+{% for art in artifacts %}
+| `{{ art.path }}` | {{ art.size_mb }} |
+{% endfor %}
+
+---
+
+## Data Ingestion, Parity & Physical Cleaning
+
+| Metric | Result |
+| --- | --- |
+| Clean Hourly Shape | `{{ clean_rows }}` rows × `{{ clean_cols }}` cols |
+| Raw / Live Snapped Sub-Hourly Rows | `{{ parity.raw_snap_stats.sub_hourly_snapped }}` / `{{ parity.live_snap_stats.sub_hourly_snapped }}` |
+| Overlap Hours / Flagged Columns | `{{ parity.overlap_report.overlap_hours }}` / `{{ parity.overlap_report.flagged_columns }}` |
+| Physical Bound Fixes / Gap-Filled / Long-Gap Dropped | `{{ bound_fixes_total }}` / `{{ ffill_stats.rows_gap_filled }}` / `{{ ffill_stats.rows_dropped_long_gap }}` |
+
+### Physical Bound Fixes Applied
+
+| Rule | Rows Fixed |
+| --- | ---: |
+{% for rule, cnt in bound_fixes.items() %}
+| `{{ rule }}` | {{ cnt }} |
+{% endfor %}
+
+### Dropped Columns & Reasons
+
+| Dropped Column | Reason |
+| --- | --- |
+{% for col, reason in dropped_reasons.items() %}
+| `{{ col }}` | {{ reason }} |
+{% endfor %}
+
+### Clean Hourly DataFrame Preview (`clean_hourly.parquet`)
+
+| time | aqi | pm25 | temp | humidity | wind_speed | rain_mm | raining |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+{% for row in clean_preview %}
+| `{{ row.time }}` | {{ row.aqi }} | {{ row.pm25 }} | {{ row.temp }} | {{ row.humidity }} | {{ row.wind_speed }} | {{ row.rain_mm }} | {{ row.raining }} |
+{% endfor %}
+
+{% if plots.p1_overview %}
+![Clean Hourly Overview](../{{ plots.p1_overview }})
+
+*Explanation (live snapshot):* Full-timeline overview across `{{ clean_rows }}` strictly hourly UTC rows (`aqi`, `temp`, `humidity`, `wind_speed`) showing the archive (navy), live tail (orange), `{{ parity.raw_snap_stats.sub_hourly_snapped + parity.live_snap_stats.sub_hourly_snapped }}` snapped sub-hourly row(s) (magenta), and `{{ ffill_stats.rows_gap_filled }}` gap-filled hour(s).
+{% endif %}
+
+{% if plots.p1_parity %}
+![Archive vs Live Comparison](../{{ plots.p1_parity }})
+
+*Explanation (live snapshot):* Compares shared weather and air-quality series between archive and live (`overlap_hours={{ parity.overlap_report.overlap_hours }}`, `flagged={{ parity.overlap_report.flagged_columns }}`) to confirm seamless unit, scale, and diurnal continuity into the live horizon.
+{% endif %}
+
+---
+
+## Domain Transforms & Base Features
+
+### Base Features Preview (`features_base.parquet`, {{ base_cols }} cols)
+
+| {{ base_preview_cols | join(" | ") }} |
+| {% for col in base_preview_cols %}{{ "---" if col in ["time", "aqi_band"] else "---:" }} | {% endfor %}{{ "" }}
+{% for row in base_preview %}
+| {% for col in base_preview_cols %}{{ "`" ~ row[col] ~ "`" if col == "time" else row[col] }} | {% endfor %}{{ "" }}
+{% endfor %}
+
+### Processed-Dataset Skew Transform Approach (`skew_method = {{ skew_method }}`)
+
+- **Leakage-free train-only fitting:** Yeo-Johnson lambdas (`λ`) are fit strictly on `time <= {{ cfg.splits.train_end }}` (`train` split only) via `scipy.stats.yeojohnson_normmax` and persisted to `dataset/processed/yeojohnson_lambdas.json`. Validation, test, and live inference reuse the exact saved lambdas via a closed-form Polars expression (`yeojohnson_expr`).
+- **Zero-inflated exclusion:** `rain_mm` (>92% zeros) is excluded from `yeojohnson_cols` (kept on `log1p` + `raining` flag) because MLE drives `λ ≈ -22.87` and collapses positive rainfall values to a flat ceiling.
+- **Downstream model exports:** Every model export (`tab_raw`, `tab_scaled`, `seq_*.npz`) carries raw sensors alongside `_log` and/or `_yj` columns according to `--skew-method {log1p,yeojohnson,both}`: tree ensembles can use raw or `_log`, while linear/ridge/LSTM models benefit from train-fit `_yj` + `StandardScaler` (`tab_scaled`, `seq_*.npz`).
+
+{% if yeojohnson_rows %}
+#### Fitted Yeo-Johnson Lambdas (Train-Only Fit) & Skewness Reduction
+
+| Feature | Train-Fit `λ` | Raw Skew | `log1p` Skew | Yeo-Johnson Skew |
+| --- | ---: | ---: | ---: | ---: |
+{% for r in yeojohnson_rows %}
+| `{{ r.col }}` | {{ r.lmbda }} | {{ r.raw_skew }} | {{ r.log_skew if r.log_skew is not none else "—" }} | {{ r.yj_skew }} |
+{% endfor %}
+{% endif %}
+
+{% if plots.p2_log1p %}
+![Log1p Histograms](../{{ plots.p2_log1p }})
+
+*Explanation (live snapshot):* Before-and-after histograms for all `{{ log_col_count }}` skewed variables verify right-tail compression via parameter-free `log1p`, keeping original raw columns intact beside the `_log` copies with zero spike clipping.
+{% endif %}
+
+{% if plots.p2_yj %}
+![Yeo-Johnson Histograms](../{{ plots.p2_yj }})
+
+*Explanation (live snapshot):* Before-and-after histograms for all `{{ yj_col_count }}` continuous skewed variables transformed with train-fitted Yeo-Johnson lambdas (`yeojohnson_lambdas.json`), showing near-zero post-transform skewness while keeping raw columns intact and excluding zero-inflated `rain_mm`.
+{% endif %}
+
+{% if plots.p2_wind %}
+![Wind Vectors](../{{ plots.p2_wind }})
+
+*Explanation (live snapshot):* Orthogonal wind vector scatter (`wind_u` vs `wind_v` colored by `wind_speed`) confirms smooth radial geometry free of `0°/360°` directional wrap-around discontinuities.
+{% endif %}
+
+---
+
+## Causal Lags, Horizon Targets & Leakage Guard
+
+### Feature Group Breakdown (`{{ feature_count }}` Features + `{{ target_count }}` Targets)
+
+| Feature Group | Count | Examples |
+| --- | ---: | --- |
+{% for grp in feature_groups %}
+| {{ grp.group }} | {{ grp.count }} | `{{ grp.examples }}` |
+{% endfor %}
+
+### Live Prediction-Readiness Gate
+
+| Check | Result |
+| --- | --- |
+| Latest Issue Time `t` (UTC) | `{{ readiness.latest_issue_time_utc }}` |
+| Forecast Target `t+24` (UTC) | `{{ readiness.forecast_time_utc }}` |
+| Latest Hour Zero Nulls | `{{ "PASS" if readiness.checks.latest_hour_no_nulls else "FAIL" }}` |
+| Schema Matches `tab_raw` | `{{ "PASS" if readiness.checks.schema_matches_tab_raw else "FAIL" }}` |
+| Continuous >=72h Context | `{{ "PASS" if readiness.checks.continuous_72h_context else "FAIL" }}` |
+| Overall Readiness | `{{ "PASS" if readiness.overall_pass else "FAIL" }}` |
+
+{% if plots.p3_aqi_target %}
+![AQI Issue-Time vs 24h Target](../{{ plots.p3_aqi_target }})
+
+*Explanation (live snapshot):* Issue-time `aqi` plotted against `y_aqi` at `t+24` with the `y = x` persistence diagonal; test persistence RMSE is `{{ baseline.test.y_aqi.rmse }}` (`R²={{ baseline.test.y_aqi.r2 }}`), highlighting smog build-ups and washouts where models must beat persistence.
+{% endif %}
+
+{% if plots.p3_temp_target %}
+![Temperature Issue-Time vs 24h Target](../{{ plots.p3_temp_target }})
+
+*Explanation (live snapshot):* Issue-time `temp` aligns tightly along `y = x` with `y_temp` at `t+24` (test persistence RMSE `{{ baseline.test.y_temp.rmse }} °C`, `R²={{ baseline.test.y_temp.r2 }}`), confirming why delta target `yd_temp` isolates synoptic weather shifts cleanly.
+{% endif %}
+
+{% if plots.p3_nulls %}
+![Nulls per Row — Warm-Up & Horizon Tail](../{{ plots.p3_nulls }})
+
+*Explanation (live snapshot):* Verifies nulls occur strictly in the first 48 warm-up rows (48-hour lags) and final 24 rows (missing `t+24` targets), leaving zero interior nulls across all `{{ feature_count }}` features and non-conditional targets.
+{% endif %}
+
+---
+
+## Chronological Splits, Scaling & Model Exports
+
+| Split | Rows | Nov–Jan Smog Rows | `tab_raw` / `tab_scaled` Cols | `series` Cols | Sequence Shape | UTC Range |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+{% for name in ["train", "val", "test"] %}
+{% set m = splits_meta[name] %}
+| `{{ name }}` | {{ m.rows }} | {{ m.smog_nov_jan_rows }} | {{ m.tab_raw_cols }} / {{ m.tab_scaled_cols }} | {{ m.series_cols }} | `{{ m.seq_shape }}` | `{{ m.start_utc }}` -> `{{ m.end_utc }}` |
+{% endfor %}
+
+Embargo gaps verified: `train -> val = {{ splits_meta.gaps_hours.train_to_val }}h`, `val -> test = {{ splits_meta.gaps_hours.val_to_test }}h`. All 6 hard verification checks (hourly continuity, zero export nulls, identical `tab_raw`/`tab_scaled` columns, train scaler `mean=0/std=1`, exact inverse transforms, and live-vs-history feature parity) passed.
+
+{% if plots.p4_splits %}
+![Chronological Splits](../{{ plots.p4_splits }})
+
+*Explanation (live snapshot):* Chronological `train` (`{{ splits_meta.train.rows }}` rows), `val` (`{{ splits_meta.val.rows }}` rows), and `test` (`{{ splits_meta.test.rows }}` rows) partitions with shaded `{{ splits_meta.gaps_hours.train_to_val }}h`/`{{ splits_meta.gaps_hours.val_to_test }}h` embargo gaps and Nov–Jan smog seasons confirming full winter coverage in every split.
+{% endif %}
+
+{% if plots.p4_months %}
+![Rows per Split per Month](../{{ plots.p4_months }})
+
+*Explanation (live snapshot):* Calendar-month row counts verify full 12-month seasonal balance across `train`, `val`, and `test`, updating automatically as new live months accumulate into `test`.
+{% endif %}
+
+{% if plots.p4_dist %}
+![Per-Split Distribution — AQI vs Wind Speed](../{{ plots.p4_dist }})
+
+*Explanation (live snapshot):* Per-split boxplots compare `aqi` (`train` median `{{ insights.aqi_train_med }}` -> `test` `{{ insights.aqi_test_med }}`, `{{ insights.aqi_shift_pct }}%`) against `wind_speed` (`train` median `{{ insights.wind_train_med }}` -> `test` `{{ insights.wind_test_med }} m/s`, `{{ insights.wind_shift_pct }}%`), tracking live distribution shift across splits.
+{% endif %}
+
+### Baseline Metrics (Value-at-`t` Persistence, Original Units)
+
+| Target | Train RMSE | Val RMSE | Test RMSE | Test MAE | Test R² |
+| --- | ---: | ---: | ---: | ---: | ---: |
+{% for t in baseline.train.keys() %}
+| `{{ t }}` | {{ baseline.train[t].rmse }} | {{ baseline.val[t].rmse }} | {{ baseline.test[t].rmse }} | {{ baseline.test[t].mae }} | {{ baseline.test[t].r2 }} |
+{% endfor %}
+
+{% if plots.p4_baseline %}
+![Baseline RMSE by Split](../{{ plots.p4_baseline }})
+
+*Explanation (live snapshot):* Persistence (`value-at-t`) baseline RMSE across all continuous targets (e.g. test `y_aqi={{ baseline.test.y_aqi.rmse }}`, `y_temp={{ baseline.test.y_temp.rmse }}`, `y_wind_speed={{ baseline.test.y_wind_speed.rmse }}`), providing the live original-unit benchmark every trained model must beat.
+{% endif %}

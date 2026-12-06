@@ -95,6 +95,7 @@ parity:
     co: 300.0
 
 features:
+  skew_method: both
   log1p_cols:
     - dust
     - co
@@ -105,6 +106,16 @@ features:
     - wind_speed
     - wind_gust
     - rain_mm
+  yeojohnson_cols:
+    - dust
+    - co
+    - pm10
+    - so2
+    - pm25
+    - no2
+    - aod
+    - wind_speed
+    - wind_gust
   wind_anom_window_hours: 720
   lags_primary: [1, 2, 3, 6, 12, 24, 48]
   lags_driver: [1, 24, 48]

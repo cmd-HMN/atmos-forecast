@@ -1,6 +1,7 @@
 import logging
 import math
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +38,9 @@ def _headers() -> dict[str, str]:
 def _resolve_project_id(session: requests.Session) -> int:
     resp = session.get(f"{_api_base()}/project", timeout=20)
     if not resp.ok:
-        raise DataValidationError(f"Hopsworks login failed ({resp.status_code}): {resp.text[:200]}")
+        raise DataValidationError(
+            f"Hopsworks login failed ({resp.status_code}): {resp.text[:200]}"
+        )
     projects = resp.json()
     if not projects:
         raise DataValidationError("No Hopsworks projects accessible with HOPS key")
@@ -52,21 +55,32 @@ def _resolve_project_id(session: requests.Session) -> int:
     return int(proj["id"])
 
 
-def _ensure_remote_dir(session: requests.Session, ds_base: str, remote_dir: str) -> None:
+def _ensure_remote_dir(
+    session: requests.Session, ds_base: str, remote_dir: str
+) -> None:
     parts = [p for p in remote_dir.strip("/").split("/") if p]
     current = parts[0]
     for part in parts[1:]:
         current = f"{current}/{part}"
         resp = session.post(
             f"{ds_base}/{current}",
-            params={"action": "create", "searchable": "true", "generateREADME": "false", "type": "DATASET"},
+            params={
+                "action": "create",
+                "searchable": "true",
+                "generateREADME": "false",
+                "type": "DATASET",
+            },
             timeout=20,
         )
         if resp.status_code not in (200, 201, 400):
-            raise DataValidationError(f"Failed creating remote dir '{current}' ({resp.status_code}): {resp.text[:200]}")
+            raise DataValidationError(
+                f"Failed creating remote dir '{current}' ({resp.status_code}): {resp.text[:200]}"
+            )
 
 
-def _upload_file(session: requests.Session, ds_base: str, local_file: Path, remote_dir: str) -> str:
+def _upload_file(
+    session: requests.Session, ds_base: str, local_file: Path, remote_dir: str
+) -> str:
     remote_path = f"{remote_dir.strip('/')}/{local_file.name}"
     session.delete(f"{ds_base}/{remote_path}", timeout=20)
 
@@ -94,12 +108,16 @@ def _upload_file(session: requests.Session, ds_base: str, local_file: Path, remo
                 timeout=120,
             )
             if not resp.ok:
-                raise DataValidationError(f"Failed uploading {local_file} ({resp.status_code}): {resp.text[:200]}")
+                raise DataValidationError(
+                    f"Failed uploading {local_file} ({resp.status_code}): {resp.text[:200]}"
+                )
     logger.info(f"Uploaded {local_file.name} -> {remote_path}")
     return remote_path
 
 
-def _list_remote_files(session: requests.Session, ds_base: str, remote_dir: str) -> list[str]:
+def _list_remote_files(
+    session: requests.Session, ds_base: str, remote_dir: str
+) -> list[str]:
     files: list[str] = []
     offset = 0
     limit = 100
@@ -112,7 +130,9 @@ def _list_remote_files(session: requests.Session, ds_base: str, remote_dir: str)
         if resp.status_code == 404:
             return files
         if not resp.ok:
-            raise DataValidationError(f"Failed listing '{remote_dir}' ({resp.status_code}): {resp.text[:200]}")
+            raise DataValidationError(
+                f"Failed listing '{remote_dir}' ({resp.status_code}): {resp.text[:200]}"
+            )
         payload: dict[str, Any] = resp.json()
         items = payload.get("items", [])
         for item in items:
@@ -146,7 +166,8 @@ def push_dataset(
         for r in roots
         if r.exists()
         for p in sorted(r.rglob("*"))
-        if p.is_file() and not any(part.startswith(".") for part in p.relative_to(base_local).parts)
+        if p.is_file()
+        and not any(part.startswith(".") for part in p.relative_to(base_local).parts)
     ]
     if not files:
         logger.warning(f"No files found to push under {base_local}")
@@ -160,13 +181,47 @@ def push_dataset(
         uploaded: list[str] = []
         for fpath in files:
             rel_parent = fpath.relative_to(base_local).parent.as_posix()
-            remote_dir = remote_root if rel_parent in ("", ".") else f"{remote_root}/{rel_parent}"
+            remote_dir = (
+                remote_root
+                if rel_parent in ("", ".")
+                else f"{remote_root}/{rel_parent}"
+            )
             if remote_dir not in ensured:
                 _ensure_remote_dir(session, ds_base, remote_dir)
                 ensured.add(remote_dir)
             uploaded.append(_upload_file(session, ds_base, fpath, remote_dir))
     logger.info(f"Pushed {len(uploaded)} file(s) to Hopsworks {remote_root}")
     return uploaded
+
+
+def _download_file(
+    session: requests.Session,
+    ds_base: str,
+    remote_file: str,
+    dest: Path,
+    retries: int = 3,
+) -> None:
+    url = f"{ds_base}/download/with_auth/{remote_file}"
+    last_status = 0
+    last_body = ""
+    for attempt in range(1, retries + 1):
+        resp = session.get(url, params={"type": "DATASET"}, timeout=120, stream=True)
+        if resp.ok:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with dest.open("wb") as fh:
+                for chunk in resp.iter_content(chunk_size=CHUNK_SIZE):
+                    if chunk:
+                        fh.write(chunk)
+            return
+        last_status = resp.status_code
+        last_body = resp.text[:200]
+        if attempt < retries and resp.status_code in (400, 429, 500, 502, 503, 504):
+            time.sleep(attempt * 1.5)
+            continue
+        break
+    raise DataValidationError(
+        f"Failed downloading '{remote_file}' ({last_status}): {last_body}"
+    )
 
 
 def pull_dataset(
@@ -176,7 +231,11 @@ def pull_dataset(
 ) -> list[Path]:
     base_local = local_dir or (PROJECT_ROOT / "dataset")
     base_local.mkdir(parents=True, exist_ok=True)
-    targets = [f"{remote_root.strip('/')}/{s.strip('/')}" for s in subdirs] if subdirs else [remote_root.strip("/")]
+    targets = (
+        [f"{remote_root.strip('/')}/{s.strip('/')}" for s in subdirs]
+        if subdirs
+        else [remote_root.strip("/")]
+    )
 
     with requests.Session() as session:
         session.headers.update(_headers())
@@ -186,13 +245,15 @@ def pull_dataset(
         prefix = f"{remote_root.strip('/')}/"
         for target in targets:
             for remote_file in _list_remote_files(session, ds_base, target):
-                rel = remote_file[len(prefix):] if remote_file.startswith(prefix) else Path(remote_file).name
+                rel = (
+                    remote_file[len(prefix) :]
+                    if remote_file.startswith(prefix)
+                    else Path(remote_file).name
+                )
                 dest = base_local / rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                resp = session.get(f"{ds_base}/download/with_auth/{remote_file}", timeout=120)
-                if not resp.ok:
-                    raise DataValidationError(f"Failed downloading '{remote_file}' ({resp.status_code})")
-                dest.write_bytes(resp.content)
+                _download_file(session, ds_base, remote_file, dest)
                 downloaded.append(dest)
-    logger.info(f"Downloaded {len(downloaded)} file(s) from Hopsworks into {base_local}")
+    logger.info(
+        f"Downloaded {len(downloaded)} file(s) from Hopsworks into {base_local}"
+    )
     return downloaded
