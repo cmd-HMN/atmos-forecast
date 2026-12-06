@@ -94,12 +94,12 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 ## Quick Start (CLI)
 
 ```bash
-uv run model
-uv run model --family baseline
-uv run model --models linear_v2_tab_scaled linear_v4_tab_scaled
-uv run model --eval-only
-uv run model --push
-uv run model --skip-plots --no-readme --norich
+uv run atmos model
+uv run atmos model --family baseline
+uv run atmos model --models linear_v2_tab_scaled linear_v4_tab_scaled
+uv run atmos model --eval-only
+uv run atmos model --push
+uv run atmos model --skip-plots --no-readme --norich
 ```
 
 Logs (including full tracebacks on error) are written to `log/model.log`.

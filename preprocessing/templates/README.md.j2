@@ -57,12 +57,12 @@ Contents
 ## Quick Start (CLI)
 
 ```bash
-uv run preprocess
-uv run preprocess --skew-method both
-uv run preprocess --skew-method yeojohnson
-uv run preprocess --skew-method log1p --log-cols pm25 pm10 co dust
-uv run preprocess --fetch-live --push
-uv run preprocess --skip-plots --no-readme --norich
+uv run atmos preprocess
+uv run atmos preprocess --skew-method both
+uv run atmos preprocess --skew-method yeojohnson
+uv run atmos preprocess --skew-method log1p --log-cols pm25 pm10 co dust
+uv run atmos preprocess --fetch-live --push
+uv run atmos preprocess --skip-plots --no-readme --norich
 ```
 
 Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
