@@ -28,10 +28,13 @@ from eda.core.constants import (
 )
 
 
-def audit_physical_bounds(df: pl.DataFrame) -> dict[str, int]:
+def audit_physical_bounds(
+    df: pl.DataFrame, bounds: dict[str, Any] | None = None
+) -> dict[str, int]:
     cols = set(df.columns)
+    b = bounds or {}
     checks: dict[str, pl.Expr] = {}
-    range_rules = {
+    defaults: dict[str, tuple[float, float]] = {
         "temp": (MIN_TEMP, MAX_TEMP),
         "humidity": (MIN_HUMIDITY, MAX_HUMIDITY),
         "pressure": (MIN_PRESSURE, MAX_PRESSURE),
@@ -42,14 +45,20 @@ def audit_physical_bounds(df: pl.DataFrame) -> dict[str, int]:
         "uv_index": (MIN_UV, MAX_UV),
         "aqi": (MIN_AQI, MAX_AQI),
     }
-    for col, (lo, hi) in range_rules.items():
+    for col, (default_lo, default_hi) in defaults.items():
         if col in cols:
+            pair = b.get(col)
+            lo = float(pair[0]) if pair is not None else default_lo
+            hi = float(pair[1]) if pair is not None else default_hi
             checks[f"{col}_out_of_range"] = (pl.col(col) < lo) | (pl.col(col) > hi)
+    min_conc = float(b.get("min_concentration", MIN_CONCENTRATION))
     for col in CONC:
         if col in cols:
-            checks[f"{col}_negative"] = pl.col(col) < MIN_CONCENTRATION
+            checks[f"{col}_negative"] = pl.col(col) < min_conc
     if "shortwave_rad" in cols:
-        checks["shortwave_rad_negative"] = pl.col("shortwave_rad") < MIN_RADIATION
+        rad_pair = b.get("shortwave_rad")
+        min_rad = float(rad_pair[0]) if rad_pair is not None else MIN_RADIATION
+        checks["shortwave_rad_negative"] = pl.col("shortwave_rad") < min_rad
     if {"is_day", "uv_index"} <= cols:
         checks["uv_nonzero_at_night"] = (pl.col("is_day") == 0) & (
             pl.col("uv_index") > 0
@@ -57,9 +66,8 @@ def audit_physical_bounds(df: pl.DataFrame) -> dict[str, int]:
     if {"wind_gust", "wind_speed"} <= cols:
         checks["wind_gust_lt_speed"] = pl.col("wind_gust") < pl.col("wind_speed")
     if {"dew_point", "temp"} <= cols:
-        checks["dew_point_gt_temp"] = (
-            pl.col("dew_point") > pl.col("temp") + DEW_POINT_TOL
-        )
+        dew_tol = float(b.get("dew_point_tol", DEW_POINT_TOL))
+        checks["dew_point_gt_temp"] = pl.col("dew_point") > pl.col("temp") + dew_tol
 
     violations: dict[str, int] = {}
     for name, expr in checks.items():
