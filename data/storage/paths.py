@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -35,14 +35,14 @@ def get_live_path(
     folder = (base_dir or (PROJECT_ROOT / "dataset")) / "live"
     folder.mkdir(parents=True, exist_ok=True)
     slug = _format_name(name)
-    day = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    day = date_str or datetime.now(UTC).strftime("%Y-%m-%d")
     return folder / f"{slug}_hourly_live_{day}.csv"
 
 
 def save_csv(df: pd.DataFrame, path: Path) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(path, index=True if "time" not in df.columns else False)
+        df.to_csv(path, index="time" not in df.columns)
         logger.info(f"Saved {len(df)} rows to {path}")
     except Exception as e:
         raise DataValidationError(f"Failed to save CSV {path}: {e}") from e

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import os
 import re
 import subprocess
@@ -16,7 +15,9 @@ START = "<!-- TIMELINE:START -->"
 END = "<!-- TIMELINE:END -->"
 
 
-ENTRY_RE = re.compile(r"^- \[(\d{4}-\d{2}-\d{2})\]\((https://github\.com/[^)]+/commit/([0-9a-fA-F]+))\) - (.*)$")
+ENTRY_RE = re.compile(
+    r"^- \[(\d{4}-\d{2}-\d{2})\]\((https://github\.com/[^)]+/commit/([0-9a-fA-F]+))\) - (.*)$"
+)
 
 
 def get_git_fallback(format_str: str) -> str:
@@ -26,7 +27,7 @@ def get_git_fallback(format_str: str) -> str:
             text=True,
             stderr=subprocess.DEVNULL,
         ).strip()
-    except Exception:
+    except (subprocess.SubprocessError, OSError):
         return ""
 
 
@@ -39,7 +40,7 @@ def get_repo_fallback() -> str:
         ).strip()
         m = re.search(r"github\.com[:/]([^/]+/[^/.]+)(?:\.git)?", url)
         return m.group(1) if m else ""
-    except Exception:
+    except (subprocess.SubprocessError, OSError):
         return ""
 
 
@@ -57,7 +58,9 @@ def main() -> None:
     pattern = rf"^({'|'.join(PREFIXES)})(\([^)]*\))?!?:\s*(.+)$"
     m = re.match(pattern, first_line, re.IGNORECASE)
     if not m:
-        print(f"Commit '{first_line}' does not match allowed prefixes {PREFIXES}. Skipping.")
+        print(
+            f"Commit '{first_line}' does not match allowed prefixes {PREFIXES}. Skipping."
+        )
         sys.exit(0)
 
     kind = m.group(1).capitalize()
@@ -75,7 +78,9 @@ def main() -> None:
         sys.exit(0)
 
     if START not in content or END not in content:
-        sys.exit("Error: TIMELINE markers <!-- TIMELINE:START --> or <!-- TIMELINE:END --> not found in README.md")
+        sys.exit(
+            "Error: TIMELINE markers <!-- TIMELINE:START --> or <!-- TIMELINE:END --> not found in README.md"
+        )
 
     head, rest = content.split(START, 1)
     block, tail = rest.split(END, 1)
@@ -84,7 +89,9 @@ def main() -> None:
     entries = [l for l in lines if ENTRY_RE.match(l)]
     groups = [l for l in lines if l.startswith("- [Archive:")]
 
-    new_entry = f"- [{date}](https://github.com/{repo}/commit/{sha}) - **{kind}:** {text}"
+    new_entry = (
+        f"- [{date}](https://github.com/{repo}/commit/{sha}) - **{kind}:** {text}"
+    )
     entries.insert(0, new_entry)
 
     if len(entries) >= MAX_ENTRIES:

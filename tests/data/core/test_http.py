@@ -2,6 +2,7 @@ import concurrent.futures
 
 import pytest
 import requests
+from requests.adapters import HTTPAdapter
 
 from data.core.exceptions import DataFetchError
 from data.core.http import _SESSION, _get, _get_session, _reverse_name
@@ -40,6 +41,7 @@ def test_get__timeout__raises_data_fetch_error(monkeypatch):
 
 def test_build_session__retry_status_forcelist__covers_429_and_5xx():
     adapter = _SESSION.adapters["https://"]
+    assert isinstance(adapter, HTTPAdapter)
     forcelist = adapter.max_retries.status_forcelist
     for status in [429, 500, 502, 503, 504]:
         assert status in forcelist
@@ -71,7 +73,9 @@ def test_reverse_name__empty_or_failed_response__returns_unknown(monkeypatch):
 
 
 def test_build_session__retry_policy__uses_resilient_retries_and_backoff():
-    retries = _SESSION.adapters["https://"].max_retries
+    adapter = _SESSION.adapters["https://"]
+    assert isinstance(adapter, HTTPAdapter)
+    retries = adapter.max_retries
     assert retries.total == 5
     assert retries.connect == 5
     assert retries.read == 5
