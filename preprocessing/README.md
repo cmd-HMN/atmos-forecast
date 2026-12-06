@@ -69,7 +69,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ## Configuration (`config.yaml`) & Generated Artifacts
 
-*Generated dynamically on **2026-12-06 03:07 UTC** from the live dataset snapshot.*
+*Generated dynamically on **2026-12-06 03:18 UTC** from the live dataset snapshot.*
 
 ### Active `config.yaml` Settings Applied
 
@@ -94,7 +94,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | `dataset/processed/manifest.json` | 0.0 |
 | `dataset/processed/parity_report.json` | 0.0 |
 | `dataset/processed/scalers.json` | 0.01 |
-| `dataset/processed/splits/test/seq_test.npz` | 435.99 |
+| `dataset/processed/splits/test/seq_test.npz` | 436.02 |
 | `dataset/processed/splits/test/series_test.parquet` | 0.52 |
 | `dataset/processed/splits/test/tab_raw_test.parquet` | 3.45 |
 | `dataset/processed/splits/test/tab_scaled_test.parquet` | 3.89 |
@@ -115,7 +115,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 | Metric | Result |
 | --- | --- |
-| Clean Hourly Shape | `37376` rows × `22` cols |
+| Clean Hourly Shape | `37377` rows × `22` cols |
 | Raw / Live Snapped Sub-Hourly Rows | `19` / `3` |
 | Overlap Hours / Flagged Columns | `24` / `[]` |
 | Physical Bound Fixes / Gap-Filled / Long-Gap Dropped | `151` / `0` / `0` |
@@ -158,7 +158,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ![Clean Hourly Overview](../assets/preprocess/p1_overview.png)
 
-*Explanation (live snapshot):* Full-timeline overview across `37376` strictly hourly UTC rows (`aqi`, `temp`, `humidity`, `wind_speed`) showing the archive (navy), live tail (orange), `22` snapped sub-hourly row(s) (magenta), and `0` gap-filled hour(s).
+*Explanation (live snapshot):* Full-timeline overview across `37377` strictly hourly UTC rows (`aqi`, `temp`, `humidity`, `wind_speed`) showing the archive (navy), live tail (orange), `22` snapped sub-hourly row(s) (magenta), and `0` gap-filled hour(s).
 
 ![Archive vs Live Comparison](../assets/preprocess/p1_archive_vs_live.png)
 
@@ -206,8 +206,8 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 | Check | Result |
 | --- | --- |
-| Latest Issue Time `t` (UTC) | `2026-12-06 02:00:00+00:00` |
-| Forecast Target `t+24` (UTC) | `2026-12-07 02:00:00+00:00` |
+| Latest Issue Time `t` (UTC) | `2026-12-06 03:00:00+00:00` |
+| Forecast Target `t+24` (UTC) | `2026-12-07 03:00:00+00:00` |
 | Latest Hour Zero Nulls | `PASS` |
 | Schema Matches `tab_raw` | `PASS` |
 | Continuous >=72h Context | `PASS` |
@@ -215,7 +215,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ![AQI Issue-Time vs 24h Target](../assets/preprocess/p3_aqi_vs_target.png)
 
-*Explanation (live snapshot):* Issue-time `aqi` plotted against `y_aqi` at `t+24` with the `y = x` persistence diagonal; test persistence RMSE is `28.4557` (`R²=0.6459`), highlighting smog build-ups and washouts where models must beat persistence.
+*Explanation (live snapshot):* Issue-time `aqi` plotted against `y_aqi` at `t+24` with the `y = x` persistence diagonal; test persistence RMSE is `28.4554` (`R²=0.6458`), highlighting smog build-ups and washouts where models must beat persistence.
 
 ![Temperature Issue-Time vs 24h Target](../assets/preprocess/p3_temp_vs_target.png)
 
@@ -233,13 +233,13 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | --- | ---: | ---: | ---: | ---: | --- | --- |
 | `train` | 17501 | 4416 | 161 / 161 | 35 | `[17430, 72, 145]` | `2022-09-02 19:00:00+00:00` -> `2024-08-31 23:00:00+00:00` |
 | `val` | 8712 | 2208 | 161 / 161 | 35 | `[8641, 72, 145]` | `2024-09-03 00:00:00+00:00` -> `2025-08-31 23:00:00+00:00` |
-| `test` | 10995 | 3027 | 161 / 161 | 35 | `[10924, 72, 145]` | `2025-09-03 00:00:00+00:00` -> `2026-12-05 02:00:00+00:00` |
+| `test` | 10996 | 3028 | 161 / 161 | 35 | `[10925, 72, 145]` | `2025-09-03 00:00:00+00:00` -> `2026-12-05 03:00:00+00:00` |
 
 Embargo gaps verified: `train -> val = 48h`, `val -> test = 48h`. All 6 hard verification checks (hourly continuity, zero export nulls, identical `tab_raw`/`tab_scaled` columns, train scaler `mean=0/std=1`, exact inverse transforms, and live-vs-history feature parity) passed.
 
 ![Chronological Splits](../assets/preprocess/p4_splits.png)
 
-*Explanation (live snapshot):* Chronological `train` (`17501` rows), `val` (`8712` rows), and `test` (`10995` rows) partitions with shaded `48h`/`48h` embargo gaps and Nov–Jan smog seasons confirming full winter coverage in every split.
+*Explanation (live snapshot):* Chronological `train` (`17501` rows), `val` (`8712` rows), and `test` (`10996` rows) partitions with shaded `48h`/`48h` embargo gaps and Nov–Jan smog seasons confirming full winter coverage in every split.
 
 ![Rows per Split per Month](../assets/preprocess/p4_rows_per_month.png)
 
@@ -253,16 +253,16 @@ Embargo gaps verified: `train -> val = 48h`, `val -> test = 48h`. All 6 hard ver
 
 | Target | Train RMSE | Val RMSE | Test RMSE | Test MAE | Test R² |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `y_aqi` | 24.3008 | 38.4258 | 28.4557 | 19.5122 | 0.6459 |
-| `y_temp` | 1.9207 | 1.9833 | 1.9722 | 1.3492 | 0.938 |
-| `y_humidity` | 10.2221 | 10.5293 | 9.9787 | 7.0459 | 0.7755 |
+| `y_aqi` | 24.3008 | 38.4258 | 28.4554 | 19.5127 | 0.6458 |
+| `y_temp` | 1.9207 | 1.9833 | 1.9722 | 1.3493 | 0.938 |
+| `y_humidity` | 10.2221 | 10.5293 | 9.9783 | 7.0456 | 0.7756 |
 | `y_uv_index` | 0.5894 | 0.6864 | 0.515 | 0.1861 | 0.9382 |
-| `y_wind_speed` | 1.3811 | 1.1557 | 1.079 | 0.8017 | -0.3741 |
+| `y_wind_speed` | 1.3811 | 1.1557 | 1.0789 | 0.8017 | -0.3742 |
 | `y_wind_u` | 2.0736 | 1.665 | 1.5486 | 1.1655 | -0.1214 |
-| `y_wind_v` | 1.8115 | 1.4796 | 1.3091 | 0.9476 | -0.389 |
-| `y_raining` | 0.3333 | 0.3124 | 0.3221 | 0.1038 | -0.5727 |
+| `y_wind_v` | 1.8115 | 1.4796 | 1.3091 | 0.9477 | -0.3891 |
+| `y_raining` | 0.3333 | 0.3124 | 0.3221 | 0.1038 | -0.5726 |
 | `y_rain_wet_mm` | 2.7163 | 2.7186 | 2.0767 | 1.0068 | -0.4913 |
 
 ![Baseline RMSE by Split](../assets/preprocess/p4_baseline_rmse.png)
 
-*Explanation (live snapshot):* Persistence (`value-at-t`) baseline RMSE across all continuous targets (e.g. test `y_aqi=28.4557`, `y_temp=1.9722`, `y_wind_speed=1.079`), providing the live original-unit benchmark every trained model must beat.
+*Explanation (live snapshot):* Persistence (`value-at-t`) baseline RMSE across all continuous targets (e.g. test `y_aqi=28.4554`, `y_temp=1.9722`, `y_wind_speed=1.0789`), providing the live original-unit benchmark every trained model must beat.

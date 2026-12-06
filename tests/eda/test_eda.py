@@ -83,7 +83,8 @@ def test_eda_plots__write_png_files(tmp_path: Path) -> None:
 
 
 def test_eda_cli_parser__parses_flags() -> None:
-    args = build_parser().parse_args(["--cols", "aqi", "temp", "--skip-plots", "--no-readme"])
+    args = build_parser().parse_args(["--cols", "aqi", "temp", "--skip-plots", "--no-readme", "--norich"])
     assert args.cols == ["aqi", "temp"]
     assert args.skip_plots is True
     assert args.no_readme is True
+    assert args.norich is True

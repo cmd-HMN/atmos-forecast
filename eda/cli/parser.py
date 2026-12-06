@@ -2,8 +2,6 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from eda.runner import run_eda
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -32,15 +30,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip generating eda/README.md.",
     )
+    parser.add_argument(
+        "--norich",
+        action="store_true",
+        help="Disable Rich progress bar and formatted logs; print plain standard output only.",
+    )
     return parser
 
 
 def cli(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
+    from eda.runner import run_eda
+
     run_eda(
         raw_dir=args.raw_dir,
         cols=args.cols,
         skip_plots=args.skip_plots,
         write_readme=not args.no_readme,
+        use_rich=not args.norich,
     )

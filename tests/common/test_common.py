@@ -41,6 +41,16 @@ def test_eta_tracker__step_increments_and_formats_duration() -> None:
     assert "elapsed" in tracker.status_label("Second step")
 
 
+def test_eta_tracker__norich_mode_writes_plain_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    tracker = ETATracker(total_steps=2, use_rich=False)
+    with tracker:
+        with tracker.step("Plain step"):
+            pass
+    captured = capsys.readouterr().out
+    assert "[1/2" in captured
+    assert "Plain step" in captured
+
+
 def test_eta_tracker__invalid_total__raises_value_error() -> None:
     with pytest.raises(ValueError, match="total_steps"):
         ETATracker(total_steps=0)
