@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +54,9 @@ def _history_config(yaml_hist: dict[str, Any]) -> dict[str, Any]:
     years = int(years_env) if years_env and years_env.isdigit() else yaml_years
     return {
         "start": os.getenv("START_DATE") or str(yaml_hist.get("start", "2022-08-01")),
-        "end_lag_days": int(os.getenv("END_LAG_DAYS", str(yaml_hist.get("end_lag_days", 5)))),
+        "end_lag_days": int(
+            os.getenv("END_LAG_DAYS", str(yaml_hist.get("end_lag_days", 5)))
+        ),
         "years": int(years) if years is not None else None,
     }
 
@@ -86,7 +88,10 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
     }
     return {
         "location": loc,
-        "paths": {"dataset_dir": os.getenv("DATASET_DIR") or str(yaml_paths.get("dataset_dir", "dataset"))},
+        "paths": {
+            "dataset_dir": os.getenv("DATASET_DIR")
+            or str(yaml_paths.get("dataset_dir", "dataset"))
+        },
         "api": _api_config(raw_yaml.get("api", {})),
         "history": _history_config(raw_yaml.get("history", {})),
     }
@@ -103,7 +108,7 @@ def resolve_history_dates(
     default_start: str,
     lag_days: int,
 ) -> tuple[str, str]:
-    now_utc = datetime.now(timezone.utc)
+    now_utc = datetime.now(UTC)
     calc_end = (now_utc - timedelta(days=lag_days)).strftime("%Y-%m-%d")
     final_end = end or calc_end
     if start and years:

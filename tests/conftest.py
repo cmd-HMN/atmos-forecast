@@ -1,11 +1,11 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
 
 @pytest.fixture
 def pinned_now(monkeypatch):
-    fixed = datetime(2025, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
+    fixed = datetime(2025, 6, 15, 12, 0, 0, tzinfo=UTC)
 
     class FrozenDatetime:
         @classmethod

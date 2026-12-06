@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +35,12 @@ class EDARunner:
         try:
             with self.eta:
                 with self.eta.step("Loading raw archive dataset..."):
-                    from eda.core.loader import fill_nans, find_time_gaps, get_missing_cols, load_raw_dataset
+                    from eda.core.loader import (
+                        fill_nans,
+                        find_time_gaps,
+                        get_missing_cols,
+                        load_raw_dataset,
+                    )
 
                     raw = load_raw_dataset(self.raw_dir)
                     missing = get_missing_cols(raw)
@@ -43,13 +48,18 @@ class EDARunner:
                     clean = fill_nans(raw, limit=3)
 
                 with self.eta.step("Running physical bounds and spike audits..."):
-                    from eda.analysis.quality import audit_physical_bounds, spike_summary
+                    from eda.analysis.quality import (
+                        audit_physical_bounds,
+                        spike_summary,
+                    )
 
                     bounds = audit_physical_bounds(clean)
                     spike_cols = cols or SPIKE_COLS
                     spikes = spike_summary(clean, spike_cols)
 
-                with self.eta.step("Computing distributions, Yeo-Johnson vs log1p, and target summaries..."):
+                with self.eta.step(
+                    "Computing distributions, Yeo-Johnson vs log1p, and target summaries..."
+                ):
                     from eda.analysis.distributions import (
                         aqi_band_summary,
                         log1p_skew_comparison,
@@ -58,7 +68,9 @@ class EDARunner:
                     )
 
                     skew_cols = [c for c in (cols or SKEWED_COLS) if c in clean.columns]
-                    numeric_summary = summarize_distributions(clean, AQ_COLS + WEATHER_COLS)
+                    numeric_summary = summarize_distributions(
+                        clean, AQ_COLS + WEATHER_COLS
+                    )
                     log1p_skew = log1p_skew_comparison(clean, skew_cols)
                     aqi_bands = aqi_band_summary(clean)
                     rain_monthly = monthly_rain_rate(clean)
@@ -79,39 +91,99 @@ class EDARunner:
                 with self.eta.step("Running MSTL decomposition (24h + 168h)..."):
                     aq_decomps, mstl_table = mstl_variance_report(clean, AQ_COLS)
 
-                with self.eta.step("Running ACF/PACF and ADF/KPSS stationarity tests..."):
+                with self.eta.step(
+                    "Running ACF/PACF and ADF/KPSS stationarity tests..."
+                ):
                     acf_cols = ["aqi", "pm25", "o3", "temp", "wind_speed"]
                     acf_map, autocorr = compute_acf_pacf(clean, acf_cols, nlags=168)
                     stat_aq = stationarity_report(clean, AQ_COLS, decomps=aq_decomps)
-                    stat_weather = stationarity_report(clean, WEATHER_COLS, decomps=None)
+                    stat_weather = stationarity_report(
+                        clean, WEATHER_COLS, decomps=None
+                    )
 
-                with self.eta.step("Computing correlations, leakage audit, and chronological drift..."):
-                    from eda.analysis.relationships import leakage_audit_table, near_duplicate_pairs, split_drift_summary
+                with self.eta.step(
+                    "Computing correlations, leakage audit, and chronological drift..."
+                ):
+                    from eda.analysis.relationships import (
+                        leakage_audit_table,
+                        near_duplicate_pairs,
+                        split_drift_summary,
+                    )
 
-                    all_num = [c for c in clean.columns if c != "time" and clean.schema[c].is_numeric()]
+                    all_num = [
+                        c
+                        for c in clean.columns
+                        if c != "time" and clean.schema[c].is_numeric()
+                    ]
                     near_dups = near_duplicate_pairs(clean, all_num)
                     drift = split_drift_summary(clean, TARGETS)
                     leakage_rows = leakage_audit_table()
 
                 plots: dict[str, str] = {}
                 if not self.skip_plots:
-                    plots = self._render_plots(clean, skew_cols, spike_cols, all_num, aq_decomps, acf_map, acf_cols)
+                    plots = self._render_plots(
+                        clean,
+                        skew_cols,
+                        spike_cols,
+                        all_num,
+                        aq_decomps,
+                        acf_map,
+                        acf_cols,
+                    )
+
+                import numpy as np
 
                 max_spike_pct = max((float(r["pct"]) for r in spikes), default=0.0)
-                temp_spikes = next((int(r["flagged"]) for r in spikes if r["column"] == "temp"), 0)
-                aqi_median = round(float(clean["aqi"].median()), 1) if "aqi" in clean.columns else 0.0
+                temp_spikes = next(
+                    (int(r["flagged"]) for r in spikes if r["column"] == "temp"), 0
+                )
+                aqi_median = (
+                    round(float(np.median(clean["aqi"].drop_nulls().to_numpy())), 1)
+                    if "aqi" in clean.columns
+                    else 0.0
+                )
                 top_band = aqi_bands[0] if aqi_bands else {"band": "N/A", "pct": 0.0}
-                rain_peak = max(rain_monthly, key=lambda r: float(r["wet_pct"]), default={"month": 0, "wet_pct": 0.0})
-                rain_low = min(rain_monthly, key=lambda r: float(r["wet_pct"]), default={"month": 0, "wet_pct": 0.0})
-                rain_overall = round(100.0 * float((clean["rain_mm"] >= 0.1).mean()), 2) if "rain_mm" in clean.columns else 0.0
-                max_wk_spread = max((float(r["weekday_spread_pct"]) for r in temporal), default=0.0)
-                max_mstl_weekly = max((float(r["weekly_168h_share_pct"]) for r in mstl_table), default=0.0)
-                drifted_cols = [f"{r['column']} (PSI={r['psi_test']})" for r in drift if r["status"] in ("DRIFT", "WATCH")]
-                delta_24h = (clean["aqi"].shift(-24) - clean["aqi"]).abs().drop_nulls() if "aqi" in clean.columns else None
-                median_aqi_d24 = round(float(delta_24h.median()), 1) if delta_24h is not None and len(delta_24h) else 0.0
+                rain_peak = max(
+                    rain_monthly,
+                    key=lambda r: float(r["wet_pct"]),
+                    default={"month": 0, "wet_pct": 0.0},
+                )
+                rain_low = min(
+                    rain_monthly,
+                    key=lambda r: float(r["wet_pct"]),
+                    default={"month": 0, "wet_pct": 0.0},
+                )
+                rain_overall = (
+                    round(
+                        100.0 * float(np.mean((clean["rain_mm"] >= 0.1).to_numpy())), 2
+                    )
+                    if "rain_mm" in clean.columns
+                    else 0.0
+                )
+                max_wk_spread = max(
+                    (float(r["weekday_spread_pct"]) for r in temporal), default=0.0
+                )
+                max_mstl_weekly = max(
+                    (float(r["weekly_168h_share_pct"]) for r in mstl_table), default=0.0
+                )
+                drifted_cols = [
+                    f"{r['column']} (PSI={r['psi_test']})"
+                    for r in drift
+                    if r["status"] in ("DRIFT", "WATCH")
+                ]
+                delta_24h = (
+                    (clean["aqi"].shift(-24) - clean["aqi"]).abs().drop_nulls()
+                    if "aqi" in clean.columns
+                    else None
+                )
+                median_aqi_d24 = (
+                    round(float(np.median(delta_24h.to_numpy())), 1)
+                    if delta_24h is not None and len(delta_24h)
+                    else 0.0
+                )
 
                 context: dict[str, Any] = {
-                    "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+                    "generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
                     "rows": clean.height,
                     "cols": clean.width,
                     "time_min": str(clean["time"].min()),
@@ -147,7 +219,9 @@ class EDARunner:
                         "rain_low_pct": rain_low["wet_pct"],
                         "max_weekday_spread_pct": max_wk_spread,
                         "max_mstl_weekly_pct": max_mstl_weekly,
-                        "drifted_summary": ", ".join(drifted_cols) if drifted_cols else "none",
+                        "drifted_summary": ", ".join(drifted_cols)
+                        if drifted_cols
+                        else "none",
                         "median_aqi_delta_24h": median_aqi_d24,
                         "near_dup_count": len(near_dups),
                         "yoy_seasons_count": len(yoy_smog),
@@ -159,7 +233,9 @@ class EDARunner:
                         self.generator.render("README.md.j2", context, self.readme_path)
                         self.logger.info(f"Generated {self.readme_path}")
 
-            self.logger.info(f"EDA completed in {self.eta.format_duration(self.eta.elapsed_seconds())}")
+            self.logger.info(
+                f"EDA completed in {self.eta.format_duration(self.eta.elapsed_seconds())}"
+            )
             return context
         except Exception as exc:
             log_exception(self.logger, exc, context="EDA pipeline failed")
@@ -203,25 +279,181 @@ class EDARunner:
 
         self.assets_dir.mkdir(parents=True, exist_ok=True)
         jobs: list[tuple[str, str, Any]] = [
-            ("time_continuity", "Plot: hourly availability heatmap", lambda: plot_time_continuity(clean, self.assets_dir / "eda_time_continuity.png")),
-            ("numeric_dist", "Plot: raw distributions", lambda: plot_numeric_distributions(clean, AQ_COLS + WEATHER_COLS, self.assets_dir / "eda_numeric_distributions.png")),
-            ("qq_plots", "Plot: Q-Q plots", lambda: plot_qq_grid(clean, ["aqi", "pm25", "pm10", "co", "o3", "dust", "temp", "humidity", "wind_speed"], self.assets_dir / "eda_qq_plots.png")),
-            ("distributions", "Plot: Raw vs Yeo-Johnson vs log1p", lambda: plot_log1p_distributions(clean, skew_cols, self.assets_dir / "eda_distributions_yj_log1p.png")),
-            ("categorical_bins", "Plot: categorical bins", lambda: plot_categorical_bins(clean, self.assets_dir / "eda_categorical_bins.png")),
-            ("spikes", "Plot: rolling-MAD spikes", lambda: plot_spikes_overview(clean, spike_cols, self.assets_dir / "eda_spikes_overview.png")),
-            ("temporal_aq", "Plot: AQ temporal profiles", lambda: plot_temporal_profiles(clean, AQ_COLS, self.assets_dir / "eda_temporal_aq.png", "Air Quality Temporal Profiles — Median, IQR & 10–90%")),
-            ("temporal_weather", "Plot: weather temporal profiles", lambda: plot_temporal_profiles(clean, WEATHER_COLS, self.assets_dir / "eda_temporal_weather.png", "Weather Temporal Profiles — Median, IQR & 10–90%")),
-            ("seasonal_daily", "Plot: seasonal daily profiles", lambda: plot_seasonal_daily_profiles(clean, ["aqi", "pm25", "o3", "dust", "temp", "wind_speed"], self.assets_dir / "eda_seasonal_daily.png")),
-            ("yoy_smog", "Plot: YoY smog comparison", lambda: plot_yoy_smog(clean, ["aqi", "pm25", "co", "aod", "wind_speed"], self.assets_dir / "eda_yoy_smog.png")),
-            ("mstl", "Plot: MSTL decomposition", lambda: plot_mstl_components(aq_decomps, AQ_COLS, self.assets_dir / "eda_mstl_components.png")),
-            ("acf_pacf", "Plot: ACF & PACF correlograms", lambda: plot_acf_pacf_grid(acf_map, acf_cols, self.assets_dir / "eda_acf_pacf.png")),
-            ("rolling_aq", "Plot: AQ rolling stationarity", lambda: plot_rolling_stationarity(clean, AQ_COLS, self.assets_dir / "eda_rolling_aq.png")),
-            ("rolling_weather", "Plot: weather rolling stationarity", lambda: plot_rolling_stationarity(clean, WEATHER_COLS, self.assets_dir / "eda_rolling_weather.png")),
-            ("correlation", "Plot: Pearson & Spearman heatmaps", lambda: plot_corr_heatmaps(clean, all_num[:18], self.assets_dir / "eda_corr_heatmaps.png")),
-            ("lagged_corr", "Plot: lagged cross-correlation", lambda: plot_lagged_cross_corr(clean, "aqi", ["wind_speed", "humidity", "pressure", "temp", "rain_mm", "cloud_cover"], self.assets_dir / "eda_lagged_corr.png")),
-            ("lag_heatmap", "Plot: lag heatmap", lambda: plot_lag_heatmap(clean, "aqi", ["wind_speed", "humidity", "pressure", "temp", "rain_mm", "cloud_cover"], self.assets_dir / "eda_lag_heatmap.png")),
-            ("leakage_matrix", "Plot: leakage matrix", lambda: plot_leakage_matrix(self.assets_dir / "eda_leakage_matrix.png")),
-            ("operational", "Plot: operational rain & AQI checks", lambda: plot_operational_checks(clean, self.assets_dir / "eda_operational_checks.png")),
+            (
+                "time_continuity",
+                "Plot: hourly availability heatmap",
+                lambda: plot_time_continuity(
+                    clean, self.assets_dir / "eda_time_continuity.png"
+                ),
+            ),
+            (
+                "numeric_dist",
+                "Plot: raw distributions",
+                lambda: plot_numeric_distributions(
+                    clean,
+                    AQ_COLS + WEATHER_COLS,
+                    self.assets_dir / "eda_numeric_distributions.png",
+                ),
+            ),
+            (
+                "qq_plots",
+                "Plot: Q-Q plots",
+                lambda: plot_qq_grid(
+                    clean,
+                    [
+                        "aqi",
+                        "pm25",
+                        "pm10",
+                        "co",
+                        "o3",
+                        "dust",
+                        "temp",
+                        "humidity",
+                        "wind_speed",
+                    ],
+                    self.assets_dir / "eda_qq_plots.png",
+                ),
+            ),
+            (
+                "distributions",
+                "Plot: Raw vs Yeo-Johnson vs log1p",
+                lambda: plot_log1p_distributions(
+                    clean, skew_cols, self.assets_dir / "eda_distributions_yj_log1p.png"
+                ),
+            ),
+            (
+                "categorical_bins",
+                "Plot: categorical bins",
+                lambda: plot_categorical_bins(
+                    clean, self.assets_dir / "eda_categorical_bins.png"
+                ),
+            ),
+            (
+                "spikes",
+                "Plot: rolling-MAD spikes",
+                lambda: plot_spikes_overview(
+                    clean, spike_cols, self.assets_dir / "eda_spikes_overview.png"
+                ),
+            ),
+            (
+                "temporal_aq",
+                "Plot: AQ temporal profiles",
+                lambda: plot_temporal_profiles(
+                    clean,
+                    AQ_COLS,
+                    self.assets_dir / "eda_temporal_aq.png",
+                    "Air Quality Temporal Profiles — Median, IQR & 10–90%",
+                ),
+            ),
+            (
+                "temporal_weather",
+                "Plot: weather temporal profiles",
+                lambda: plot_temporal_profiles(
+                    clean,
+                    WEATHER_COLS,
+                    self.assets_dir / "eda_temporal_weather.png",
+                    "Weather Temporal Profiles — Median, IQR & 10–90%",
+                ),
+            ),
+            (
+                "seasonal_daily",
+                "Plot: seasonal daily profiles",
+                lambda: plot_seasonal_daily_profiles(
+                    clean,
+                    ["aqi", "pm25", "o3", "dust", "temp", "wind_speed"],
+                    self.assets_dir / "eda_seasonal_daily.png",
+                ),
+            ),
+            (
+                "yoy_smog",
+                "Plot: YoY smog comparison",
+                lambda: plot_yoy_smog(
+                    clean,
+                    ["aqi", "pm25", "co", "aod", "wind_speed"],
+                    self.assets_dir / "eda_yoy_smog.png",
+                ),
+            ),
+            (
+                "mstl",
+                "Plot: MSTL decomposition",
+                lambda: plot_mstl_components(
+                    aq_decomps, AQ_COLS, self.assets_dir / "eda_mstl_components.png"
+                ),
+            ),
+            (
+                "acf_pacf",
+                "Plot: ACF & PACF correlograms",
+                lambda: plot_acf_pacf_grid(
+                    acf_map, acf_cols, self.assets_dir / "eda_acf_pacf.png"
+                ),
+            ),
+            (
+                "rolling_aq",
+                "Plot: AQ rolling stationarity",
+                lambda: plot_rolling_stationarity(
+                    clean, AQ_COLS, self.assets_dir / "eda_rolling_aq.png"
+                ),
+            ),
+            (
+                "rolling_weather",
+                "Plot: weather rolling stationarity",
+                lambda: plot_rolling_stationarity(
+                    clean, WEATHER_COLS, self.assets_dir / "eda_rolling_weather.png"
+                ),
+            ),
+            (
+                "correlation",
+                "Plot: Pearson & Spearman heatmaps",
+                lambda: plot_corr_heatmaps(
+                    clean, all_num[:18], self.assets_dir / "eda_corr_heatmaps.png"
+                ),
+            ),
+            (
+                "lagged_corr",
+                "Plot: lagged cross-correlation",
+                lambda: plot_lagged_cross_corr(
+                    clean,
+                    "aqi",
+                    [
+                        "wind_speed",
+                        "humidity",
+                        "pressure",
+                        "temp",
+                        "rain_mm",
+                        "cloud_cover",
+                    ],
+                    self.assets_dir / "eda_lagged_corr.png",
+                ),
+            ),
+            (
+                "lag_heatmap",
+                "Plot: lag heatmap",
+                lambda: plot_lag_heatmap(
+                    clean,
+                    "aqi",
+                    [
+                        "wind_speed",
+                        "humidity",
+                        "pressure",
+                        "temp",
+                        "rain_mm",
+                        "cloud_cover",
+                    ],
+                    self.assets_dir / "eda_lag_heatmap.png",
+                ),
+            ),
+            (
+                "leakage_matrix",
+                "Plot: leakage matrix",
+                lambda: plot_leakage_matrix(self.assets_dir / "eda_leakage_matrix.png"),
+            ),
+            (
+                "operational",
+                "Plot: operational rain & AQI checks",
+                lambda: plot_operational_checks(
+                    clean, self.assets_dir / "eda_operational_checks.png"
+                ),
+            ),
         ]
         mapping: dict[str, Path] = {}
         for key, label, fn in jobs:
@@ -237,5 +469,10 @@ def run_eda(
     write_readme: bool = True,
     use_rich: bool = True,
 ) -> dict[str, Any]:
-    runner = EDARunner(raw_dir=raw_dir, skip_plots=skip_plots, write_readme=write_readme, use_rich=use_rich)
+    runner = EDARunner(
+        raw_dir=raw_dir,
+        skip_plots=skip_plots,
+        write_readme=write_readme,
+        use_rich=use_rich,
+    )
     return runner.run(cols=cols)

@@ -3,10 +3,19 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
+from types import TracebackType
+from typing import Any, Self
 
 from rich.console import Console
-from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    SpinnerColumn,
+    TextColumn,
+    TimeElapsedColumn,
+    TimeRemainingColumn,
+)
 
 from common.logging import console as default_console
 
@@ -30,7 +39,7 @@ class ETATracker:
         self._progress: Progress | None = None
         self._task_id: Any = None
 
-    def __enter__(self) -> "ETATracker":
+    def __enter__(self) -> Self:
         if self.use_rich:
             self._progress = Progress(
                 SpinnerColumn(),
@@ -44,10 +53,17 @@ class ETATracker:
                 transient=False,
             )
             self._progress.start()
-            self._task_id = self._progress.add_task("Starting...", total=self.total_steps)
+            self._task_id = self._progress.add_task(
+                "Starting...", total=self.total_steps
+            )
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         if self._progress is not None:
             self._progress.stop()
             self._progress = None
@@ -72,7 +88,7 @@ class ETATracker:
             return "0s"
         if seconds < 1.0:
             return "<1s"
-        secs = int(math.ceil(seconds))
+        secs = math.ceil(seconds)
         mins, rem = divmod(secs, 60)
         return f"{mins}m {rem:02d}s" if mins else f"{rem}s"
 
