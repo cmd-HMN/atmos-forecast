@@ -141,8 +141,9 @@ def test_assert_no_leakage__raises_if_target_passed_as_feature() -> None:
 
 
 def test_preprocess_cli_parser__parses_stage_log_cols_and_push() -> None:
-    args = build_parser().parse_args(["--stage", "p2", "--log-cols", "pm25", "co", "--push", "--skip-plots"])
+    args = build_parser().parse_args(["--stage", "p2", "--log-cols", "pm25", "co", "--push", "--skip-plots", "--norich"])
     assert args.stage == "p2"
     assert args.log_cols == ["pm25", "co"]
     assert args.push is True
     assert args.skip_plots is True
+    assert args.norich is True

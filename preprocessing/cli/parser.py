@@ -2,13 +2,11 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from preprocessing.runner import run_preprocessing
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="preprocess",
-        description="Run the 4-stage preprocessing pipeline, save plots to assets/preprocess/, render preprocessing/README.md, and optionally push to Hopsworks.",
+        description="Run the preprocessing pipeline, save plots to assets/preprocess/, render preprocessing/README.md, and optionally push to Hopsworks.",
     )
     parser.add_argument(
         "--stage",
@@ -26,12 +24,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--log-cols",
         nargs="+",
         default=None,
-        help="Override columns receiving log1p transforms in Stage P2.",
+        help="Override columns receiving log1p transforms.",
     )
     parser.add_argument(
         "--fetch-live",
         action="store_true",
-        help="Fetch the latest live observation via `data live` before Stage P1.",
+        help="Fetch the latest live observation via `data live` before ingestion.",
     )
     parser.add_argument(
         "--skip-plots",
@@ -53,12 +51,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="When combined with --push, upload the entire dataset/ directory including processed/.",
     )
+    parser.add_argument(
+        "--norich",
+        action="store_true",
+        help="Disable Rich progress bar and formatted logs; print plain standard output only.",
+    )
     return parser
 
 
 def cli(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
+    from preprocessing.runner import run_preprocessing
+
     run_preprocessing(
         stage=args.stage,
         config_path=args.config,
@@ -68,4 +73,5 @@ def cli(argv: Sequence[str] | None = None) -> None:
         write_readme=not args.no_readme,
         push=args.push,
         push_all=args.push_all,
+        use_rich=not args.norich,
     )

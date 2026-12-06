@@ -1,4 +1,5 @@
 import logging
+import sys
 import traceback
 from pathlib import Path
 
@@ -19,15 +20,23 @@ def _build_file_handler(log_file: Path, level: int) -> logging.FileHandler:
     return handler
 
 
-def setup_logging(log_name: str = "atmos", level: int = logging.INFO) -> logging.Logger:
+def setup_logging(log_name: str = "atmos", level: int = logging.INFO, use_rich: bool = True) -> logging.Logger:
     log_file = LOG_DIR / f"{log_name}.log"
     file_handler = _build_file_handler(log_file, level)
-    rich_handler = RichHandler(console=console, show_time=False, show_path=False, rich_tracebacks=True)
+    if use_rich:
+        stream_handler: logging.Handler = RichHandler(
+            console=console, show_time=False, show_path=False, rich_tracebacks=True
+        )
+        fmt = "%(message)s"
+    else:
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setLevel(level)
+        fmt = "[%(levelname)s] %(name)s: %(message)s"
     logging.basicConfig(
         level=level,
-        format="%(message)s",
+        format=fmt,
         datefmt="[%X]",
-        handlers=[rich_handler, file_handler],
+        handlers=[stream_handler, file_handler],
         force=True,
     )
     return logging.getLogger(log_name)

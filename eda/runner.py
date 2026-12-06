@@ -7,46 +7,7 @@ from common.eta import ETATracker
 from common.exceptions import PipelineError
 from common.jinja import ReadmeGenerator
 from common.logging import log_exception, setup_logging
-from eda.analysis.distributions import (
-    aqi_band_summary,
-    log1p_skew_comparison,
-    monthly_rain_rate,
-    summarize_distributions,
-)
-from eda.analysis.quality import audit_physical_bounds, spike_summary
-from eda.analysis.relationships import leakage_audit_table, near_duplicate_pairs, split_drift_summary
-from eda.analysis.temporal import (
-    compute_acf_pacf,
-    diurnal_and_seasonal_summary,
-    mstl_variance_report,
-    stationarity_report,
-    yoy_smog_summary,
-)
 from eda.core.constants import AQ_COLS, SKEWED_COLS, SPIKE_COLS, TARGETS, WEATHER_COLS
-from eda.core.loader import fill_nans, find_time_gaps, get_missing_cols, load_raw_dataset
-from eda.plots.charts import (
-    plot_categorical_bins,
-    plot_log1p_distributions,
-    plot_numeric_distributions,
-    plot_qq_grid,
-    plot_spikes_overview,
-    plot_time_continuity,
-)
-from eda.plots.charts_rel import (
-    plot_corr_heatmaps,
-    plot_lag_heatmap,
-    plot_lagged_cross_corr,
-    plot_leakage_matrix,
-    plot_operational_checks,
-)
-from eda.plots.charts_temporal import (
-    plot_acf_pacf_grid,
-    plot_mstl_components,
-    plot_rolling_stationarity,
-    plot_seasonal_daily_profiles,
-    plot_temporal_profiles,
-    plot_yoy_smog,
-)
 
 
 class EDARunner:
@@ -57,122 +18,146 @@ class EDARunner:
         readme_path: Path | None = None,
         skip_plots: bool = False,
         write_readme: bool = True,
+        use_rich: bool = True,
     ) -> None:
-        self.logger = setup_logging("eda")
+        self.logger = setup_logging("eda", use_rich=use_rich)
         self.raw_dir = raw_dir
         self.assets_dir = assets_dir or (ASSETS_DIR / "eda")
         self.readme_path = readme_path or (PROJECT_ROOT / "eda" / "README.md")
         self.skip_plots = skip_plots
         self.write_readme = write_readme
+        self.use_rich = use_rich
         total = 7 + (0 if skip_plots else 19) + (1 if write_readme else 0)
-        self.eta = ETATracker(total_steps=total)
+        self.eta = ETATracker(total_steps=total, use_rich=use_rich)
         self.generator = ReadmeGenerator(PROJECT_ROOT / "eda" / "templates")
 
     def run(self, cols: list[str] | None = None) -> dict[str, Any]:
         try:
-            with self.eta.step("Loading raw archive dataset..."):
-                raw = load_raw_dataset(self.raw_dir)
-                missing = get_missing_cols(raw)
-                gaps = find_time_gaps(raw)
-                clean = fill_nans(raw, limit=3)
+            with self.eta:
+                with self.eta.step("Loading raw archive dataset..."):
+                    from eda.core.loader import fill_nans, find_time_gaps, get_missing_cols, load_raw_dataset
 
-            with self.eta.step("Running physical bounds and spike audits..."):
-                bounds = audit_physical_bounds(clean)
-                spike_cols = cols or SPIKE_COLS
-                spikes = spike_summary(clean, spike_cols)
+                    raw = load_raw_dataset(self.raw_dir)
+                    missing = get_missing_cols(raw)
+                    gaps = find_time_gaps(raw)
+                    clean = fill_nans(raw, limit=3)
 
-            with self.eta.step("Computing distributions, Yeo-Johnson vs log1p, and target summaries..."):
-                skew_cols = [c for c in (cols or SKEWED_COLS) if c in clean.columns]
-                numeric_summary = summarize_distributions(clean, AQ_COLS + WEATHER_COLS)
-                log1p_skew = log1p_skew_comparison(clean, skew_cols)
-                aqi_bands = aqi_band_summary(clean)
-                rain_monthly = monthly_rain_rate(clean)
+                with self.eta.step("Running physical bounds and spike audits..."):
+                    from eda.analysis.quality import audit_physical_bounds, spike_summary
 
-            with self.eta.step("Computing temporal profiles and YoY smog..."):
-                temp_cols = cols or (AQ_COLS[:4] + WEATHER_COLS[:3])
-                temporal = diurnal_and_seasonal_summary(clean, temp_cols)
-                yoy_smog = yoy_smog_summary(clean, "aqi")
+                    bounds = audit_physical_bounds(clean)
+                    spike_cols = cols or SPIKE_COLS
+                    spikes = spike_summary(clean, spike_cols)
 
-            with self.eta.step("Running MSTL decomposition (24h + 168h)..."):
-                aq_decomps, mstl_table = mstl_variance_report(clean, AQ_COLS)
+                with self.eta.step("Computing distributions, Yeo-Johnson vs log1p, and target summaries..."):
+                    from eda.analysis.distributions import (
+                        aqi_band_summary,
+                        log1p_skew_comparison,
+                        monthly_rain_rate,
+                        summarize_distributions,
+                    )
 
-            with self.eta.step("Running ACF/PACF and ADF/KPSS stationarity tests..."):
-                acf_cols = ["aqi", "pm25", "o3", "temp", "wind_speed"]
-                acf_map, autocorr = compute_acf_pacf(clean, acf_cols, nlags=168)
-                stat_aq = stationarity_report(clean, AQ_COLS, decomps=aq_decomps)
-                stat_weather = stationarity_report(clean, WEATHER_COLS, decomps=None)
+                    skew_cols = [c for c in (cols or SKEWED_COLS) if c in clean.columns]
+                    numeric_summary = summarize_distributions(clean, AQ_COLS + WEATHER_COLS)
+                    log1p_skew = log1p_skew_comparison(clean, skew_cols)
+                    aqi_bands = aqi_band_summary(clean)
+                    rain_monthly = monthly_rain_rate(clean)
 
-            with self.eta.step("Computing correlations, leakage audit, and chronological drift..."):
-                all_num = [c for c in clean.columns if c != "time" and clean.schema[c].is_numeric()]
-                near_dups = near_duplicate_pairs(clean, all_num)
-                drift = split_drift_summary(clean, TARGETS)
-                leakage_rows = leakage_audit_table()
+                with self.eta.step("Computing temporal profiles and YoY smog..."):
+                    from eda.analysis.temporal import (
+                        compute_acf_pacf,
+                        diurnal_and_seasonal_summary,
+                        mstl_variance_report,
+                        stationarity_report,
+                        yoy_smog_summary,
+                    )
 
-            plots: dict[str, str] = {}
-            if not self.skip_plots:
-                plots = self._render_plots(clean, skew_cols, spike_cols, all_num, aq_decomps, acf_map, acf_cols)
+                    temp_cols = cols or (AQ_COLS[:4] + WEATHER_COLS[:3])
+                    temporal = diurnal_and_seasonal_summary(clean, temp_cols)
+                    yoy_smog = yoy_smog_summary(clean, "aqi")
 
-            max_spike_pct = max((float(r["pct"]) for r in spikes), default=0.0)
-            temp_spikes = next((int(r["flagged"]) for r in spikes if r["column"] == "temp"), 0)
-            aqi_median = round(float(clean["aqi"].median()), 1) if "aqi" in clean.columns else 0.0
-            top_band = aqi_bands[0] if aqi_bands else {"band": "N/A", "pct": 0.0}
-            rain_peak = max(rain_monthly, key=lambda r: float(r["wet_pct"]), default={"month": 0, "wet_pct": 0.0})
-            rain_low = min(rain_monthly, key=lambda r: float(r["wet_pct"]), default={"month": 0, "wet_pct": 0.0})
-            rain_overall = round(100.0 * float((clean["rain_mm"] >= 0.1).mean()), 2) if "rain_mm" in clean.columns else 0.0
-            max_wk_spread = max((float(r["weekday_spread_pct"]) for r in temporal), default=0.0)
-            max_mstl_weekly = max((float(r["weekly_168h_share_pct"]) for r in mstl_table), default=0.0)
-            drifted_cols = [f"{r['column']} (PSI={r['psi_test']})" for r in drift if r["status"] in ("DRIFT", "WATCH")]
-            delta_24h = (clean["aqi"].shift(-24) - clean["aqi"]).abs().drop_nulls() if "aqi" in clean.columns else None
-            median_aqi_d24 = round(float(delta_24h.median()), 1) if delta_24h is not None and len(delta_24h) else 0.0
+                with self.eta.step("Running MSTL decomposition (24h + 168h)..."):
+                    aq_decomps, mstl_table = mstl_variance_report(clean, AQ_COLS)
 
-            context: dict[str, Any] = {
-                "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-                "rows": clean.height,
-                "cols": clean.width,
-                "time_min": str(clean["time"].min()),
-                "time_max": str(clean["time"].max()),
-                "missing_count": len(missing),
-                "gap_count": gaps.height,
-                "bound_violations": bounds,
-                "bound_total": sum(bounds.values()),
-                "spikes": spikes,
-                "numeric_summary": numeric_summary,
-                "log1p_skew": log1p_skew,
-                "aqi_bands": aqi_bands,
-                "rain_monthly": rain_monthly,
-                "temporal": temporal,
-                "mstl_table": mstl_table,
-                "autocorr": autocorr,
-                "stat_aq": stat_aq,
-                "stat_weather": stat_weather,
-                "yoy_smog": yoy_smog,
-                "near_duplicates": near_dups,
-                "leakage_rows": leakage_rows,
-                "drift": drift,
-                "plots": plots,
-                "insights": {
-                    "max_spike_pct": max_spike_pct,
-                    "temp_spikes": temp_spikes,
-                    "aqi_median": aqi_median,
-                    "top_band": top_band,
-                    "rain_overall_pct": rain_overall,
-                    "rain_peak_month": rain_peak["month"],
-                    "rain_peak_pct": rain_peak["wet_pct"],
-                    "rain_low_month": rain_low["month"],
-                    "rain_low_pct": rain_low["wet_pct"],
-                    "max_weekday_spread_pct": max_wk_spread,
-                    "max_mstl_weekly_pct": max_mstl_weekly,
-                    "drifted_summary": ", ".join(drifted_cols) if drifted_cols else "none",
-                    "median_aqi_delta_24h": median_aqi_d24,
-                    "near_dup_count": len(near_dups),
-                    "yoy_seasons_count": len(yoy_smog),
-                },
-            }
+                with self.eta.step("Running ACF/PACF and ADF/KPSS stationarity tests..."):
+                    acf_cols = ["aqi", "pm25", "o3", "temp", "wind_speed"]
+                    acf_map, autocorr = compute_acf_pacf(clean, acf_cols, nlags=168)
+                    stat_aq = stationarity_report(clean, AQ_COLS, decomps=aq_decomps)
+                    stat_weather = stationarity_report(clean, WEATHER_COLS, decomps=None)
 
-            if self.write_readme:
-                with self.eta.step("Rendering eda/README.md via Jinja2..."):
-                    self.generator.render("README.md.j2", context, self.readme_path)
-                    self.logger.info(f"Generated {self.readme_path}")
+                with self.eta.step("Computing correlations, leakage audit, and chronological drift..."):
+                    from eda.analysis.relationships import leakage_audit_table, near_duplicate_pairs, split_drift_summary
+
+                    all_num = [c for c in clean.columns if c != "time" and clean.schema[c].is_numeric()]
+                    near_dups = near_duplicate_pairs(clean, all_num)
+                    drift = split_drift_summary(clean, TARGETS)
+                    leakage_rows = leakage_audit_table()
+
+                plots: dict[str, str] = {}
+                if not self.skip_plots:
+                    plots = self._render_plots(clean, skew_cols, spike_cols, all_num, aq_decomps, acf_map, acf_cols)
+
+                max_spike_pct = max((float(r["pct"]) for r in spikes), default=0.0)
+                temp_spikes = next((int(r["flagged"]) for r in spikes if r["column"] == "temp"), 0)
+                aqi_median = round(float(clean["aqi"].median()), 1) if "aqi" in clean.columns else 0.0
+                top_band = aqi_bands[0] if aqi_bands else {"band": "N/A", "pct": 0.0}
+                rain_peak = max(rain_monthly, key=lambda r: float(r["wet_pct"]), default={"month": 0, "wet_pct": 0.0})
+                rain_low = min(rain_monthly, key=lambda r: float(r["wet_pct"]), default={"month": 0, "wet_pct": 0.0})
+                rain_overall = round(100.0 * float((clean["rain_mm"] >= 0.1).mean()), 2) if "rain_mm" in clean.columns else 0.0
+                max_wk_spread = max((float(r["weekday_spread_pct"]) for r in temporal), default=0.0)
+                max_mstl_weekly = max((float(r["weekly_168h_share_pct"]) for r in mstl_table), default=0.0)
+                drifted_cols = [f"{r['column']} (PSI={r['psi_test']})" for r in drift if r["status"] in ("DRIFT", "WATCH")]
+                delta_24h = (clean["aqi"].shift(-24) - clean["aqi"]).abs().drop_nulls() if "aqi" in clean.columns else None
+                median_aqi_d24 = round(float(delta_24h.median()), 1) if delta_24h is not None and len(delta_24h) else 0.0
+
+                context: dict[str, Any] = {
+                    "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+                    "rows": clean.height,
+                    "cols": clean.width,
+                    "time_min": str(clean["time"].min()),
+                    "time_max": str(clean["time"].max()),
+                    "missing_count": len(missing),
+                    "gap_count": gaps.height,
+                    "bound_violations": bounds,
+                    "bound_total": sum(bounds.values()),
+                    "spikes": spikes,
+                    "numeric_summary": numeric_summary,
+                    "log1p_skew": log1p_skew,
+                    "aqi_bands": aqi_bands,
+                    "rain_monthly": rain_monthly,
+                    "temporal": temporal,
+                    "mstl_table": mstl_table,
+                    "autocorr": autocorr,
+                    "stat_aq": stat_aq,
+                    "stat_weather": stat_weather,
+                    "yoy_smog": yoy_smog,
+                    "near_duplicates": near_dups,
+                    "leakage_rows": leakage_rows,
+                    "drift": drift,
+                    "plots": plots,
+                    "insights": {
+                        "max_spike_pct": max_spike_pct,
+                        "temp_spikes": temp_spikes,
+                        "aqi_median": aqi_median,
+                        "top_band": top_band,
+                        "rain_overall_pct": rain_overall,
+                        "rain_peak_month": rain_peak["month"],
+                        "rain_peak_pct": rain_peak["wet_pct"],
+                        "rain_low_month": rain_low["month"],
+                        "rain_low_pct": rain_low["wet_pct"],
+                        "max_weekday_spread_pct": max_wk_spread,
+                        "max_mstl_weekly_pct": max_mstl_weekly,
+                        "drifted_summary": ", ".join(drifted_cols) if drifted_cols else "none",
+                        "median_aqi_delta_24h": median_aqi_d24,
+                        "near_dup_count": len(near_dups),
+                        "yoy_seasons_count": len(yoy_smog),
+                    },
+                }
+
+                if self.write_readme:
+                    with self.eta.step("Rendering eda/README.md via Jinja2..."):
+                        self.generator.render("README.md.j2", context, self.readme_path)
+                        self.logger.info(f"Generated {self.readme_path}")
 
             self.logger.info(f"EDA completed in {self.eta.format_duration(self.eta.elapsed_seconds())}")
             return context
@@ -192,6 +177,30 @@ class EDARunner:
         acf_map: dict[str, Any],
         acf_cols: list[str],
     ) -> dict[str, str]:
+        from eda.plots.charts import (
+            plot_categorical_bins,
+            plot_log1p_distributions,
+            plot_numeric_distributions,
+            plot_qq_grid,
+            plot_spikes_overview,
+            plot_time_continuity,
+        )
+        from eda.plots.charts_rel import (
+            plot_corr_heatmaps,
+            plot_lag_heatmap,
+            plot_lagged_cross_corr,
+            plot_leakage_matrix,
+            plot_operational_checks,
+        )
+        from eda.plots.charts_temporal import (
+            plot_acf_pacf_grid,
+            plot_mstl_components,
+            plot_rolling_stationarity,
+            plot_seasonal_daily_profiles,
+            plot_temporal_profiles,
+            plot_yoy_smog,
+        )
+
         self.assets_dir.mkdir(parents=True, exist_ok=True)
         jobs: list[tuple[str, str, Any]] = [
             ("time_continuity", "Plot: hourly availability heatmap", lambda: plot_time_continuity(clean, self.assets_dir / "eda_time_continuity.png")),
@@ -226,6 +235,7 @@ def run_eda(
     cols: list[str] | None = None,
     skip_plots: bool = False,
     write_readme: bool = True,
+    use_rich: bool = True,
 ) -> dict[str, Any]:
-    runner = EDARunner(raw_dir=raw_dir, skip_plots=skip_plots, write_readme=write_readme)
+    runner = EDARunner(raw_dir=raw_dir, skip_plots=skip_plots, write_readme=write_readme, use_rich=use_rich)
     return runner.run(cols=cols)
