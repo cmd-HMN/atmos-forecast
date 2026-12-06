@@ -28,6 +28,9 @@ Contents
 - [Domain Transforms & Base Features](#domain-transforms--base-features)
 - [Causal Lags, Horizon Targets & Leakage Guard](#causal-lags-horizon-targets--leakage-guard)
 - [Chronological Splits, Scaling & Model Exports](#chronological-splits-scaling--model-exports)
+- [Resources](#resources)
+- [Data Source and License](#data-source-and-license)
+- [Author](#author)
 
 ---
 
@@ -296,3 +299,21 @@ Embargo gaps verified: `train -> val = 48h`, `val -> test = 48h`. All 6 hard ver
 ![Baseline RMSE by Split](../assets/preprocess/p4_baseline_rmse.png)
 
 *Explanation (live snapshot):* Persistence (`value-at-t`) baseline RMSE across all continuous targets (e.g. test `y_aqi=28.4554`, `y_temp=1.9722`, `y_wind_speed=1.0789`), providing the live original-unit benchmark every trained model must beat.
+
+---
+
+## Resources
+
+- [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
+- [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api)
+- [SciPy Yeo-Johnson Power Transform](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.yeojohnson.html)
+- [Hopsworks Feature Store](https://www.hopsworks.ai/)
+- [Polars Documentation](https://docs.pola.rs/)
+
+## Data Source and License
+
+Data is sourced from [Open-Meteo](https://open-meteo.com/), licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). Code in this repository is licensed under the [MIT License](../LICENSE).
+
+## Author
+
+Hafiz Muhammad Noor · [GitHub](https://github.com/cmd-HMN) · [Website](https://hafiz-muhammad-noor.site)

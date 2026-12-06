@@ -4,64 +4,68 @@
 
 ### Autonomous Multi-Metric Weather & AQI Forecasting System
 
-[![Status](https://img.shields.io/badge/status-active--development-orange?style=for-the-badge)](https://github.com/cmd-HMN/atmos-forecast)
-[![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
-[![uv](https://img.shields.io/badge/managed%20by-uv-DE5FE9?style=for-the-badge&logo=uv&logoColor=white)](https://github.com/astral-sh/uv)
-[![Polars](https://img.shields.io/badge/polars-2.1%2B-CD792C?style=for-the-badge&logo=polars&logoColor=white)](https://pola.rs)
-[![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F?style=for-the-badge)](https://github.com/langchain-ai/langgraph)
-[![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699?style=for-the-badge)](https://www.hopsworks.ai)
-[![Tests](https://img.shields.io/badge/tests-101%20passing-1b9e77?style=for-the-badge)](tests/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
-
-<br/>
-
-**atmos** is an end-to-end machine learning and agentic forecasting system that predicts weather and air-quality metrics **24 hours ahead** for Lahore, Pakistan (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`), backed by Hopsworks Feature Store, a pluggable `ModelRegistry`, and an isolated `tools/` layer for a 4-agent LangGraph graph.
-
-[Architecture](#architecture) • [Modules](#modules) • [Quick Start](#quick-start) • [Python API](#python-api) • [Benchmarks](#benchmarks) • [Development](#development) • [Timeline](#timeline)
+[![Status](https://img.shields.io/badge/status-active--development-orange)](https://github.com/cmd-HMN/atmos-forecast)
+[![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![uv](https://img.shields.io/badge/managed%20by-uv-DE5FE9?logo=uv&logoColor=white)](https://github.com/astral-sh/uv)
+[![Polars](https://img.shields.io/badge/polars-2.1%2B-CD792C?logo=polars&logoColor=white)](https://pola.rs)
+[![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F)](https://github.com/langchain-ai/langgraph)
+[![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699)](https://www.hopsworks.ai)
+[![Tests](https://img.shields.io/badge/tests-101%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 </div>
 
 ---
 
-## Architecture
+**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry`, and an isolated `tools/` layer for a 4-agent LangGraph graph.
 
-```mermaid
-flowchart LR
-    OM[Open-Meteo API] --> DATA[data/<br/>History, Live & Hopsworks Sync]
-    DATA --> EDA[eda/<br/>Quality, MSTL, ACF/PACF, Drift]
-    DATA --> PREP[preprocessing/<br/>UTC Snap, Yeo-Johnson/log1p, 48h-Gap Splits]
-    PREP --> MODEL[model/<br/>ModelRegistry, Baselines v1-v4, ChampionSelector]
-    DATA & EDA & PREP & MODEL --> ATMOS[atmos/<br/>Unified Python API & CLI]
-    ATMOS --> TOOLS[tools/<br/>Isolated Forecast, Alert, Report, Drift Tools]
-    TOOLS --> GRAPH[LangGraph Agents<br/>Forecast -> Alert -> Drift -> Report]
-```
+Contents
 
-- **Single public gateway (`atmos`):** Both human CLI users (`uv run atmos ...`) and LangGraph tools (`from atmos import data, eda, preprocess, model`) interact through `atmos`, keeping internal modules decoupled and independently testable.
-- **Leakage-free by construction:** Strict chronological `train` / `val` / `test` splits with 48-hour embargo gaps, train-only `StandardScaler` (`scalers.json`), train-only Yeo-Johnson lambdas (`yeojohnson_lambdas.json`), and automated temporal leakage assertions.
-- **Four synchronized dataset variants:** `tab_raw` (tree ensembles), `tab_scaled` (linear/ridge), `seq_*.npz` (72-hour LSTM tensors), and `series_*.parquet` (SARIMAX/Prophet with Fourier harmonics).
-
----
-
-## Modules
-
-| Package | Responsibility | Documentation |
-| --- | --- | --- |
-| **`atmos/`** | Unified lazy Python API (`from atmos import ...`) and single user-facing CLI (`uv run atmos`). | [atmos/__init__.py](atmos/__init__.py) |
-| **`common/`** | Shared YAML config loader, `ETATracker` Rich/plain progress bar, Jinja2 README generator, structured logging, and exception hierarchy. | [common/__init__.py](common/__init__.py) |
-| **`data/`** | Open-Meteo archive & live hourly fetchers, schema validation, ISO-8601 timezone normalization, and Hopsworks REST dataset sync (`pull` / `push`). | [data/README.md](data/README.md) |
-| **`eda/`** | Automated exploratory data analysis: physical bounds, rolling-MAD spikes, Yeo-Johnson vs `log1p`, MSTL (24h + 168h), ACF/PACF, ADF/KPSS, leakage audit, and PSI drift (19 charts). | [eda/README.md](eda/README.md) |
-| **`preprocessing/`** | 4-stage pipeline: UTC `:15` snapping, parity checks, wind vectors, `log1p` & train-fit Yeo-Johnson, causal lags (`1..48h`), `t+24h` targets, 48h-embargo splits, and 6 hard verification checks (12 charts). | [preprocessing/README.md](preprocessing/README.md) |
-| **`model/`** | `BaseModel` ABC, pluggable `ModelRegistry` (`model/registry/`), linear baselines v1–v4 (`models/baseline/*.pkl`), `ChampionSelector` with sanity gates, and leaderboard charts. | [model/README.md](model/README.md) |
-| **`tools/`** | Isolated LangGraph agent tool layer (`common`, `forecast`, `alert`, `report`, `drift`) importing strictly from `atmos`, with deterministic 6-metric hazard rules and `.md` prompt templates. | [tools/README.md](tools/README.md) |
+- [More About Atmos](#more-about-atmos)
+    - [Architecture](#architecture)
+    - [Modules](#modules)
+- [Installation](#installation)
+    - [From Source](#from-source)
+    - [Configuration](#configuration)
+- [Getting Started](#getting-started)
+    - [Unified CLI](#unified-cli)
+    - [Python API](#python-api)
+- [Benchmarks](#benchmarks)
+- [Testing & Linting](#testing--linting)
+- [Resources](#resources)
+- [Timeline](#timeline)
+- [Data Source and License](#data-source-and-license)
+- [Author](#author)
 
 ---
 
-## Quick Start
+## More About Atmos
 
-### 1. Prerequisites & Installation
+### Architecture
 
-- Python `>= 3.12`
-- [uv](https://github.com/astral-sh/uv)
+![Atmos Architecture](assets/architecture.png)
+
+- **Single public gateway (`atmos`):** Both CLI users (`uv run atmos ...`) and LangGraph tools (`from atmos import data, eda, preprocess, model`) access the system strictly through `atmos`.
+- **Leakage-free by construction:** Chronological `train` / `val` / `test` splits with 48-hour embargo gaps, train-only `StandardScaler` (`scalers.json`), train-only Yeo-Johnson lambdas (`yeojohnson_lambdas.json`), and automated leakage checks.
+- **Four synchronized dataset variants:** `tab_raw` (trees), `tab_scaled` (linear/ridge), `seq_*.npz` (72h LSTM tensors), and `series_*.parquet` (SARIMAX/Prophet with Fourier harmonics).
+
+### Modules
+
+- [`atmos/`](atmos/)
+- [`common/`](common/)
+- [`data/`](data/README.md)
+- [`eda/`](eda/README.md)
+- [`preprocessing/`](preprocessing/README.md)
+- [`model/`](model/README.md)
+- [`tools/`](tools/README.md)
+
+---
+
+## Installation
+
+### From Source
+
+Prerequisites: Python `3.12+`, git, and [uv](https://github.com/astral-sh/uv) (recommended).
 
 ```bash
 git clone git@github.com:cmd-HMN/atmos-forecast.git
@@ -69,9 +73,9 @@ cd atmos-forecast
 uv sync
 ```
 
-### 2. Configuration & Credentials
+### Configuration
 
-Copy the sample configuration and create a `.env` file with your API keys:
+Copy the sample configuration and create `.env` with your API credentials:
 
 ```bash
 cp sample.config.yaml config.yaml
@@ -82,46 +86,41 @@ OMT=your_open_meteo_api_key_optional
 HOPS=your_hopsworks_api_key
 ```
 
-### 3. Unified CLI (`uv run atmos`)
+---
+
+## Getting Started
+
+### Unified CLI
 
 ```bash
-# Sync raw & live datasets from Hopsworks (or fetch fresh from Open-Meteo)
+# Sync raw & live datasets from Hopsworks or fetch live hour from Open-Meteo
 uv run atmos data pull
 uv run atmos data live
 
-# Run full EDA, generate 19 charts and eda/README.md
+# Run exploratory data analysis (19 charts + eda/README.md)
 uv run atmos eda
 
-# Run 4-stage preprocessing (log1p + train-fit Yeo-Johnson) and generate preprocessing/README.md
+# Run 4-stage preprocessing (log1p + train-fit Yeo-Johnson + preprocessing/README.md)
 uv run atmos preprocess --skew-method both
 
-# Train/evaluate registered models, pick champion, and generate model/README.md
+# Train/evaluate registered models, select champion, and render model/README.md
 uv run atmos model
 uv run atmos model --eval-only --norich
 ```
 
 Every subcommand supports `--help` and `--norich` (plain stdout without Rich progress bars). Full logs with tracebacks are written to `log/`.
 
----
-
-## Python API
-
-All pipeline modules are exposed lazily through `atmos` (fast import, zero eager heavy dependencies):
+### Python API
 
 ```python
 from atmos import data, eda, model, preprocess
 
-# 1. Data ingestion & Hopsworks sync
 data.pull_dataset(subdirs=["raw", "live"])
 data.live()
 
-# 2. Exploratory Data Analysis
 eda.run_eda(skip_plots=True, write_readme=False)
-
-# 3. Leakage-free preprocessing
 preprocess.run_preprocessing(skew_method="both", skip_plots=True)
 
-# 4. Model training, evaluation & champion selection
 result = model.run_models(family="baseline", eval_only=True)
 print(result["champion"]["registry_key"], result["champion"]["mean_rmse_gain_pct"])
 ```
@@ -130,7 +129,7 @@ print(result["champion"]["registry_key"], result["champion"]["mean_rmse_gain_pct
 
 ## Benchmarks
 
-Every registered model is benchmarked on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Current linear baseline champion: **`linear_v4_tab_scaled`** (Delta `RidgeCV` + 48h-gap `TimeSeriesSplit` + wind recency weights + physical bounds clipping), beating persistence on **9/9 KPI targets** with **+14.05%** mean Test RMSE reduction.
+Every registered model is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Current baseline champion: **`linear_v4_tab_scaled`** (Delta `RidgeCV` + 48h-gap `TimeSeriesSplit` + wind recency weights + physical bounds clipping), beating persistence on **9/9 KPI targets** with **+14.05%** mean Test RMSE reduction.
 
 | Target | 24h Persistence RMSE | Best Baseline Model | Best Test RMSE | Reduction |
 | --- | ---: | --- | ---: | ---: |
@@ -144,17 +143,17 @@ Every registered model is benchmarked on the chronological `test` split against 
 | `y_raining` | 0.322 | `linear_v3_tab_scaled` / `v4` | **0.304** | **-5.6%** |
 | `y_rain_wet_mm` | 2.077 | `linear_v3_tab_scaled` / `v4` | **1.683** | **-18.9%** |
 
-See [model/README.md](model/README.md) for full leaderboard tables, sanity gates, and charts.
+Full leaderboard tables, sanity gates, and charts are in [model/README.md](model/README.md).
 
 ---
 
-## Development
+## Testing & Linting
 
 ```bash
-# Run full unit test suite (101 tests, including tools/ isolation check)
+# Run unit test suite (101 tests, including tools/ isolation check)
 uv run pytest
 
-# Lint & format all Python files
+# Lint & format Python files
 ruff check --exclude "*.ipynb" .
 ruff format --check --exclude "*.ipynb" .
 
@@ -164,8 +163,22 @@ uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocess
 
 ---
 
+## Resources
+
+- [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
+- [Open-Meteo Weather Forecast API](https://open-meteo.com/en/docs)
+- [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api)
+- [US EPA Air Quality Index (AQI) Technical Assistance](https://www.airnow.gov/aqi/aqi-basics/)
+- [Hopsworks Feature Store](https://www.hopsworks.ai/)
+- [LangGraph Documentation](https://langchain-ai.github.io/langgraph/)
+- [Polars Documentation](https://docs.pola.rs/)
+
+---
+
+## Timeline
+
 <details>
-<summary><b>Timeline</b></summary>
+<summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
 - [2026-12-06](https://github.com/cmd-HMN/atmos-forecast/commit/a8714b013ec0ff569d46abaaca2080998859f402) - **Feat:** add unified atmos Python API package and consolidated CLI entrypoint
@@ -183,12 +196,12 @@ uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocess
 
 ---
 
-## License
+## Data Source and License
 
-Distributed under the MIT License. See [LICENSE](LICENSE) for details.
+Data is sourced from [Open-Meteo](https://open-meteo.com/), licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). Code in this repository is licensed under the [MIT License](LICENSE).
 
 ---
 
-<div align="center">
-<sub>Crafted for 10Pearls SHINE Internship Cohort 10 (2026).</sub>
-</div>
+## Author
+
+Hafiz Muhammad Noor · [GitHub](https://github.com/cmd-HMN) · [Website](https://hafiz-muhammad-noor.site)
