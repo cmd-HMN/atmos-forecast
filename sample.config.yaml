@@ -21,6 +21,7 @@ paths:
   live_dir: dataset/live
   processed_dir: dataset/processed
   splits_dir: dataset/processed/splits
+  models_dir: models
 
 time:
   source_tz: Asia/Karachi
@@ -124,3 +125,8 @@ features:
   roll_std_window: 24
   rain_sum_windows: [6, 24]
   recency_half_life_days: 365.0
+
+models:
+  cv_splits: 5
+  ridge_alpha: 100.0
+  remote_root: Resources/models
