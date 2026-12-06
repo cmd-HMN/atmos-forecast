@@ -1,11 +1,15 @@
+from __future__ import annotations
+
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
-
-import pandas as pd
+from typing import TYPE_CHECKING
 
 from data.core.config import PROJECT_ROOT
 from data.core.exceptions import DataValidationError
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +53,8 @@ def save_csv(df: pd.DataFrame, path: Path) -> None:
 
 
 def append_live_csv(df: pd.DataFrame, path: Path) -> pd.DataFrame:
+    import pandas as pd
+
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():

@@ -1,11 +1,11 @@
+from __future__ import annotations
+
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
-
-import pandas as pd
 
 from common.eta import ETATracker
 from common.logging import log_exception
@@ -14,6 +14,9 @@ from data.core.exceptions import DataValidationError
 from data.core.http import _common_params, _get, _reverse_name
 from data.scheme.schema import expected_columns, hist_fields, hist_rename
 from data.storage.paths import get_history_path, save_csv
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +54,8 @@ def _format_iso_time(val: str, tz: ZoneInfo) -> str:
 def _build_history_df(
     w: dict, a: dict, lat: float, lon: float, name: str, tz: str = "UTC"
 ) -> pd.DataFrame:
+    import pandas as pd
+
     df_w, df_a = pd.DataFrame(w["hourly"]), pd.DataFrame(a["hourly"])
     df = df_w.merge(df_a, on="time", how="outer")
     tz_info = ZoneInfo(tz)

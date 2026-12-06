@@ -1,9 +1,9 @@
+import calendar
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
 import yaml
 from dotenv import load_dotenv
 
@@ -101,6 +101,13 @@ def get_api_key() -> str:
     return _load_env_secret()
 
 
+def _shift_years(date_str: str, delta_years: int) -> str:
+    dt = date.fromisoformat(date_str[:10])
+    target_year = dt.year + delta_years
+    max_day = calendar.monthrange(target_year, dt.month)[1]
+    return dt.replace(year=target_year, day=min(dt.day, max_day)).isoformat()
+
+
 def resolve_history_dates(
     start: str | None,
     end: str | None,
@@ -112,14 +119,12 @@ def resolve_history_dates(
     calc_end = (now_utc - timedelta(days=lag_days)).strftime("%Y-%m-%d")
     final_end = end or calc_end
     if start and years:
-        dt_start = pd.to_datetime(start)
-        offset = (dt_start + pd.DateOffset(years=years)).strftime("%Y-%m-%d")
+        offset = _shift_years(start, years)
         final_start, final_end = start, min(final_end, offset)
     elif start:
         final_start = start
     elif years:
-        dt_end = pd.to_datetime(final_end)
-        final_start = (dt_end - pd.DateOffset(years=years)).strftime("%Y-%m-%d")
+        final_start = _shift_years(final_end, -years)
     else:
         final_start = default_start
     if final_start > final_end:
