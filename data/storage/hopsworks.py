@@ -1,15 +1,21 @@
+from __future__ import annotations
+
 import logging
 import math
 import os
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import requests
 from dotenv import load_dotenv
 
+from common.eta import ETATracker
+from common.logging import log_exception
 from data.core.config import PROJECT_ROOT
 from data.core.exceptions import DataValidationError
+
+if TYPE_CHECKING:
+    import requests
 
 logger = logging.getLogger(__name__)
 
@@ -155,43 +161,62 @@ def push_dataset(
     subdirs: list[str] | None = None,
     local_dir: Path | None = None,
     remote_root: str = DEFAULT_REMOTE_ROOT,
+    use_rich: bool = True,
 ) -> list[str]:
     base_local = local_dir or (PROJECT_ROOT / "dataset")
     if not base_local.is_dir():
         raise DataValidationError(f"Local dataset directory not found: {base_local}")
 
-    roots = [base_local / s for s in subdirs] if subdirs else [base_local]
-    files = [
-        p
-        for r in roots
-        if r.exists()
-        for p in sorted(r.rglob("*"))
-        if p.is_file()
-        and not any(part.startswith(".") for part in p.relative_to(base_local).parts)
-    ]
-    if not files:
-        logger.warning(f"No files found to push under {base_local}")
-        return []
+    eta = ETATracker(total_steps=2, use_rich=use_rich)
+    try:
+        with eta:
+            with eta.step("Scanning local files & authenticating with Hopsworks..."):
+                import requests
 
-    with requests.Session() as session:
-        session.headers.update(_headers())
-        pid = _resolve_project_id(session)
-        ds_base = f"{_api_base()}/project/{pid}/dataset"
-        ensured: set[str] = set()
-        uploaded: list[str] = []
-        for fpath in files:
-            rel_parent = fpath.relative_to(base_local).parent.as_posix()
-            remote_dir = (
-                remote_root
-                if rel_parent in ("", ".")
-                else f"{remote_root}/{rel_parent}"
-            )
-            if remote_dir not in ensured:
-                _ensure_remote_dir(session, ds_base, remote_dir)
-                ensured.add(remote_dir)
-            uploaded.append(_upload_file(session, ds_base, fpath, remote_dir))
-    logger.info(f"Pushed {len(uploaded)} file(s) to Hopsworks {remote_root}")
-    return uploaded
+                roots = [base_local / s for s in subdirs] if subdirs else [base_local]
+                files = [
+                    p
+                    for r in roots
+                    if r.exists()
+                    for p in sorted(r.rglob("*"))
+                    if p.is_file()
+                    and not any(
+                        part.startswith(".") for part in p.relative_to(base_local).parts
+                    )
+                ]
+                if not files:
+                    logger.warning(f"No files found to push under {base_local}")
+                    eta.set_total(1)
+                    return []
+                eta.set_total(len(files) + 1)
+                session = requests.Session()
+                session.headers.update(_headers())
+                pid = _resolve_project_id(session)
+                ds_base = f"{_api_base()}/project/{pid}/dataset"
+            with session:
+                ensured: set[str] = set()
+                uploaded: list[str] = []
+                for fpath in files:
+                    rel_parent = fpath.relative_to(base_local).parent.as_posix()
+                    remote_dir = (
+                        remote_root
+                        if rel_parent in ("", ".")
+                        else f"{remote_root}/{rel_parent}"
+                    )
+                    with eta.step(f"Uploading {fpath.name}..."):
+                        if remote_dir not in ensured:
+                            _ensure_remote_dir(session, ds_base, remote_dir)
+                            ensured.add(remote_dir)
+                        uploaded.append(
+                            _upload_file(session, ds_base, fpath, remote_dir)
+                        )
+        logger.info(
+            f"Pushed {len(uploaded)} file(s) to Hopsworks {remote_root} in {eta.format_duration(eta.elapsed_seconds())}"
+        )
+        return uploaded
+    except Exception as exc:
+        log_exception(logger, exc, context="Hopsworks push failed")
+        raise
 
 
 def _download_file(
@@ -228,6 +253,7 @@ def pull_dataset(
     subdirs: list[str] | None = None,
     local_dir: Path | None = None,
     remote_root: str = DEFAULT_REMOTE_ROOT,
+    use_rich: bool = True,
 ) -> list[Path]:
     base_local = local_dir or (PROJECT_ROOT / "dataset")
     base_local.mkdir(parents=True, exist_ok=True)
@@ -237,23 +263,42 @@ def pull_dataset(
         else [remote_root.strip("/")]
     )
 
-    with requests.Session() as session:
-        session.headers.update(_headers())
-        pid = _resolve_project_id(session)
-        ds_base = f"{_api_base()}/project/{pid}/dataset"
-        downloaded: list[Path] = []
-        prefix = f"{remote_root.strip('/')}/"
-        for target in targets:
-            for remote_file in _list_remote_files(session, ds_base, target):
-                rel = (
-                    remote_file[len(prefix) :]
-                    if remote_file.startswith(prefix)
-                    else Path(remote_file).name
-                )
-                dest = base_local / rel
-                _download_file(session, ds_base, remote_file, dest)
-                downloaded.append(dest)
-    logger.info(
-        f"Downloaded {len(downloaded)} file(s) from Hopsworks into {base_local}"
-    )
-    return downloaded
+    eta = ETATracker(total_steps=2, use_rich=use_rich)
+    try:
+        with eta:
+            with eta.step("Connecting & listing Hopsworks files..."):
+                import requests
+
+                session = requests.Session()
+                session.headers.update(_headers())
+                pid = _resolve_project_id(session)
+                ds_base = f"{_api_base()}/project/{pid}/dataset"
+                remote_files: list[str] = []
+                for target in targets:
+                    remote_files.extend(_list_remote_files(session, ds_base, target))
+                if not remote_files:
+                    session.close()
+                    logger.warning(f"No remote files found under {remote_root}")
+                    eta.set_total(1)
+                    return []
+                eta.set_total(len(remote_files) + 1)
+            with session:
+                downloaded: list[Path] = []
+                prefix = f"{remote_root.strip('/')}/"
+                for remote_file in remote_files:
+                    rel = (
+                        remote_file[len(prefix) :]
+                        if remote_file.startswith(prefix)
+                        else Path(remote_file).name
+                    )
+                    dest = base_local / rel
+                    with eta.step(f"Downloading {dest.name}..."):
+                        _download_file(session, ds_base, remote_file, dest)
+                    downloaded.append(dest)
+        logger.info(
+            f"Downloaded {len(downloaded)} file(s) from Hopsworks into {base_local} in {eta.format_duration(eta.elapsed_seconds())}"
+        )
+        return downloaded
+    except Exception as exc:
+        log_exception(logger, exc, context="Hopsworks pull failed")
+        raise
