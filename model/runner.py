@@ -293,11 +293,31 @@ class ModelRunner:
             }
             for c in candidates
         ]
+        per_target_matrix: list[dict[str, Any]] = []
+        lb_dicts = leaderboard_df.to_dicts()
+        model_names = [str(r["model"]) for r in lb_dicts]
+        for tgt in KPI_TARGETS:
+            col = f"{tgt}_rmse"
+            vals = [float(r[col]) for r in lb_dicts if col in r]
+            best_val = min(vals) if vals else 0.0
+            cells = [
+                {
+                    "val": f"{float(r[col]):.3f}",
+                    "is_best": abs(float(r[col]) - best_val) < 1e-9,
+                }
+                for r in lb_dicts
+                if col in r
+            ]
+            per_target_matrix.append({"target": tgt, "cells": cells})
+
         context: dict[str, Any] = {
             "generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
             "registered_count": len(candidates),
             "champion": champion,
-            "leaderboard_rows": leaderboard_df.to_dicts(),
+            "champion_badge": champion["registry_key"].replace("_", "__"),
+            "leaderboard_rows": lb_dicts,
+            "model_names": model_names,
+            "per_target_matrix": per_target_matrix,
             "champion_test_rows": champ_test_rows,
             "artifacts": artifacts,
             "plots": plots,
