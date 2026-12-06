@@ -14,7 +14,7 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 
 ---
 
-*Generated dynamically on **2026-12-06 12:28 UTC** from the live model registry run.*
+*Generated dynamically on **2026-12-06 12:34 UTC** from the live model registry run.*
 
 ## Champion Model & Sanity Gates
 
@@ -34,7 +34,7 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 | Model | Family | Dataset | Mean RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_uv_index` | `y_wind_speed` | `y_wind_u` | `y_wind_v` | `y_raining` | `y_rain_wet_mm` |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `persistence_24h` | `reference` | `tab_raw` | 0.0% | 0/9 | 28.4554 | 1.9722 | 9.9783 | 0.515 | 1.0789 | 1.5486 | 1.3091 | 0.3221 | 2.0767 |
-| `linear_v1_tab_raw` | `baseline` | `tab_raw` | 6.17% | 7/9 | 25.1952 | 1.916 | 9.2504 | 0.5188 | 0.9532 | 1.343 | 1.1028 | 0.3888 | 1.771 |
+| `linear_v1_tab_raw` | `baseline` | `tab_raw` | 2.83% | 7/9 | 25.1952 | 1.916 | 9.2504 | 0.5188 | 0.9532 | 1.343 | 1.1028 | 0.4858 | 1.771 |
 | `linear_v2_tab_scaled` | `baseline` | `tab_scaled` | 13.1% | 9/9 | 22.514 | 1.8604 | 8.7212 | 0.4579 | 0.9471 | 1.295 | 1.0693 | 0.3137 | 1.7 |
 | `linear_v3_tab_scaled` | `baseline` | `tab_scaled` | 13.23% | 9/9 | 23.1422 | 1.8566 | 8.6054 | 0.459 | 1.0071 | 1.2831 | 1.0272 | 0.304 | 1.6834 |
 | `linear_v4_tab_scaled` | `baseline` | `tab_scaled` | 14.05% | 9/9 | 23.4524 | 1.804 | 8.6599 | 0.4567 | 0.943 | 1.2831 | 1.0272 | 0.304 | 1.6834 |

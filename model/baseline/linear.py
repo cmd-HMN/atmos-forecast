@@ -69,7 +69,6 @@ def _fit_target_group(
     fitted: dict[str, Any] = {}
     for col in targets:
         y_arr = df[col].cast(pl.Float64).to_numpy()
-        cv_rows.append({"target": col, **_score_cv(estimator, x_arr, y_arr, cv)})
         model: Any = clone(estimator)
         use_w = sample_weight is not None and (
             weight_match is None or weight_match in col
@@ -80,6 +79,12 @@ def _fit_target_group(
                 model.fit(x_arr, y_arr, sample_weight=sample_weight)
             else:
                 model.fit(x_arr, y_arr)
+        cv_est = (
+            Ridge(alpha=float(model.alpha_))
+            if isinstance(model, RidgeCV)
+            else estimator
+        )
+        cv_rows.append({"target": col, **_score_cv(cv_est, x_arr, y_arr, cv)})
         fitted[col] = model
     return cv_rows, fitted
 
@@ -241,7 +246,7 @@ class LinearV1Raw(_BaseLinearModel):
     def _build_estimators(self, cfg: dict[str, Any]) -> tuple[Any, Any, Any]:
         return (
             LinearRegression(),
-            LogisticRegression(class_weight="balanced", max_iter=1000),
+            LogisticRegression(class_weight="balanced", max_iter=100),
             LinearRegression(),
         )
 
@@ -271,7 +276,7 @@ class LinearV3RidgeCV(_BaseLinearModel):
                 cv=inner_cv,
                 scoring="neg_root_mean_squared_error",
             ),
-            LogisticRegression(C=0.2, max_iter=1000),
+            LogisticRegression(C=0.2, max_iter=300),
             RidgeCV(
                 alphas=RIDGE_ALPHAS,
                 cv=n_splits,
