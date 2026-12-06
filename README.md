@@ -62,6 +62,7 @@ uv run python -m atmos.agents.graph
 <summary><b>Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-06](https://github.com/cmd-HMN/atmos-forecast/commit/e613040fff1d4d595aac16859897fc07d17968a2) - **Feat:** add ETATracker progress bars, --norich mode, and instant CLI startup
 - [2026-12-06](https://github.com/cmd-HMN/atmos-forecast/commit/cbc6cb119d7719c8addcc6f8e49891723159e437) - **Feat:** modularize EDA and preprocessing pipelines with train-fit, Hopsworks sync, and CLI UX
 - [2026-11-22](https://github.com/cmd-HMN/atmos-forecast/commit/4c30b27bf360aeb953d350a97e095e07609ebae4) - **Feat:** add fallback to prev_day on incomplete hourly runs
 - [2026-11-21](https://github.com/cmd-HMN/atmos-forecast/commit/76f41995bd877851d289c00a8d862d0f4d76be4f) - **Feat:** add hourly live ingestion and 24h dataset formatting
