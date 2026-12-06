@@ -7,10 +7,11 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from common.eta import ETATracker
+from common.logging import log_exception
 from data.core.config import get_api_key, load_config, resolve_history_dates
 from data.core.exceptions import DataValidationError
 from data.core.http import _common_params, _get, _reverse_name
-from data.core.log import console
 from data.scheme.schema import expected_columns, hist_fields, hist_rename
 from data.storage.paths import get_history_path, save_csv
 
@@ -132,22 +133,34 @@ def history(
     end: str | None = None,
     years: int | None = None,
     cfg_path: Path | None = None,
+    use_rich: bool = True,
 ) -> pd.DataFrame:
     cfg = load_config(cfg_path)
     u_lat, u_lon, u_tz, f_s, f_e = _resolve_history_inputs(
         cfg, lat, lon, tz, start, end, years
     )
-    with console.status(f"[bold green]Fetching history {f_s} to {f_e}..."):
-        name = _reverse_name(u_lat, u_lon)
-        path = get_history_path(name, f_s, f_e)
-        return fetch_history(
-            u_lat,
-            u_lon,
-            u_tz,
-            f_s,
-            f_e,
-            api_base=cfg["api"]["archive_base"],
-            aq_base=cfg["api"]["aq_base"],
-            key=get_api_key(),
-            out_path=path,
+    eta = ETATracker(total_steps=2, use_rich=use_rich)
+    try:
+        with eta:
+            with eta.step("Resolving location & history output path..."):
+                name = _reverse_name(u_lat, u_lon)
+                path = get_history_path(name, f_s, f_e)
+            with eta.step(f"Fetching & saving history ({f_s} to {f_e})..."):
+                df = fetch_history(
+                    u_lat,
+                    u_lon,
+                    u_tz,
+                    f_s,
+                    f_e,
+                    api_base=cfg["api"]["archive_base"],
+                    aq_base=cfg["api"]["aq_base"],
+                    key=get_api_key(),
+                    out_path=path,
+                )
+        logger.info(
+            f"History fetch completed in {eta.format_duration(eta.elapsed_seconds())}"
         )
+        return df
+    except Exception as exc:
+        log_exception(logger, exc, context="History fetch failed")
+        raise
