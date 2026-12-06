@@ -45,9 +45,9 @@ Contents
 ## Quick Start (CLI)
 
 ```bash
-uv run eda
-uv run eda --cols aqi pm25 temp wind_speed
-uv run eda --skip-plots --no-readme
+uv run atmos eda
+uv run atmos eda --cols aqi pm25 temp wind_speed
+uv run atmos eda --skip-plots --no-readme
 ```
 
 Logs (including full tracebacks on error) are saved to `log/eda.log`.
@@ -68,7 +68,7 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 ![Hourly Timestamp Availability Heatmap](../assets/eda/eda_time_continuity.png)
 
-*Explanation (live snapshot):* Exact 24h × Calendar Day availability heatmap across `37387` rows (`2022-09-01 00:00:00` to `2026-12-05 23:45:00`), showing `0` multi-hour gap(s) and `0` column(s) with nulls. Any missing hour appears as a red cell immediately when re-running `uv run eda`.
+*Explanation (live snapshot):* Exact 24h × Calendar Day availability heatmap across `37387` rows (`2022-09-01 00:00:00` to `2026-12-05 23:45:00`), showing `0` multi-hour gap(s) and `0` column(s) with nulls. Any missing hour appears as a red cell immediately when re-running `uv run atmos eda`.
 
 ---
 
