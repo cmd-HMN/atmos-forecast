@@ -9,6 +9,12 @@ def build_parser() -> argparse.ArgumentParser:
         description="Run exploratory data analysis, save plots to assets/eda/, and render eda/README.md.",
     )
     parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="Path to YAML configuration file (defaults to config.yaml or sample.config.yaml).",
+    )
+    parser.add_argument(
         "--raw-dir",
         type=Path,
         default=None,
@@ -44,6 +50,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
     from eda.runner import run_eda
 
     run_eda(
+        config_path=args.config,
         raw_dir=args.raw_dir,
         cols=args.cols,
         skip_plots=args.skip_plots,

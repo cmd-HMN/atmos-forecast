@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
@@ -7,8 +8,15 @@ from common.exceptions import DataMissingError
 from data.storage.hopsworks import pull_dataset
 
 
-def resolve_raw_dir(raw_dir: Path | None = None) -> Path:
-    path = raw_dir.resolve() if raw_dir else (PROJECT_ROOT / "dataset" / "raw")
+def resolve_raw_dir(
+    raw_dir: Path | None = None, cfg: dict[str, Any] | None = None
+) -> Path:
+    if raw_dir is not None:
+        path = raw_dir.resolve()
+    elif cfg and "paths" in cfg and cfg["paths"].get("raw_dir"):
+        path = (PROJECT_ROOT / str(cfg["paths"]["raw_dir"])).resolve()
+    else:
+        path = PROJECT_ROOT / "dataset" / "raw"
     if not path.is_dir() or not any(path.glob("*.csv")):
         try:
             pull_dataset(subdirs=["raw"], local_dir=path.parent)
@@ -41,13 +49,20 @@ def normalize_time(
 def load_raw_dataset(
     raw_dir: Path | None = None,
     time_col: str = "time",
-    tz: str = "Asia/Karachi",
+    tz: str | None = None,
+    cfg: dict[str, Any] | None = None,
 ) -> pl.DataFrame:
-    path = resolve_raw_dir(raw_dir)
+    resolved_tz = (
+        tz
+        or (cfg.get("time", {}).get("source_tz") if cfg else None)
+        or (cfg.get("location", {}).get("tz") if cfg else None)
+        or "Asia/Karachi"
+    )
+    path = resolve_raw_dir(raw_dir, cfg=cfg)
     files = sorted(path.glob("*.csv"))
     return (
         pl.concat([pl.read_csv(f) for f in files], how="diagonal_relaxed")
-        .pipe(normalize_time, time_col=time_col, tz=tz)
+        .pipe(normalize_time, time_col=time_col, tz=str(resolved_tz))
         .sort(time_col)
         .unique(subset=[time_col], keep="last", maintain_order=True)
     )

@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from common.config import ASSETS_DIR, PROJECT_ROOT
+from common.config import ASSETS_DIR, PROJECT_ROOT, load_yaml_config
 from common.eta import ETATracker
 from common.exceptions import PipelineError
 from common.jinja import ReadmeGenerator
@@ -13,6 +13,7 @@ from eda.core.constants import AQ_COLS, SKEWED_COLS, SPIKE_COLS, TARGETS, WEATHE
 class EDARunner:
     def __init__(
         self,
+        config_path: Path | None = None,
         raw_dir: Path | None = None,
         assets_dir: Path | None = None,
         readme_path: Path | None = None,
@@ -21,6 +22,7 @@ class EDARunner:
         use_rich: bool = True,
     ) -> None:
         self.logger = setup_logging("eda", use_rich=use_rich)
+        self.cfg = load_yaml_config(config_path)
         self.raw_dir = raw_dir
         self.assets_dir = assets_dir or (ASSETS_DIR / "eda")
         self.readme_path = readme_path or (PROJECT_ROOT / "eda" / "README.md")
@@ -33,6 +35,18 @@ class EDARunner:
 
     def run(self, cols: list[str] | None = None) -> dict[str, Any]:
         try:
+            bounds_cfg = self.cfg.get("bounds", {})
+            ffill_limit = int(self.cfg.get("time", {}).get("ffill_limit_hours", 3))
+            rain_thresh = float(bounds_cfg.get("rain_threshold_mm", 0.1))
+            feat_cfg = self.cfg.get("features", {})
+            cfg_skew_cols = list(
+                dict.fromkeys(
+                    [
+                        *feat_cfg.get("log1p_cols", []),
+                        *feat_cfg.get("yeojohnson_cols", []),
+                    ]
+                )
+            )
             with self.eta:
                 with self.eta.step("Loading raw archive dataset..."):
                     from eda.core.loader import (
@@ -42,10 +56,10 @@ class EDARunner:
                         load_raw_dataset,
                     )
 
-                    raw = load_raw_dataset(self.raw_dir)
+                    raw = load_raw_dataset(self.raw_dir, cfg=self.cfg)
                     missing = get_missing_cols(raw)
                     gaps = find_time_gaps(raw)
-                    clean = fill_nans(raw, limit=3)
+                    clean = fill_nans(raw, limit=ffill_limit)
 
                 with self.eta.step("Running physical bounds and spike audits..."):
                     from eda.analysis.quality import (
@@ -53,7 +67,7 @@ class EDARunner:
                         spike_summary,
                     )
 
-                    bounds = audit_physical_bounds(clean)
+                    bounds = audit_physical_bounds(clean, bounds=bounds_cfg)
                     spike_cols = cols or SPIKE_COLS
                     spikes = spike_summary(clean, spike_cols)
 
@@ -67,13 +81,14 @@ class EDARunner:
                         summarize_distributions,
                     )
 
-                    skew_cols = [c for c in (cols or SKEWED_COLS) if c in clean.columns]
+                    skew_source = cols or cfg_skew_cols or SKEWED_COLS
+                    skew_cols = [c for c in skew_source if c in clean.columns]
                     numeric_summary = summarize_distributions(
                         clean, AQ_COLS + WEATHER_COLS
                     )
                     log1p_skew = log1p_skew_comparison(clean, skew_cols)
                     aqi_bands = aqi_band_summary(clean)
-                    rain_monthly = monthly_rain_rate(clean)
+                    rain_monthly = monthly_rain_rate(clean, rain_threshold=rain_thresh)
 
                 with self.eta.step("Computing temporal profiles and YoY smog..."):
                     from eda.analysis.temporal import (
@@ -155,7 +170,9 @@ class EDARunner:
                 )
                 rain_overall = (
                     round(
-                        100.0 * float(np.mean((clean["rain_mm"] >= 0.1).to_numpy())), 2
+                        100.0
+                        * float(np.mean((clean["rain_mm"] >= rain_thresh).to_numpy())),
+                        2,
                     )
                     if "rain_mm" in clean.columns
                     else 0.0
@@ -463,6 +480,7 @@ class EDARunner:
 
 
 def run_eda(
+    config_path: Path | None = None,
     raw_dir: Path | None = None,
     cols: list[str] | None = None,
     skip_plots: bool = False,
@@ -470,6 +488,7 @@ def run_eda(
     use_rich: bool = True,
 ) -> dict[str, Any]:
     runner = EDARunner(
+        config_path=config_path,
         raw_dir=raw_dir,
         skip_plots=skip_plots,
         write_readme=write_readme,
