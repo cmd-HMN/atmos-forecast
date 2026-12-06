@@ -128,8 +128,10 @@ def compute_acf_pacf(df: pl.DataFrame, cols: list[str], nlags: int = 168) -> tup
             continue
         y = ordered[col].cast(pl.Float64).to_numpy()
         eff_lags = min(nlags, max(1, len(y) // 2 - 2))
-        acf_v, acf_ci = acf(y, nlags=eff_lags, alpha=0.05, fft=True)
-        pacf_v, pacf_ci = pacf(y, nlags=eff_lags, alpha=0.05, method="ywadjusted")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", FutureWarning)
+            acf_v, acf_ci = acf(y, nlags=eff_lags, alpha=0.05, fft=True)
+            pacf_v, pacf_ci = pacf(y, nlags=eff_lags, alpha=0.05, method="ywadjusted")
         a_v, a_b = acf_v[1:], (acf_ci[:, 1] - acf_v)[1:]
         p_v, p_b = pacf_v[1:], (pacf_ci[:, 1] - pacf_v)[1:]
         stats_map[col] = {"lags": np.arange(1, eff_lags + 1), "acf": a_v, "acf_band": a_b, "pacf": p_v, "pacf_band": p_b}

@@ -145,6 +145,8 @@ def verify_exports(
     tabular_full: pl.DataFrame,
     cfg: dict[str, Any],
     log_cols: list[str] | None = None,
+    skew_method: str | None = None,
+    yj_lambdas: dict[str, float] | None = None,
 ) -> None:
     non_cond = [c for c in TARGET_COLS if c != "y_rain_wet"]
     window = int(cfg["time"]["seq_window_hours"])
@@ -173,7 +175,7 @@ def verify_exports(
         if abs(mu) > 1e-6 or abs(sd - 1.0) > 1e-4:
             raise ParityError(f"Train scaler drift on '{col}': mean={mu}, std={sd}")
 
-    rebuilt = build_features(clean_df, cfg, with_targets=False, log_cols=log_cols)
+    rebuilt = build_features(clean_df, cfg, with_targets=False, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
     joined = rebuilt.tail(72).select(["time", *feature_cols]).join(
         tabular_full.select(["time", *feature_cols]), on="time", how="inner", suffix="_hist"
     )
@@ -182,12 +184,20 @@ def verify_exports(
             raise ParityError(f"Live-built feature mismatch on '{col}'")
 
 
-def run_p4(root: Path, cfg: dict[str, Any], log_cols: list[str] | None = None) -> dict[str, Any]:
+def run_p4(
+    root: Path,
+    cfg: dict[str, Any],
+    log_cols: list[str] | None = None,
+    skew_method: str | None = None,
+) -> dict[str, Any]:
     proc_dir = root / cfg["paths"]["processed_dir"]
     splits_dir = root / cfg["paths"]["splits_dir"]
     for req in ("manifest.json", "clean_hourly.parquet", "tabular_full.parquet"):
         if not (proc_dir / req).is_file():
             raise DataMissingError(f"Missing {proc_dir / req}; run stages p1–p3 first")
+
+    yj_path = proc_dir / "yeojohnson_lambdas.json"
+    yj_lambdas = json.loads(yj_path.read_text(encoding="utf-8")) if yj_path.is_file() else None
 
     manifest = json.loads((proc_dir / "manifest.json").read_text(encoding="utf-8"))
     clean_df = pl.read_parquet(proc_dir / "clean_hourly.parquet").sort("time")
@@ -253,5 +263,5 @@ def run_p4(root: Path, cfg: dict[str, Any], log_cols: list[str] | None = None) -
 
     baseline = compute_baseline_metrics(raw_splits)
     (proc_dir / "baseline_metrics.json").write_text(json.dumps(baseline, indent=2), encoding="utf-8")
-    verify_exports(raw_splits, scaled_splits, seq_splits, feature_scaler, target_scaler, feature_cols, splits_meta, clean_df, tabular, cfg, log_cols=log_cols)
+    verify_exports(raw_splits, scaled_splits, seq_splits, feature_scaler, target_scaler, feature_cols, splits_meta, clean_df, tabular, cfg, log_cols=log_cols, skew_method=skew_method, yj_lambdas=yj_lambdas)
     return {"raw_splits": raw_splits, "splits_meta": splits_meta, "baseline": baseline, "feature_cols": feature_cols}

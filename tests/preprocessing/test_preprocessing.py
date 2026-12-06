@@ -7,7 +7,7 @@ import pytest
 from common.config import PROJECT_ROOT, load_yaml_config
 from common.exceptions import LeakageError, ParityError, SchemaMismatchError
 from preprocessing.cli.parser import build_parser
-from preprocessing.stages.features_base import build_base_features
+from preprocessing.stages.features_base import add_yeojohnson_copies, build_base_features, fit_yeojohnson_lambdas
 from preprocessing.stages.features_lag import TARGET_COLS, assert_no_leakage, build_features
 from preprocessing.stages.ingest import (
     apply_physical_bounds,
@@ -123,7 +123,7 @@ def test_features_and_no_leakage__passes_and_scales_cleanly() -> None:
 
     tab = build_features(df, cfg, with_targets=True)
     feat_cols = [c for c in tab.columns if c not in {"time", "aqi_band"} and c not in set(TARGET_COLS)]
-    assert len(feat_cols) <= 155
+    assert len(feat_cols) <= 165
     assert_no_leakage(df, cfg, feat_cols, TARGET_COLS, cutoff_idx=500)
 
     usable = tab.filter(pl.all_horizontal([pl.col(c).is_not_null() for c in feat_cols]))
@@ -140,10 +140,37 @@ def test_assert_no_leakage__raises_if_target_passed_as_feature() -> None:
         assert_no_leakage(df, cfg, ["y_aqi"], TARGET_COLS, cutoff_idx=500)
 
 
+def test_yeojohnson__fits_only_on_train_and_transforms_cleanly() -> None:
+    cfg = load_yaml_config(PROJECT_ROOT / "sample.config.yaml")
+    df = derive_raining(_synthetic_hourly(620))
+    train_end_iso = df["time"][300].isoformat()
+    lambdas_orig = fit_yeojohnson_lambdas(df, ["pm25", "aod"], train_end_iso)
+
+    perturbed = df.with_row_index("_i").with_columns(
+        pl.when(pl.col("_i") > 300).then(pl.col("pm25") * 5.0 + 100.0).otherwise(pl.col("pm25")).alias("pm25")
+    ).drop("_i")
+    lambdas_pert = fit_yeojohnson_lambdas(perturbed, ["pm25", "aod"], train_end_iso)
+    assert lambdas_orig == lambdas_pert
+
+    yj_df = add_yeojohnson_copies(df, lambdas_orig)
+    assert {"pm25_yj", "aod_yj"} <= set(yj_df.columns)
+    assert yj_df["pm25_yj"].null_count() == 0
+
+    only_yj = build_base_features(df, cfg, skew_method="yeojohnson", yj_lambdas=lambdas_orig)
+    assert "pm25_yj" in only_yj.columns
+    assert "pm25_log" not in only_yj.columns
+
+    both_df = build_base_features(df, cfg, skew_method="both", yj_lambdas=lambdas_orig)
+    assert {"pm25_log", "pm25_yj"} <= set(both_df.columns)
+
+
 def test_preprocess_cli_parser__parses_stage_log_cols_and_push() -> None:
-    args = build_parser().parse_args(["--stage", "p2", "--log-cols", "pm25", "co", "--push", "--skip-plots", "--norich"])
+    args = build_parser().parse_args(
+        ["--stage", "p2", "--log-cols", "pm25", "co", "--skew-method", "yeojohnson", "--push", "--skip-plots", "--norich"]
+    )
     assert args.stage == "p2"
     assert args.log_cols == ["pm25", "co"]
+    assert args.skew_method == "yeojohnson"
     assert args.push is True
     assert args.skip_plots is True
     assert args.norich is True

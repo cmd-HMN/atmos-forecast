@@ -6,7 +6,7 @@ Leakage-free feature engineering, archive-to-live parity alignment, and multi-mo
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Polars](https://img.shields.io/badge/polars-2.1+-CD792C?logo=polars&logoColor=white)
-![Plots](https://img.shields.io/badge/plots-11%20charts-11557C)
+![Plots](https://img.shields.io/badge/plots-12%20charts-11557C)
 ![Horizon](https://img.shields.io/badge/horizon-24h-1b9e77)
 ![Embargo](https://img.shields.io/badge/split%20gap-48h-d95f02)
 ![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
@@ -35,7 +35,7 @@ Contents
 
 | Design Choice | Alternative Considered | Why This Was Chosen |
 | --- | --- | --- |
-| **Parameter-free `log1p`** alongside raw columns | Yeo-Johnson power transform | EDA showed 8 of 9 skewed columns have Yeo-Johnson `lambda ≈ 0`; `log1p` needs zero fitted parameters (zero train/val leakage or live drift) and has an exact `expm1` inverse. |
+| **Configurable `log1p` & train-fit Yeo-Johnson** alongside raw columns | Single fixed transform or global Yeo-Johnson fit | `log1p` is parameter-free with an exact `expm1` inverse, while train-fit Yeo-Johnson (`time <= train_end`, saved to `yeojohnson_lambdas.json`) pulls continuous skewed features (including `aod`) closer to Gaussian without val/test leakage. `rain_mm` is excluded from Yeo-Johnson because >92% zeros drive `λ ≈ -22.87` and flatten positive rain. Active mode (`--skew-method {log1p,yeojohnson,both}`): `both`. |
 | **Retain all flagged spikes** | Rolling-MAD clipping / deletion | Flagged points (<0.5%) are real convective gusts, summer dust storms, and winter smog inversions; clipping destroys extreme-event signal. |
 | **Causal 3-hour forward fill** (drop longer gaps) | Linear / spline interpolation | Interpolation uses future observations and leaks across gaps; short causal ffill (`limit=3h`) preserves causality. |
 | **Drop weekday & 168h lags** (~145 compact features) | Full 168h lag grid + weekday dummies | MSTL showed weekly seasonality is <5% everywhere; compact diurnal lags (`1..48h`) + `hour x month` interactions reduce overfitting. |
@@ -48,7 +48,7 @@ Contents
 | Responsibility | Notebook | Python Module |
 | --- | --- | --- |
 | Ingestion, UTC `:15` snapping, parity & physical bounds | [preprocess_p1.ipynb](notebooks/preprocess_p1.ipynb) | `preprocessing.stages.ingest` |
-| Wind vectors, `log1p`, cyclical time & 30d wind anomaly | [preprocess_p2.ipynb](notebooks/preprocess_p2.ipynb) | `preprocessing.stages.features_base` |
+| Wind vectors, `log1p` & train-fit Yeo-Johnson, cyclical time & 30d wind anomaly | [preprocess_p2.ipynb](notebooks/preprocess_p2.ipynb) | `preprocessing.stages.features_base` |
 | Causal lags, rolling stats, `t+24` targets, leakage & live checks | [preprocess_p3.ipynb](notebooks/preprocess_p3.ipynb) | `preprocessing.stages.features_lag` |
 | 48h-gap splits, train-only scalers, exports, checks & baselines | [preprocess_p4.ipynb](notebooks/preprocess_p4.ipynb) | `preprocessing.stages.splits` |
 
@@ -58,9 +58,11 @@ Contents
 
 ```bash
 uv run preprocess
-uv run preprocess --log-cols pm25 pm10 co dust
+uv run preprocess --skew-method both
+uv run preprocess --skew-method yeojohnson
+uv run preprocess --skew-method log1p --log-cols pm25 pm10 co dust
 uv run preprocess --fetch-live --push
-uv run preprocess --skip-plots --no-readme
+uv run preprocess --skip-plots --no-readme --norich
 ```
 
 Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
@@ -69,7 +71,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ## Configuration (`config.yaml`) & Generated Artifacts
 
-*Generated dynamically on **2026-12-06 03:18 UTC** from the live dataset snapshot.*
+*Generated dynamically on **2026-12-06 03:30 UTC** from the live dataset snapshot.*
 
 ### Active `config.yaml` Settings Applied
 
@@ -80,7 +82,9 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | `splits` | `train` | `2022-09-01T00:00:00+00:00` -> `2024-08-31T23:00:00+00:00` |
 | `splits` | `val` | `2024-09-03T00:00:00+00:00` -> `2025-08-31T23:00:00+00:00` |
 | `splits` | `test` | `2025-09-03T00:00:00+00:00` -> `latest` |
+| `features` | `skew_method` | `both` (`log1p`, `yeojohnson`, or `both`) |
 | `features` | `log1p_cols` (9) | `dust, co, pm10, so2, pm25, no2, wind_speed, wind_gust, rain_mm` |
+| `features` | `yeojohnson_cols` (9) | `dust, co, pm10, so2, pm25, no2, aod, wind_speed, wind_gust` |
 | `features` | `lags_primary` / `lags_driver` / `lags_compact` | `[1, 2, 3, 6, 12, 24, 48]` / `[1, 24, 48]` / `[24]` |
 | `features` | `wind_anom_window_hours` / `recency_half_life_days` | `720h` / `365.0d` |
 
@@ -90,24 +94,25 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | --- | ---: |
 | `dataset/processed/baseline_metrics.json` | 0.0 |
 | `dataset/processed/clean_hourly.parquet` | 1.26 |
-| `dataset/processed/features_base.parquet` | 2.22 |
+| `dataset/processed/features_base.parquet` | 2.8 |
 | `dataset/processed/manifest.json` | 0.0 |
 | `dataset/processed/parity_report.json` | 0.0 |
 | `dataset/processed/scalers.json` | 0.01 |
-| `dataset/processed/splits/test/seq_test.npz` | 436.02 |
+| `dataset/processed/splits/test/seq_test.npz` | 463.03 |
 | `dataset/processed/splits/test/series_test.parquet` | 0.52 |
-| `dataset/processed/splits/test/tab_raw_test.parquet` | 3.45 |
-| `dataset/processed/splits/test/tab_scaled_test.parquet` | 3.89 |
-| `dataset/processed/splits/train/seq_train.npz` | 695.64 |
+| `dataset/processed/splits/test/tab_raw_test.parquet` | 3.65 |
+| `dataset/processed/splits/test/tab_scaled_test.parquet` | 4.09 |
+| `dataset/processed/splits/train/seq_train.npz` | 738.73 |
 | `dataset/processed/splits/train/series_train.parquet` | 0.75 |
-| `dataset/processed/splits/train/tab_raw_train.parquet` | 5.32 |
-| `dataset/processed/splits/train/tab_scaled_train.parquet` | 5.76 |
-| `dataset/processed/splits/val/seq_val.npz` | 344.87 |
+| `dataset/processed/splits/train/tab_raw_train.parquet` | 5.61 |
+| `dataset/processed/splits/train/tab_scaled_train.parquet` | 6.06 |
+| `dataset/processed/splits/val/seq_val.npz` | 366.23 |
 | `dataset/processed/splits/val/series_val.parquet` | 0.44 |
-| `dataset/processed/splits/val/tab_raw_val.parquet` | 2.82 |
-| `dataset/processed/splits/val/tab_scaled_val.parquet` | 3.24 |
+| `dataset/processed/splits/val/tab_raw_val.parquet` | 2.99 |
+| `dataset/processed/splits/val/tab_scaled_val.parquet` | 3.41 |
 | `dataset/processed/splits.json` | 0.0 |
-| `dataset/processed/tabular_full.parquet` | 11.0 |
+| `dataset/processed/tabular_full.parquet` | 11.58 |
+| `dataset/processed/yeojohnson_lambdas.json` | 0.0 |
 
 ---
 
@@ -168,19 +173,43 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ## Domain Transforms & Base Features
 
-### Base Features Preview (`features_base.parquet`, 43 cols)
+### Base Features Preview (`features_base.parquet`, 52 cols)
 
-| time | wind_u | wind_v | pm25_log | hour_sin | month_cos | aqi_band | wind_speed_anom_30d |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| `2022-08-31 19:00:00` | -0.311 | 1.6 | 4.407 | -0.966 | -0.866 | Unhealthy | 0.0 |
-| `2022-08-31 20:00:00` | -0.491 | 1.607 | 4.327 | -0.866 | -0.866 | Unhealthy | 0.025 |
-| `2022-08-31 21:00:00` | -0.402 | 1.403 | 4.257 | -0.707 | -0.866 | Unhealthy | -0.13 |
-| `2022-08-31 22:00:00` | -0.488 | 1.503 | 4.203 | -0.5 | -0.866 | Unhealthy | -0.007 |
-| `2022-08-31 23:00:00` | 0.488 | 1.701 | 4.174 | -0.259 | -0.866 | Unhealthy | 0.146 |
+| time | wind_u | wind_v | pm25_log | pm25_yj | hour_sin | month_cos | aqi_band | wind_speed_anom_30d |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | 
+| `2022-08-31 19:00:00` | -0.311 | 1.6 | 4.407 | 5.527 | -0.966 | -0.866 | Unhealthy | 0.0 | 
+| `2022-08-31 20:00:00` | -0.491 | 1.607 | 4.327 | 5.404 | -0.866 | -0.866 | Unhealthy | 0.025 | 
+| `2022-08-31 21:00:00` | -0.402 | 1.403 | 4.257 | 5.297 | -0.707 | -0.866 | Unhealthy | -0.13 | 
+| `2022-08-31 22:00:00` | -0.488 | 1.503 | 4.203 | 5.215 | -0.5 | -0.866 | Unhealthy | -0.007 | 
+| `2022-08-31 23:00:00` | 0.488 | 1.701 | 4.174 | 5.172 | -0.259 | -0.866 | Unhealthy | 0.146 | 
+
+### Processed-Dataset Skew Transform Approach (`skew_method = both`)
+
+- **Leakage-free train-only fitting:** Yeo-Johnson lambdas (`λ`) are fit strictly on `time <= 2024-08-31T23:00:00+00:00` (`train` split only) via `scipy.stats.yeojohnson_normmax` and persisted to `dataset/processed/yeojohnson_lambdas.json`. Validation, test, and live inference reuse the exact saved lambdas via a closed-form Polars expression (`yeojohnson_expr`).
+- **Zero-inflated exclusion:** `rain_mm` (>92% zeros) is excluded from `yeojohnson_cols` (kept on `log1p` + `raining` flag) because MLE drives `λ ≈ -22.87` and collapses positive rainfall values to a flat ceiling.
+- **Downstream model exports:** Every model export (`tab_raw`, `tab_scaled`, `seq_*.npz`) carries raw sensors alongside `_log` and/or `_yj` columns according to `--skew-method {log1p,yeojohnson,both}`: tree ensembles can use raw or `_log`, while linear/ridge/LSTM models benefit from train-fit `_yj` + `StandardScaler` (`tab_scaled`, `seq_*.npz`).
+
+#### Fitted Yeo-Johnson Lambdas (Train-Only Fit) & Skewness Reduction
+
+| Feature | Train-Fit `λ` | Raw Skew | `log1p` Skew | Yeo-Johnson Skew |
+| --- | ---: | ---: | ---: | ---: |
+| `dust` | -0.1289 | 5.701 | 0.324 | -0.058 |
+| `co` | -0.1709 | 3.154 | 0.422 | 0.088 |
+| `pm10` | 0.1916 | 2.234 | -0.327 | 0.224 |
+| `so2` | -0.1013 | 2.003 | 0.297 | 0.088 |
+| `pm25` | 0.0992 | 1.725 | -0.127 | 0.133 |
+| `no2` | 0.1514 | 1.459 | -0.417 | -0.124 |
+| `aod` | -1.0529 | 1.344 | — | 0.143 |
+| `wind_speed` | 0.0567 | 1.18 | -0.103 | -0.04 |
+| `wind_gust` | -0.0446 | 1.192 | -0.156 | -0.215 |
 
 ![Log1p Histograms](../assets/preprocess/p2_log1p_histograms.png)
 
 *Explanation (live snapshot):* Before-and-after histograms for all `9` skewed variables verify right-tail compression via parameter-free `log1p`, keeping original raw columns intact beside the `_log` copies with zero spike clipping.
+
+![Yeo-Johnson Histograms](../assets/preprocess/p2_yeojohnson_histograms.png)
+
+*Explanation (live snapshot):* Before-and-after histograms for all `9` continuous skewed variables transformed with train-fitted Yeo-Johnson lambdas (`yeojohnson_lambdas.json`), showing near-zero post-transform skewness while keeping raw columns intact and excluding zero-inflated `rain_mm`.
 
 ![Wind Vectors](../assets/preprocess/p2_wind_vectors.png)
 
@@ -190,12 +219,13 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ## Causal Lags, Horizon Targets & Leakage Guard
 
-### Feature Group Breakdown (`145` Features + `14` Targets)
+### Feature Group Breakdown (`154` Features + `14` Targets)
 
 | Feature Group | Count | Examples |
 | --- | ---: | --- |
 | Raw cleaned sensors | 21 | `aqi, pm25, temp, humidity, pressure, wind_speed, rain_mm` |
 | log1p skew transforms | 9 | `pm25_log, pm10_log, co_log, dust_log, wind_speed_log, rain_mm_log` |
+| Yeo-Johnson skew transforms | 9 | `pm25_yj, pm10_yj, co_yj, dust_yj, aod_yj, wind_speed_yj` |
 | Wind vectors & 30d anomaly | 3 | `wind_u, wind_v, wind_speed_anom_30d` |
 | Cyclical calendar & interactions | 8 | `hour_sin, hour_cos, month_sin, month_cos, hour_sin_x_month_sin` |
 | Causal lags (1..48h) | 64 | `aqi_lag_1h, aqi_lag_24h, temp_lag_48h, pm25_lag_24h` |
@@ -223,7 +253,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ![Nulls per Row — Warm-Up & Horizon Tail](../assets/preprocess/p3_row_nulls.png)
 
-*Explanation (live snapshot):* Verifies nulls occur strictly in the first 48 warm-up rows (48-hour lags) and final 24 rows (missing `t+24` targets), leaving zero interior nulls across all `145` features and non-conditional targets.
+*Explanation (live snapshot):* Verifies nulls occur strictly in the first 48 warm-up rows (48-hour lags) and final 24 rows (missing `t+24` targets), leaving zero interior nulls across all `154` features and non-conditional targets.
 
 ---
 
@@ -231,9 +261,9 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 | Split | Rows | Nov–Jan Smog Rows | `tab_raw` / `tab_scaled` Cols | `series` Cols | Sequence Shape | UTC Range |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
-| `train` | 17501 | 4416 | 161 / 161 | 35 | `[17430, 72, 145]` | `2022-09-02 19:00:00+00:00` -> `2024-08-31 23:00:00+00:00` |
-| `val` | 8712 | 2208 | 161 / 161 | 35 | `[8641, 72, 145]` | `2024-09-03 00:00:00+00:00` -> `2025-08-31 23:00:00+00:00` |
-| `test` | 10996 | 3028 | 161 / 161 | 35 | `[10925, 72, 145]` | `2025-09-03 00:00:00+00:00` -> `2026-12-05 03:00:00+00:00` |
+| `train` | 17501 | 4416 | 170 / 170 | 35 | `[17430, 72, 154]` | `2022-09-02 19:00:00+00:00` -> `2024-08-31 23:00:00+00:00` |
+| `val` | 8712 | 2208 | 170 / 170 | 35 | `[8641, 72, 154]` | `2024-09-03 00:00:00+00:00` -> `2025-08-31 23:00:00+00:00` |
+| `test` | 10996 | 3028 | 170 / 170 | 35 | `[10925, 72, 154]` | `2025-09-03 00:00:00+00:00` -> `2026-12-05 03:00:00+00:00` |
 
 Embargo gaps verified: `train -> val = 48h`, `val -> test = 48h`. All 6 hard verification checks (hourly continuity, zero export nulls, identical `tab_raw`/`tab_scaled` columns, train scaler `mean=0/std=1`, exact inverse transforms, and live-vs-history feature parity) passed.
 

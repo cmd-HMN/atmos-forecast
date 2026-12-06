@@ -6,7 +6,7 @@ Leakage-free feature engineering, archive-to-live parity alignment, and multi-mo
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Polars](https://img.shields.io/badge/polars-2.1+-CD792C?logo=polars&logoColor=white)
-![Plots](https://img.shields.io/badge/plots-11%20charts-11557C)
+![Plots](https://img.shields.io/badge/plots-{{ plots | length }}%20charts-11557C)
 ![Horizon](https://img.shields.io/badge/horizon-24h-1b9e77)
 ![Embargo](https://img.shields.io/badge/split%20gap-48h-d95f02)
 ![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
@@ -35,7 +35,7 @@ Contents
 
 | Design Choice | Alternative Considered | Why This Was Chosen |
 | --- | --- | --- |
-| **Parameter-free `log1p`** alongside raw columns | Yeo-Johnson power transform | EDA showed 8 of 9 skewed columns have Yeo-Johnson `lambda ≈ 0`; `log1p` needs zero fitted parameters (zero train/val leakage or live drift) and has an exact `expm1` inverse. |
+| **Configurable `log1p` & train-fit Yeo-Johnson** alongside raw columns | Single fixed transform or global Yeo-Johnson fit | `log1p` is parameter-free with an exact `expm1` inverse, while train-fit Yeo-Johnson (`time <= train_end`, saved to `yeojohnson_lambdas.json`) pulls continuous skewed features (including `aod`) closer to Gaussian without val/test leakage. `rain_mm` is excluded from Yeo-Johnson because >92% zeros drive `λ ≈ -22.87` and flatten positive rain. Active mode (`--skew-method {log1p,yeojohnson,both}`): `{{ skew_method }}`. |
 | **Retain all flagged spikes** | Rolling-MAD clipping / deletion | Flagged points (<0.5%) are real convective gusts, summer dust storms, and winter smog inversions; clipping destroys extreme-event signal. |
 | **Causal 3-hour forward fill** (drop longer gaps) | Linear / spline interpolation | Interpolation uses future observations and leaks across gaps; short causal ffill (`limit=3h`) preserves causality. |
 | **Drop weekday & 168h lags** (~145 compact features) | Full 168h lag grid + weekday dummies | MSTL showed weekly seasonality is <5% everywhere; compact diurnal lags (`1..48h`) + `hour x month` interactions reduce overfitting. |
@@ -48,7 +48,7 @@ Contents
 | Responsibility | Notebook | Python Module |
 | --- | --- | --- |
 | Ingestion, UTC `:15` snapping, parity & physical bounds | [preprocess_p1.ipynb](notebooks/preprocess_p1.ipynb) | `preprocessing.stages.ingest` |
-| Wind vectors, `log1p`, cyclical time & 30d wind anomaly | [preprocess_p2.ipynb](notebooks/preprocess_p2.ipynb) | `preprocessing.stages.features_base` |
+| Wind vectors, `log1p` & train-fit Yeo-Johnson, cyclical time & 30d wind anomaly | [preprocess_p2.ipynb](notebooks/preprocess_p2.ipynb) | `preprocessing.stages.features_base` |
 | Causal lags, rolling stats, `t+24` targets, leakage & live checks | [preprocess_p3.ipynb](notebooks/preprocess_p3.ipynb) | `preprocessing.stages.features_lag` |
 | 48h-gap splits, train-only scalers, exports, checks & baselines | [preprocess_p4.ipynb](notebooks/preprocess_p4.ipynb) | `preprocessing.stages.splits` |
 
@@ -58,9 +58,11 @@ Contents
 
 ```bash
 uv run preprocess
-uv run preprocess --log-cols pm25 pm10 co dust
+uv run preprocess --skew-method both
+uv run preprocess --skew-method yeojohnson
+uv run preprocess --skew-method log1p --log-cols pm25 pm10 co dust
 uv run preprocess --fetch-live --push
-uv run preprocess --skip-plots --no-readme
+uv run preprocess --skip-plots --no-readme --norich
 ```
 
 Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
@@ -80,7 +82,9 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | `splits` | `train` | `{{ cfg.splits.train_start }}` -> `{{ cfg.splits.train_end }}` |
 | `splits` | `val` | `{{ cfg.splits.val_start }}` -> `{{ cfg.splits.val_end }}` |
 | `splits` | `test` | `{{ cfg.splits.test_start }}` -> `{{ cfg.splits.test_end or "latest" }}` |
+| `features` | `skew_method` | `{{ skew_method }}` (`log1p`, `yeojohnson`, or `both`) |
 | `features` | `log1p_cols` ({{ log_col_count }}) | `{{ cfg.features.log1p_cols | join(", ") }}` |
+| `features` | `yeojohnson_cols` ({{ yj_col_count }}) | `{{ cfg.features.yeojohnson_cols | join(", ") }}` |
 | `features` | `lags_primary` / `lags_driver` / `lags_compact` | `{{ cfg.features.lags_primary }}` / `{{ cfg.features.lags_driver }}` / `{{ cfg.features.lags_compact }}` |
 | `features` | `wind_anom_window_hours` / `recency_half_life_days` | `{{ cfg.features.wind_anom_window_hours }}h` / `{{ cfg.features.recency_half_life_days }}d` |
 
@@ -145,16 +149,38 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ### Base Features Preview (`features_base.parquet`, {{ base_cols }} cols)
 
-| time | wind_u | wind_v | pm25_log | hour_sin | month_cos | aqi_band | wind_speed_anom_30d |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| {{ base_preview_cols | join(" | ") }} |
+| {% for col in base_preview_cols %}{{ "---" if col in ["time", "aqi_band"] else "---:" }} | {% endfor %}{{ "" }}
 {% for row in base_preview %}
-| `{{ row.time }}` | {{ row.wind_u }} | {{ row.wind_v }} | {{ row.pm25_log }} | {{ row.hour_sin }} | {{ row.month_cos }} | {{ row.aqi_band }} | {{ row.wind_speed_anom_30d }} |
+| {% for col in base_preview_cols %}{{ "`" ~ row[col] ~ "`" if col == "time" else row[col] }} | {% endfor %}{{ "" }}
 {% endfor %}
+
+### Processed-Dataset Skew Transform Approach (`skew_method = {{ skew_method }}`)
+
+- **Leakage-free train-only fitting:** Yeo-Johnson lambdas (`λ`) are fit strictly on `time <= {{ cfg.splits.train_end }}` (`train` split only) via `scipy.stats.yeojohnson_normmax` and persisted to `dataset/processed/yeojohnson_lambdas.json`. Validation, test, and live inference reuse the exact saved lambdas via a closed-form Polars expression (`yeojohnson_expr`).
+- **Zero-inflated exclusion:** `rain_mm` (>92% zeros) is excluded from `yeojohnson_cols` (kept on `log1p` + `raining` flag) because MLE drives `λ ≈ -22.87` and collapses positive rainfall values to a flat ceiling.
+- **Downstream model exports:** Every model export (`tab_raw`, `tab_scaled`, `seq_*.npz`) carries raw sensors alongside `_log` and/or `_yj` columns according to `--skew-method {log1p,yeojohnson,both}`: tree ensembles can use raw or `_log`, while linear/ridge/LSTM models benefit from train-fit `_yj` + `StandardScaler` (`tab_scaled`, `seq_*.npz`).
+
+{% if yeojohnson_rows %}
+#### Fitted Yeo-Johnson Lambdas (Train-Only Fit) & Skewness Reduction
+
+| Feature | Train-Fit `λ` | Raw Skew | `log1p` Skew | Yeo-Johnson Skew |
+| --- | ---: | ---: | ---: | ---: |
+{% for r in yeojohnson_rows %}
+| `{{ r.col }}` | {{ r.lmbda }} | {{ r.raw_skew }} | {{ r.log_skew if r.log_skew is not none else "—" }} | {{ r.yj_skew }} |
+{% endfor %}
+{% endif %}
 
 {% if plots.p2_log1p %}
 ![Log1p Histograms](../{{ plots.p2_log1p }})
 
 *Explanation (live snapshot):* Before-and-after histograms for all `{{ log_col_count }}` skewed variables verify right-tail compression via parameter-free `log1p`, keeping original raw columns intact beside the `_log` copies with zero spike clipping.
+{% endif %}
+
+{% if plots.p2_yj %}
+![Yeo-Johnson Histograms](../{{ plots.p2_yj }})
+
+*Explanation (live snapshot):* Before-and-after histograms for all `{{ yj_col_count }}` continuous skewed variables transformed with train-fitted Yeo-Johnson lambdas (`yeojohnson_lambdas.json`), showing near-zero post-transform skewness while keeping raw columns intact and excluding zero-inflated `rain_mm`.
 {% endif %}
 
 {% if plots.p2_wind %}

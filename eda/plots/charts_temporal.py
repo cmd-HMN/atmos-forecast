@@ -234,7 +234,7 @@ def plot_mstl_components(
                 ax.set_title(hdr, fontsize=9.5, fontweight="bold")
             if c_idx == 0:
                 ax.set_ylabel(col, fontsize=9)
-            ax.xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=4))
+            ax.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=3, maxticks=6))
             ax.xaxis.set_major_formatter(mdates.DateFormatter(dfmt))
             ax.tick_params(axis="x", labelsize=7, rotation=20)
             ax.tick_params(axis="y", labelsize=7)

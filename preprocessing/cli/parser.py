@@ -27,6 +27,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override columns receiving log1p transforms.",
     )
     parser.add_argument(
+        "--skew-method",
+        choices=["log1p", "yeojohnson", "both"],
+        default=None,
+        help="Skewness transform method: log1p (default), yeojohnson (train-fit), or both.",
+    )
+    parser.add_argument(
         "--fetch-live",
         action="store_true",
         help="Fetch the latest live observation via `data live` before ingestion.",
@@ -68,6 +74,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
         stage=args.stage,
         config_path=args.config,
         log_cols=args.log_cols,
+        skew_method=args.skew_method,
         fetch_live=args.fetch_live,
         skip_plots=args.skip_plots,
         write_readme=not args.no_readme,
