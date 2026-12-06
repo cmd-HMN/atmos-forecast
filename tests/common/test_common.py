@@ -41,11 +41,12 @@ def test_eta_tracker__step_increments_and_formats_duration() -> None:
     assert "elapsed" in tracker.status_label("Second step")
 
 
-def test_eta_tracker__norich_mode_writes_plain_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+def test_eta_tracker__norich_mode_writes_plain_stdout(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     tracker = ETATracker(total_steps=2, use_rich=False)
-    with tracker:
-        with tracker.step("Plain step"):
-            pass
+    with tracker, tracker.step("Plain step"):
+        pass
     captured = capsys.readouterr().out
     assert "[1/2" in captured
     assert "Plain step" in captured
@@ -59,13 +60,19 @@ def test_eta_tracker__invalid_total__raises_value_error() -> None:
 def test_readme_generator__renders_template_to_disk(tmp_path: Path) -> None:
     tpl_dir = tmp_path / "templates"
     tpl_dir.mkdir()
-    (tpl_dir / "README.md.j2").write_text("# {{ title }}\nRows: {{ rows }}", encoding="utf-8")
+    (tpl_dir / "README.md.j2").write_text(
+        "# {{ title }}\nRows: {{ rows }}", encoding="utf-8"
+    )
     gen = ReadmeGenerator(tpl_dir)
-    out = gen.render("README.md.j2", {"title": "Report", "rows": 42}, tmp_path / "README.md")
+    out = gen.render(
+        "README.md.j2", {"title": "Report", "rows": 42}, tmp_path / "README.md"
+    )
     assert out.read_text(encoding="utf-8") == "# Report\nRows: 42\n"
 
 
-def test_readme_generator__missing_variable__raises_pipeline_error(tmp_path: Path) -> None:
+def test_readme_generator__missing_variable__raises_pipeline_error(
+    tmp_path: Path,
+) -> None:
     tpl_dir = tmp_path / "templates"
     tpl_dir.mkdir()
     (tpl_dir / "README.md.j2").write_text("# {{ missing_var }}", encoding="utf-8")
@@ -74,7 +81,9 @@ def test_readme_generator__missing_variable__raises_pipeline_error(tmp_path: Pat
         gen.render("README.md.j2", {}, tmp_path / "README.md")
 
 
-def test_log_exception__captures_full_traceback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_log_exception__captures_full_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr("common.logging.LOG_DIR", tmp_path)
     logger = setup_logging("test_unit")
     try:

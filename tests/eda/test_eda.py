@@ -4,10 +4,18 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from eda.analysis.distributions import aqi_band_summary, log1p_skew_comparison, monthly_rain_rate
+from eda.analysis.distributions import (
+    aqi_band_summary,
+    log1p_skew_comparison,
+    monthly_rain_rate,
+)
 from eda.analysis.quality import audit_physical_bounds, spike_summary
 from eda.analysis.relationships import near_duplicate_pairs, split_drift_summary
-from eda.analysis.temporal import diurnal_and_seasonal_summary, lag_autocorr_summary, yoy_smog_summary
+from eda.analysis.temporal import (
+    diurnal_and_seasonal_summary,
+    lag_autocorr_summary,
+    yoy_smog_summary,
+)
 from eda.cli.parser import build_parser
 from eda.plots.charts import plot_log1p_distributions, plot_spikes_overview
 
@@ -31,7 +39,10 @@ def _sample_eda_df(n: int = 400) -> pl.DataFrame:
             "wind_gust": np.clip(3.0 + rng.normal(0, 0.4, n), 0.1, None),
             "rain_mm": rain,
             "is_day": [1 if 6 <= t.hour <= 18 else 0 for t in times],
-            "uv_index": [2.0 if t.hour == 2 else (5.0 if 6 <= t.hour <= 18 else 0.0) for t in times],
+            "uv_index": [
+                2.0 if t.hour == 2 else (5.0 if 6 <= t.hour <= 18 else 0.0)
+                for t in times
+            ],
         }
     )
 
@@ -83,7 +94,9 @@ def test_eda_plots__write_png_files(tmp_path: Path) -> None:
 
 
 def test_eda_cli_parser__parses_flags() -> None:
-    args = build_parser().parse_args(["--cols", "aqi", "temp", "--skip-plots", "--no-readme", "--norich"])
+    args = build_parser().parse_args(
+        ["--cols", "aqi", "temp", "--skip-plots", "--no-readme", "--norich"]
+    )
     assert args.cols == ["aqi", "temp"]
     assert args.skip_plots is True
     assert args.no_readme is True

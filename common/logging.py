@@ -20,7 +20,9 @@ def _build_file_handler(log_file: Path, level: int) -> logging.FileHandler:
     return handler
 
 
-def setup_logging(log_name: str = "atmos", level: int = logging.INFO, use_rich: bool = True) -> logging.Logger:
+def setup_logging(
+    log_name: str = "atmos", level: int = logging.INFO, use_rich: bool = True
+) -> logging.Logger:
     log_file = LOG_DIR / f"{log_name}.log"
     file_handler = _build_file_handler(log_file, level)
     if use_rich:

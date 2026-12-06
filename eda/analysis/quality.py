@@ -1,3 +1,5 @@
+from typing import Any
+
 import polars as pl
 
 from eda.core.constants import (
@@ -49,11 +51,15 @@ def audit_physical_bounds(df: pl.DataFrame) -> dict[str, int]:
     if "shortwave_rad" in cols:
         checks["shortwave_rad_negative"] = pl.col("shortwave_rad") < MIN_RADIATION
     if {"is_day", "uv_index"} <= cols:
-        checks["uv_nonzero_at_night"] = (pl.col("is_day") == 0) & (pl.col("uv_index") > 0)
+        checks["uv_nonzero_at_night"] = (pl.col("is_day") == 0) & (
+            pl.col("uv_index") > 0
+        )
     if {"wind_gust", "wind_speed"} <= cols:
         checks["wind_gust_lt_speed"] = pl.col("wind_gust") < pl.col("wind_speed")
     if {"dew_point", "temp"} <= cols:
-        checks["dew_point_gt_temp"] = pl.col("dew_point") > pl.col("temp") + DEW_POINT_TOL
+        checks["dew_point_gt_temp"] = (
+            pl.col("dew_point") > pl.col("temp") + DEW_POINT_TOL
+        )
 
     violations: dict[str, int] = {}
     for name, expr in checks.items():
@@ -78,14 +84,18 @@ def flag_spikes(
         dev = (pl.col(col) - med).abs()
         out = out.with_columns(dev.alias("_dev"))
         mad = pl.col("_dev").rolling_median(window, center=True, min_samples=1)
-        out = out.with_columns((pl.col("_dev") > k * 1.4826 * mad).and_(mad > 0).alias(f"{col}_spike")).drop("_dev")
+        out = out.with_columns(
+            (pl.col("_dev") > k * 1.4826 * mad).and_(mad > 0).alias(f"{col}_spike")
+        ).drop("_dev")
     return out
 
 
-def spike_summary(df: pl.DataFrame, cols: list[str], window: int = 25, k: float = 8.0) -> list[dict[str, object]]:
+def spike_summary(
+    df: pl.DataFrame, cols: list[str], window: int = 25, k: float = 8.0
+) -> list[dict[str, Any]]:
     flagged = flag_spikes(df, cols, window=window, k=k)
     total = max(flagged.height, 1)
-    rows: list[dict[str, object]] = []
+    rows: list[dict[str, Any]] = []
     for col in cols:
         scol = f"{col}_spike"
         if scol not in flagged.columns:

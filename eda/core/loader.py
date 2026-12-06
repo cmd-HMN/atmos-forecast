@@ -13,20 +13,28 @@ def resolve_raw_dir(raw_dir: Path | None = None) -> Path:
         try:
             pull_dataset(subdirs=["raw"], local_dir=path.parent)
         except Exception as exc:
-            raise DataMissingError(f"No raw CSV files found in {path} and Hopsworks pull failed: {exc}") from exc
+            raise DataMissingError(
+                f"No raw CSV files found in {path} and Hopsworks pull failed: {exc}"
+            ) from exc
     if not path.is_dir() or not any(path.glob("*.csv")):
         raise DataMissingError(f"No CSV files found in raw directory: {path}")
     return path
 
 
-def normalize_time(df: pl.DataFrame, time_col: str = "time", tz: str = "Asia/Karachi") -> pl.DataFrame:
+def normalize_time(
+    df: pl.DataFrame, time_col: str = "time", tz: str = "Asia/Karachi"
+) -> pl.DataFrame:
     if time_col not in df.columns:
         raise DataMissingError(f"Missing required timestamp column '{time_col}'")
     dtype = df.schema[time_col]
     if dtype == pl.String:
-        return df.with_columns(pl.col(time_col).str.to_datetime(time_zone=tz).dt.replace_time_zone(None))
+        return df.with_columns(
+            pl.col(time_col).str.to_datetime(time_zone=tz).dt.replace_time_zone(None)
+        )
     if getattr(dtype, "time_zone", None) is not None:
-        return df.with_columns(pl.col(time_col).dt.convert_time_zone(tz).dt.replace_time_zone(None))
+        return df.with_columns(
+            pl.col(time_col).dt.convert_time_zone(tz).dt.replace_time_zone(None)
+        )
     return df
 
 
@@ -55,7 +63,9 @@ def get_missing_cols(df: pl.DataFrame) -> dict[str, int]:
     return counts
 
 
-def fill_nans(df: pl.DataFrame, limit: int | None = 3, time_col: str = "time") -> pl.DataFrame:
+def fill_nans(
+    df: pl.DataFrame, limit: int | None = 3, time_col: str = "time"
+) -> pl.DataFrame:
     ordered = df.sort(time_col) if time_col in df.columns else df
     exprs: list[pl.Expr] = []
     for col, dtype in ordered.schema.items():
@@ -71,7 +81,10 @@ def find_time_gaps(df: pl.DataFrame, time_col: str = "time") -> pl.DataFrame:
     return (
         ordered.with_columns(
             prev_time=pl.col(time_col).shift(1),
-            missing_hours=(pl.col(time_col) - pl.col(time_col).shift(1)).dt.total_hours() - 1,
+            missing_hours=(
+                pl.col(time_col) - pl.col(time_col).shift(1)
+            ).dt.total_hours()
+            - 1,
         )
         .filter(pl.col("missing_hours") > 0)
         .select(

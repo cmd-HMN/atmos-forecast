@@ -1,4 +1,5 @@
 import warnings
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -10,9 +11,12 @@ from statsmodels.tsa.stattools import acf, adfuller, kpss, pacf
 def add_time_parts(df: pl.DataFrame, time_col: str = "time") -> pl.DataFrame:
     month = pl.col(time_col).dt.month()
     season = (
-        pl.when(month.is_in([12, 1, 2])).then(pl.lit("Winter (DJF)"))
-        .when(month.is_in([3, 4, 5])).then(pl.lit("Spring (MAM)"))
-        .when(month.is_in([6, 7, 8])).then(pl.lit("Summer (JJA)"))
+        pl.when(month.is_in([12, 1, 2]))
+        .then(pl.lit("Winter (DJF)"))
+        .when(month.is_in([3, 4, 5]))
+        .then(pl.lit("Spring (MAM)"))
+        .when(month.is_in([6, 7, 8]))
+        .then(pl.lit("Summer (JJA)"))
         .otherwise(pl.lit("Autumn (SON)"))
     )
     return df.with_columns(
@@ -24,16 +28,18 @@ def add_time_parts(df: pl.DataFrame, time_col: str = "time") -> pl.DataFrame:
     )
 
 
-def diurnal_and_seasonal_summary(df: pl.DataFrame, cols: list[str]) -> list[dict[str, object]]:
+def diurnal_and_seasonal_summary(
+    df: pl.DataFrame, cols: list[str]
+) -> list[dict[str, Any]]:
     enriched = add_time_parts(df)
-    rows: list[dict[str, object]] = []
+    rows: list[dict[str, Any]] = []
     for col in cols:
         if col not in enriched.columns:
             continue
         hr = enriched.group_by("hour").agg(pl.col(col).median().alias("m")).sort("m")
         wk = enriched.group_by("weekday").agg(pl.col(col).median().alias("m")).sort("m")
         mo = enriched.group_by("month").agg(pl.col(col).median().alias("m")).sort("m")
-        wk_mean = max(float(wk["m"].mean()), 1e-6)
+        wk_mean = max(float(np.mean(wk["m"].to_numpy())), 1e-6)
         wk_spread = round(100.0 * (float(wk["m"][-1]) - float(wk["m"][0])) / wk_mean, 1)
         rows.append(
             {
@@ -48,16 +54,23 @@ def diurnal_and_seasonal_summary(df: pl.DataFrame, cols: list[str]) -> list[dict
     return rows
 
 
-def yoy_smog_summary(df: pl.DataFrame, col: str = "aqi") -> list[dict[str, object]]:
+def yoy_smog_summary(df: pl.DataFrame, col: str = "aqi") -> list[dict[str, Any]]:
     if col not in df.columns:
         return []
     enriched = add_time_parts(df)
     smog = enriched.filter(pl.col("month").is_in([10, 11, 12, 1, 2])).with_columns(
-        pl.when(pl.col("month") >= 10).then(pl.col("year")).otherwise(pl.col("year") - 1).alias("season_year")
+        pl.when(pl.col("month") >= 10)
+        .then(pl.col("year"))
+        .otherwise(pl.col("year") - 1)
+        .alias("season_year")
     )
     grouped = (
         smog.group_by("season_year")
-        .agg(pl.len().alias("hours"), pl.col(col).median().alias("median"), pl.col(col).quantile(0.90).alias("p90"))
+        .agg(
+            pl.len().alias("hours"),
+            pl.col(col).median().alias("median"),
+            pl.col(col).quantile(0.90).alias("p90"),
+        )
         .sort("season_year")
     )
     return [
@@ -73,15 +86,20 @@ def yoy_smog_summary(df: pl.DataFrame, col: str = "aqi") -> list[dict[str, objec
 
 def mstl_variance_report(
     df: pl.DataFrame, cols: list[str], time_col: str = "time"
-) -> tuple[dict[str, pl.DataFrame], list[dict[str, object]]]:
+) -> tuple[dict[str, pl.DataFrame], list[dict[str, Any]]]:
     ordered = df.sort(time_col)
     decomps: dict[str, pl.DataFrame] = {}
-    rows: list[dict[str, object]] = []
+    rows: list[dict[str, Any]] = []
     for col in cols:
         if col not in ordered.columns:
             continue
         y = ordered[col].cast(pl.Float64).to_numpy()
-        res = MSTL(y, periods=[24, 168], iterate=2, stl_kwargs={"seasonal_jump": 12, "trend_jump": 12}).fit()
+        res = MSTL(
+            y,
+            periods=[24, 168],
+            iterate=2,
+            stl_kwargs={"seasonal_jump": 12, "trend_jump": 12},
+        ).fit()
         s_daily = res.seasonal[:, 0]
         s_weekly = res.seasonal[:, 1]
         s_total = s_daily + s_weekly
@@ -119,10 +137,12 @@ def mstl_variance_report(
     return decomps, rows
 
 
-def compute_acf_pacf(df: pl.DataFrame, cols: list[str], nlags: int = 168) -> tuple[dict[str, dict[str, np.ndarray]], list[dict[str, object]]]:
+def compute_acf_pacf(
+    df: pl.DataFrame, cols: list[str], nlags: int = 168
+) -> tuple[dict[str, dict[str, np.ndarray]], list[dict[str, Any]]]:
     ordered = df.sort("time")
     stats_map: dict[str, dict[str, np.ndarray]] = {}
-    rows: list[dict[str, object]] = []
+    rows: list[dict[str, Any]] = []
     for col in cols:
         if col not in ordered.columns:
             continue
@@ -130,11 +150,19 @@ def compute_acf_pacf(df: pl.DataFrame, cols: list[str], nlags: int = 168) -> tup
         eff_lags = min(nlags, max(1, len(y) // 2 - 2))
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", FutureWarning)
-            acf_v, acf_ci = acf(y, nlags=eff_lags, alpha=0.05, fft=True)
-            pacf_v, pacf_ci = pacf(y, nlags=eff_lags, alpha=0.05, method="ywadjusted")
+            acf_res: Any = acf(y, nlags=eff_lags, alpha=0.05, fft=True)
+            pacf_res: Any = pacf(y, nlags=eff_lags, alpha=0.05, method="ywadjusted")
+        acf_v, acf_ci = acf_res
+        pacf_v, pacf_ci = pacf_res
         a_v, a_b = acf_v[1:], (acf_ci[:, 1] - acf_v)[1:]
         p_v, p_b = pacf_v[1:], (pacf_ci[:, 1] - pacf_v)[1:]
-        stats_map[col] = {"lags": np.arange(1, eff_lags + 1), "acf": a_v, "acf_band": a_b, "pacf": p_v, "pacf_band": p_b}
+        stats_map[col] = {
+            "lags": np.arange(1, eff_lags + 1),
+            "acf": a_v,
+            "acf_band": a_b,
+            "pacf": p_v,
+            "pacf_band": p_b,
+        }
         below = np.where(np.abs(a_v) < 0.2)[0]
         first_below = int(below[0] + 1) if len(below) > 0 else None
         day_lags = [h for h in range(24, eff_lags + 1, 24)]
@@ -153,12 +181,14 @@ def compute_acf_pacf(df: pl.DataFrame, cols: list[str], nlags: int = 168) -> tup
     return stats_map, rows
 
 
-def lag_autocorr_summary(df: pl.DataFrame, cols: list[str], lags: tuple[int, ...] = (1, 24, 48, 168)) -> list[dict[str, object]]:
+def lag_autocorr_summary(
+    df: pl.DataFrame, cols: list[str], lags: tuple[int, ...] = (1, 24, 48, 168)
+) -> list[dict[str, Any]]:
     _, rows = compute_acf_pacf(df, cols, nlags=max(lags))
     return rows
 
 
-def _adf_kpss_single(y: np.ndarray) -> dict[str, object]:
+def _adf_kpss_single(y: np.ndarray) -> dict[str, Any]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", InterpolationWarning)
         warnings.simplefilter("ignore", FutureWarning)
@@ -184,15 +214,27 @@ def _adf_kpss_single(y: np.ndarray) -> dict[str, object]:
 
 def stationarity_report(
     df: pl.DataFrame, cols: list[str], decomps: dict[str, pl.DataFrame] | None = None
-) -> list[dict[str, object]]:
+) -> list[dict[str, Any]]:
     ordered = df.sort("time")
-    rows: list[dict[str, object]] = []
+    rows: list[dict[str, Any]] = []
     for col in cols:
         if col not in ordered.columns:
             continue
-        rows.append({"column": col, "series": "raw", **_adf_kpss_single(ordered[col].cast(pl.Float64).to_numpy())})
+        rows.append(
+            {
+                "column": col,
+                "series": "raw",
+                **_adf_kpss_single(ordered[col].cast(pl.Float64).to_numpy()),
+            }
+        )
         if decomps and col in decomps:
             comp = decomps[col]
             y_deseas = (comp["observed"] - comp["seasonal_total"]).to_numpy()
-            rows.append({"column": col, "series": "deseasonalized", **_adf_kpss_single(y_deseas)})
+            rows.append(
+                {
+                    "column": col,
+                    "series": "deseasonalized",
+                    **_adf_kpss_single(y_deseas),
+                }
+            )
     return rows

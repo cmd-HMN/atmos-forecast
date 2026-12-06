@@ -1,5 +1,5 @@
-from functools import lru_cache
 import threading
+from functools import lru_cache
 from typing import Any
 
 import requests
@@ -100,5 +100,5 @@ def _reverse_name(lat: float, lon: float) -> str:
         r.raise_for_status()
         data = r.json()
         return _extract_name(data.get("address", {}), data)
-    except Exception:
+    except (requests.RequestException, ValueError, KeyError, TypeError):
         return "unknown"
