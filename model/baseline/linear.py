@@ -80,7 +80,7 @@ def _fit_target_group(
             else:
                 model.fit(x_arr, y_arr)
         cv_est = (
-            Ridge(alpha=float(model.alpha_))
+            Ridge(alpha=float(model.alpha_ or 1.0))
             if isinstance(model, RidgeCV)
             else estimator
         )
