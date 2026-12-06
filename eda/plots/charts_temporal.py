@@ -174,29 +174,72 @@ def plot_rolling_stationarity(df: pl.DataFrame, cols: list[str], out_path: Path,
     return out_path
 
 
-def plot_acf_correlogram(df: pl.DataFrame, cols: list[str], out_path: Path, nlags: int = 168) -> Path:
-    selected = [c for c in cols if c in df.columns]
-    ordered = df.sort("time")
-    lags = list(range(1, nlags + 1))
+def plot_acf_pacf_grid(
+    stats_map: dict[str, dict[str, object]], cols: list[str], out_path: Path, nlags: int = 168
+) -> Path:
+    selected = [c for c in cols if c in stats_map]
     day_marks = list(range(24, nlags + 1, 24))
-    fig, axes = plt.subplots(len(selected), 1, figsize=(15, 2.5 * len(selected)), sharex=True, squeeze=False)
+    fig, axes = plt.subplots(len(selected), 2, figsize=(16, 2.5 * len(selected)), sharex=True, squeeze=False)
     for r_idx, col in enumerate(selected):
-        ax = axes[r_idx, 0]
-        arr = ordered[col].cast(pl.Float64).to_numpy()
-        arr = arr - arr.mean()
-        denom = float((arr ** 2).sum())
-        vals = [float((arr[:-k] * arr[k:]).sum() / denom) if denom > 0 else 0.0 for k in lags]
-        band = 1.96 / (len(arr) ** 0.5)
-        for mark in day_marks:
-            ax.axvline(mark, color="#888888", linestyle=":", linewidth=0.8, alpha=0.65)
-        ax.axhspan(-band, band, color="#1b3b5c", alpha=0.15)
-        ax.axhline(0.0, color="#333333", linewidth=0.8)
-        ax.vlines(lags, 0.0, vals, color="#1b3b5c", linewidth=1.0, alpha=0.85)
-        ax.set_ylabel(col, fontsize=9)
-        ax.set_xticks([0] + day_marks)
-        ax.grid(True, axis="y", linestyle="--", linewidth=0.4, alpha=0.5)
+        res = stats_map[col]
+        lags = res["lags"]
+        for c_idx, (key, bkey, color, ttl) in enumerate([
+            ("acf", "acf_band", "#1b3b5c", f"ACF (1–{nlags}h)"),
+            ("pacf", "pacf_band", "#d95f02", f"PACF (1–{nlags}h)"),
+        ]):
+            ax = axes[r_idx, c_idx]
+            vals, band = res[key], res[bkey]
+            for mark in day_marks:
+                ax.axvline(mark, color="#888888", linestyle=":", linewidth=0.8, alpha=0.65)
+            ax.fill_between(lags, -band, band, color=color, alpha=0.15)
+            ax.axhline(0.0, color="#333333", linewidth=0.8)
+            ax.vlines(lags, 0.0, vals, color=color, linewidth=1.0, alpha=0.85)
+            ax.scatter(lags, vals, color=color, s=7, zorder=3)
+            if r_idx == 0:
+                ax.set_title(ttl, fontsize=10, fontweight="bold")
+            if c_idx == 0:
+                ax.set_ylabel(col, fontsize=9)
+            ax.set_xticks([0] + day_marks)
+            ax.grid(True, axis="y", linestyle="--", linewidth=0.4, alpha=0.5)
     axes[-1, 0].set_xlabel("Lag (hours)", fontsize=9)
-    fig.suptitle("Autocorrelation (ACF, 1–168h) — 24h Harmonics Marked", fontsize=12, y=1.003)
+    axes[-1, 1].set_xlabel("Lag (hours)", fontsize=9)
+    fig.suptitle("Autocorrelation (ACF) & Partial Autocorrelation (PACF) — 24h Harmonics Marked", fontsize=12, y=1.003)
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def plot_mstl_components(
+    decomps: dict[str, pl.DataFrame], cols: list[str], out_path: Path, zoom_days: int = 14
+) -> Path:
+    selected = [c for c in cols if c in decomps]
+    specs = [
+        ("Observed (Full)", "observed", "#1b3b5c", "%Y-%m", False),
+        ("Trend + Annual (Full)", "trend", "#d95f02", "%Y-%m", False),
+        (f"Daily 24h (Last {zoom_days}d)", "seasonal_daily", "#1b9e77", "%b %d", True),
+        (f"Weekly 168h (Last {zoom_days}d)", "seasonal_weekly", "#7570b3", "%b %d", True),
+        ("Residual (Full)", "resid", "#555555", "%Y-%m", False),
+    ]
+    fig, axes = plt.subplots(len(selected), 5, figsize=(19, 2.3 * len(selected)), squeeze=False)
+    for r_idx, col in enumerate(selected):
+        comp = decomps[col]
+        zoom = comp.tail(zoom_days * 24)
+        for c_idx, (hdr, key, color, dfmt, use_zoom) in enumerate(specs):
+            src = zoom if use_zoom else comp
+            ax = axes[r_idx, c_idx]
+            ax.plot(src["time"].to_list(), src[key].to_list(), color=color, linewidth=0.65, alpha=0.9)
+            if r_idx == 0:
+                ax.set_title(hdr, fontsize=9.5, fontweight="bold")
+            if c_idx == 0:
+                ax.set_ylabel(col, fontsize=9)
+            ax.xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=4))
+            ax.xaxis.set_major_formatter(mdates.DateFormatter(dfmt))
+            ax.tick_params(axis="x", labelsize=7, rotation=20)
+            ax.tick_params(axis="y", labelsize=7)
+            ax.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+    fig.suptitle("MSTL Multi-Seasonal Decomposition (24h + 168h)", fontsize=12, y=1.003)
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=130, bbox_inches="tight")

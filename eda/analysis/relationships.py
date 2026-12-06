@@ -64,3 +64,15 @@ def split_drift_summary(df: pl.DataFrame, cols: list[str], time_col: str = "time
             }
         )
     return rows
+
+
+def leakage_audit_table() -> list[dict[str, str]]:
+    return [
+        {"target": "aqi", "banned_features": "pm25, pm10, no2, co, so2, o3, dust, aod", "reason": "US AQI is directly computed from pollutant concentrations", "rule": "Allowed at <= t; banned at t+24"},
+        {"target": "temp", "banned_features": "feels_like, dew_point", "reason": "Formula clones of temperature and humidity", "rule": "feels_like dropped; dew_point <= t only"},
+        {"target": "humidity", "banned_features": "feels_like, dew_point", "reason": "Thermodynamic functions of relative humidity", "rule": "feels_like dropped; dew_point <= t only"},
+        {"target": "uv_index", "banned_features": "uv_clear_sky, shortwave_rad", "reason": "Clear-sky UV and solar irradiance directly scale UV", "rule": "uv_clear_sky dropped; shortwave_rad <= t only"},
+        {"target": "wind_speed", "banned_features": "wind_gust, feels_like", "reason": "Wind gust bounds speed; apparent temp uses wind chill", "rule": "feels_like dropped; wind_gust <= t only"},
+        {"target": "raining", "banned_features": "rain_mm, weather_code, rain_prob", "reason": "raining is defined as rain_mm >= 0.1; weather_code encodes rain", "rule": "weather_code & rain_prob dropped; rain_mm <= t only"},
+        {"target": "rain_mm", "banned_features": "raining, weather_code, rain_prob", "reason": "Direct binary/categorical encoding of precipitation", "rule": "weather_code & rain_prob dropped; raining <= t only"},
+    ]

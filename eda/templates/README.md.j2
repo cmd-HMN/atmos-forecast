@@ -2,11 +2,11 @@
 
 # AgentWeather EDA Layer
 
-Exploratory data analysis, physical quality audits, temporal diagnostics, and drift checks for Lahore hourly weather and AQI data.
+Exploratory data analysis, physical quality audits, temporal diagnostics, stationarity tests, and model readiness synthesis for Lahore hourly weather and AQI data.
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Polars](https://img.shields.io/badge/polars-2.1+-CD792C?logo=polars&logoColor=white)
-![Matplotlib](https://img.shields.io/badge/plots-18%20charts-11557C)
+![Plots](https://img.shields.io/badge/plots-19%20charts-11557C)
 ![Jinja2](https://img.shields.io/badge/docs-Jinja2-B41717?logo=jinja&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -14,39 +14,31 @@ Exploratory data analysis, physical quality audits, temporal diagnostics, and dr
 
 ---
 
-The `eda` package converts the four exploratory notebooks into a reproducible CLI that audits data integrity, distributions, seasonality, correlations, and multi-year drift, saves all 18 notebook-grade visual diagnostics to `assets/eda/`, and renders this report dynamically from the current dataset snapshot.
+The `eda` package converts the four exploratory notebooks into a reproducible CLI that audits data integrity, distributions, Yeo-Johnson vs `log1p`, seasonality, MSTL variance decomposition, ACF/PACF, ADF/KPSS stationarity, leakage, and multi-year drift, saves all 19 notebook-grade charts to `assets/eda/`, and renders this report dynamically from the current dataset snapshot.
 
 Contents
 
-- [Why This EDA Matters](#why-this-eda-matters)
-  - [Notebooks & Module Mapping](#notebooks--module-mapping)
-  - [Design Reasoning](#design-reasoning)
+- [Notebooks & Module Mapping](#notebooks--module-mapping)
 - [Quick Start (CLI)](#quick-start-cli)
-- [Dataset Overview & Continuity](#dataset-overview--continuity)
+- [Dataset Overview & Hourly Availability](#dataset-overview--hourly-availability)
 - [Physical Bounds & Spike Audit](#physical-bounds--spike-audit)
-- [Distributions, Skewness & Domain Bins](#distributions-skewness--domain-bins)
-- [Temporal Structure, Seasonality & Stationarity](#temporal-structure-seasonality--stationarity)
-- [Relationships, Lead-Lag Drivers & Operational Checks](#relationships-lead-lag-drivers--operational-checks)
+- [Distributions, Yeo-Johnson vs log1p & Domain Bins](#distributions-yeo-johnson-vs-log1p--domain-bins)
+- [Temporal Structure, YoY Smog & MSTL Decomposition](#temporal-structure-yoy-smog--mstl-decomposition)
+- [ACF / PACF & Stationarity (ADF / KPSS)](#acf--pacf--stationarity-adf--kpss)
+- [Relationships, Leakage Audit & Drift](#relationships-leakage-audit--drift)
+- [Operational Target Checks](#operational-target-checks)
+- [Dataset Verdict & Model Readiness Recommendations](#dataset-verdict--model-readiness-recommendations)
 
 ---
 
-## Why This EDA Matters
+## Notebooks & Module Mapping
 
-### Notebooks & Module Mapping
-
-| Stage | Notebook | Module | Focus |
-| --- | --- | --- | --- |
-| Part 1 | [eda_p1.ipynb](notebooks/eda_p1.ipynb) | `eda.core.loader`, `eda.analysis.quality` | Nulls, hourly continuity, `:15` sub-hourly timestamps, physical bounds |
-| Part 2 | [eda_p2.ipynb](notebooks/eda_p2.ipynb) | `eda.analysis.distributions`, `eda.plots.charts` | Raw distributions, Q-Q plots, `log1p` skew, domain bins, rolling-MAD spikes |
-| Part 3 | [eda_p3.ipynb](notebooks/eda_p3.ipynb) | `eda.analysis.temporal`, `eda.plots.charts_temporal` | Diurnal/weekly/monthly profiles, seasonal daily swings, YoY smog, ACF, 30d rolling stability |
-| Part 4 | [eda_p4.ipynb](notebooks/eda_p4.ipynb) | `eda.analysis.relationships`, `eda.plots.charts_rel` | Pearson/Spearman matrices, 0–48h lagged cross-corr & heatmap, leakage matrix, PSI/KS drift, operational checks |
-
-### Design Reasoning
-
-- **Retain all flagged spikes:** On the current snapshot, rolling-MAD flags at most `{{ insights.max_spike_pct }}%` per variable (`{{ insights.temp_spikes }}` in `temp`); inspection confirms these are real storm gusts, dust storms, and winter smog inversions rather than sensor errors.
-- **Prefer `log1p` over Yeo-Johnson:** `log1p` is parameter-free, prevents train/test leakage, and has an exact `expm1` inverse while compressing right-skewed pollutant and wind tails.
-- **Drop weekday and 168-hour lags:** Maximum weekday median spread across audited columns is `{{ insights.max_weekday_spread_pct }}%`, while diurnal (24h) and seasonal (`hour x month`) cycles dominate.
-- **Track live drift & rain sparsity:** Current drift watch/flag columns are `{{ insights.drifted_summary }}`, and overall rain frequency is `{{ insights.rain_overall_pct }}%`, motivating causal recency weights and a 2-stage rain hurdle target.
+| Notebook | Python Modules | Focus |
+| --- | --- | --- |
+| [eda_p1.ipynb](notebooks/eda_p1.ipynb) | `eda.core.loader`, `eda.analysis.quality` | Nulls, 24h×Day availability heatmap, `:15` timestamps, physical bounds |
+| [eda_p2.ipynb](notebooks/eda_p2.ipynb) | `eda.analysis.distributions`, `eda.plots.charts` | Quantiles, Q-Q plots, Yeo-Johnson vs `log1p`, domain bins, rolling-MAD spikes |
+| [eda_p3.ipynb](notebooks/eda_p3.ipynb) | `eda.analysis.temporal`, `eda.plots.charts_temporal` | Diurnal/weekly/monthly profiles, seasonal swings, YoY smog, MSTL, ACF/PACF, ADF/KPSS, 30d rolling |
+| [eda_p4.ipynb](notebooks/eda_p4.ipynb) | `eda.analysis.relationships`, `eda.plots.charts_rel` | Pearson/Spearman heatmaps, 0–48h lagged cross-corr & heatmap, leakage audit, PSI/KS drift, rain & AQI checks |
 
 ---
 
@@ -62,7 +54,7 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 ---
 
-## Dataset Overview & Continuity
+## Dataset Overview & Hourly Availability
 
 *Generated dynamically on **{{ generated_at }}** from the live dataset snapshot.*
 
@@ -75,9 +67,9 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 | Time Gaps (>1h) | `{{ gap_count }}` |
 
 {% if plots.time_continuity %}
-![Daily Hourly Coverage & Continuity](../{{ plots.time_continuity }})
+![Hourly Timestamp Availability Heatmap](../{{ plots.time_continuity }})
 
-*Explanation (live snapshot):* Across `{{ rows }}` merged rows (`{{ time_min }}` to `{{ time_max }}`), daily coverage stays anchored at 24 hours/day with `{{ gap_count }}` interior multi-hour gap(s) and `{{ missing_count }}` raw column(s) containing nulls. Any future drop below 24h/day immediately surfaces here when re-running `uv run eda`.
+*Explanation (live snapshot):* Exact 24h × Calendar Day availability heatmap across `{{ rows }}` rows (`{{ time_min }}` to `{{ time_max }}`), showing `{{ gap_count }}` multi-hour gap(s) and `{{ missing_count }}` column(s) with nulls. Any missing hour appears as a red cell immediately when re-running `uv run eda`.
 {% endif %}
 
 ---
@@ -103,46 +95,64 @@ No physical bound violations detected.
 {% if plots.spikes %}
 ![Flagged Spikes Overview](../{{ plots.spikes }})
 
-*Explanation (live snapshot):* Physical checks found `{{ bound_total }}` total rule violation(s), and rolling-MAD (`window=25`, `k=8`) flagged at most `{{ insights.max_spike_pct }}%` of rows per column (`{{ insights.temp_spikes }}` in `temp`). Because flagged points align with real convective gusts, dust storms, and winter smog inversions, all values are retained rather than clipped.
+*Explanation (live snapshot):* Physical checks found `{{ bound_total }}` minor row-wise anomalies, and rolling-MAD (`window=25`, `k=8`) flagged at most `{{ insights.max_spike_pct }}%` of rows per column (`{{ insights.temp_spikes }}` in `temp`). Because flagged points correspond to real convective gusts, summer dust storms, and winter smog inversions, all spikes are retained.
 {% endif %}
 
 ---
 
-## Distributions, Skewness & Domain Bins
+## Distributions, Yeo-Johnson vs log1p & Domain Bins
+
+### Numeric Quantiles & Shape Summary
+
+| Column | Skew | Kurtosis | p1 | p5 | p50 | p95 | p99 | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+{% for r in numeric_summary %}
+| `{{ r.column }}` | {{ r.skew }} | {{ r.kurtosis }} | {{ r.p1 }} | {{ r.p5 }} | {{ r.p50 }} | {{ r.p95 }} | {{ r.p99 }} | {{ r.max }} |
+{% endfor %}
 
 {% if plots.numeric_dist %}
 ![Raw Numerical Feature Distributions](../{{ plots.numeric_dist }})
 
-*Explanation (live snapshot):* Raw histograms across all `{{ cols }}` dataset metrics show bounded near-symmetric weather variables (`temp`, `humidity`, `pressure`) contrasted against heavily right-skewed air-quality and precipitation distributions (`aqi` median = `{{ insights.aqi_median }}`).
+*Explanation (live snapshot):* Raw histograms contrast bounded near-symmetric weather variables (`temp`, `humidity`, `pressure`) against heavily right-skewed air-quality and precipitation distributions (`aqi` median = `{{ insights.aqi_median }}`).
 {% endif %}
 
 {% if plots.qq_plots %}
 ![Normal Q-Q Plots](../{{ plots.qq_plots }})
 
-*Explanation (live snapshot):* Normal Q-Q plots highlight strong upper-tail curvature in pollutants (`pm25`, `pm10`, `co`, `dust`) and `wind_speed`, confirming why `log1p` is applied selectively to skewed columns rather than uniformly across all features.
+*Explanation (live snapshot):* Normal Q-Q plots confirm severe upper-tail curvature in pollutants and wind speed, justifying selective skew transforms rather than transforming symmetric weather columns.
 {% endif %}
 
-| Column | Skew Before | Skew After `log1p` |
-| --- | ---: | ---: |
+### Yeo-Johnson vs `log1p` Comparison
+
+| Column | Skew Before | YJ Lambda | Skew After YJ | Skew After `log1p` |
+| --- | ---: | ---: | ---: | ---: |
 {% for r in log1p_skew %}
-| `{{ r.column }}` | {{ r.skew_before }} | {{ r.skew_after }} |
+| `{{ r.column }}` | {{ r.skew_before }} | {{ r.yj_lambda }} | {{ r.skew_after_yj }} | {{ r.skew_after }} |
 {% endfor %}
 
 {% if plots.distributions %}
-![Skewed Distributions — Raw vs log1p](../{{ plots.distributions }})
+![Skewed Distributions — Raw vs Yeo-Johnson vs log1p](../{{ plots.distributions }})
 
-*Explanation (live snapshot):* Parameter-free `log1p` compresses heavy right tails across all `{{ log1p_skew | length }}` skewed variables without fitting parameters on future data, while original raw columns stay beside the `_log` copies for tree models.
+*Explanation (live snapshot):* Both Yeo-Johnson and `log1p` compress heavy right tails, and most skewed pollutants/wind variables have fitted Yeo-Johnson `lambda` near `0` (where Yeo-Johnson converges to `log1p`). **`log1p` is chosen for preprocessing** because it has zero fitted parameters (no train/val leakage or drift on live data), an exact `expm1` inverse, and avoids collapsing zero-inflated `rain_mm` (extreme negative `lambda`).
 {% endif %}
+
+### AQI Band Distribution
+
+| Band | Hours | Share (%) |
+| --- | ---: | ---: |
+{% for r in aqi_bands %}
+| {{ r.band }} | {{ r.hours }} | {{ r.pct }}% |
+{% endfor %}
 
 {% if plots.categorical_bins %}
 ![Domain-Binned Categorical Distributions](../{{ plots.categorical_bins }})
 
-*Explanation (live snapshot):* The largest EPA AQI band in the current snapshot is `{{ insights.top_band.band }}` (`{{ insights.top_band.pct }}%` of all hours; overall AQI median = `{{ insights.aqi_median }}`), while wet hours (`>= 0.1 mm`) account for only `{{ insights.rain_overall_pct }}%` of the timeline.
+*Explanation (live snapshot):* Dominant EPA AQI band is `{{ insights.top_band.band }}` (`{{ insights.top_band.pct }}%`; median AQI = `{{ insights.aqi_median }}`), while wet hours (`>= 0.1 mm`) occur on only `{{ insights.rain_overall_pct }}%` of the timeline.
 {% endif %}
 
 ---
 
-## Temporal Structure, Seasonality & Stationarity
+## Temporal Structure, YoY Smog & MSTL Decomposition
 
 | Column | Hour Min | Hour Max | Weekday Spread (%) | Month Min | Month Max |
 | --- | --- | --- | ---: | --- | --- |
@@ -153,56 +163,98 @@ No physical bound violations detected.
 {% if plots.temporal_aq %}
 ![Air Quality Temporal Profiles](../{{ plots.temporal_aq }})
 
-*Explanation (live snapshot):* Diurnal profiles show combustion pollutants peaking overnight and troughing in afternoon mixing while `o3` follows the opposite photochemical cycle; weekday spread remains low (max `{{ insights.max_weekday_spread_pct }}%`), whereas monthly curves separate winter smog from summer dust/ozone.
+*Explanation (live snapshot):* Combustion pollutants peak overnight and trough in afternoon mixing while `o3` mirrors them; weekday spread stays low (max `{{ insights.max_weekday_spread_pct }}%`), whereas monthly curves separate winter smog from summer dust/ozone.
 {% endif %}
 
 {% if plots.temporal_weather %}
 ![Weather Temporal Profiles](../{{ plots.temporal_weather }})
 
-*Explanation (live snapshot):* Weather variables exhibit clean diurnal temperature/humidity opposition, a semidiurnal pressure tide, near-zero weekday variation, and strong monsoon/winter seasonality that directly governs pollutant dispersion.
+*Explanation (live snapshot):* Weather variables show clean diurnal temperature/humidity opposition, a semidiurnal pressure tide, near-zero weekday variation, and strong monsoon/winter seasonality.
 {% endif %}
 
 {% if plots.seasonal_daily %}
 ![Seasonal Daily Profiles](../{{ plots.seasonal_daily }})
 
-*Explanation (live snapshot):* Splitting diurnal curves by meteorological season shows both amplitude and peak-hour phase shifting sharply between Winter (DJF), Spring (MAM), Summer (JJA), and Autumn (SON), justifying explicit `hour x month` interaction features.
+*Explanation (live snapshot):* Diurnal amplitude and peak-hour phase shift dramatically across Winter, Spring, Summer, and Autumn, requiring `hour x month` interaction terms.
 {% endif %}
+
+### Year-over-Year Smog Seasons (Oct–Feb AQI)
+
+| Season | Hours | Median AQI | p90 AQI |
+| --- | ---: | ---: | ---: |
+{% for r in yoy_smog %}
+| `{{ r.season }}` | {{ r.hours }} | {{ r.median }} | {{ r.p90 }} |
+{% endfor %}
 
 {% if plots.yoy_smog %}
 ![Year-over-Year Smog Comparison](../{{ plots.yoy_smog }})
 
-*Explanation (live snapshot):* Across all `{{ insights.yoy_seasons_count }}` Oct–Feb smog seasons in the current dataset, comparing calendar-month medians and 72-hour rolling smog trajectories tracks whether incoming years match historical winter severity or exhibit new level shifts.
+*Explanation (live snapshot):* Across `{{ insights.yoy_seasons_count }}` Oct–Feb smog seasons, `aqi` and `pm25` stay consistent across years while `co` and `wind_speed` show multi-year level shifts worth monitoring during split design.
 {% endif %}
+
+### MSTL Variance Attribution (24h Daily + 168h Weekly)
+
+| column | trend_share_% | daily_24h_share_% | weekly_168h_share_% | seasonality_total_% | residual_share_% | trend_vs_obs_% | seas_vs_obs_% | resid_vs_obs_% |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+{% for r in mstl_table %}
+| `{{ r.column }}` | {{ r.trend_share_pct }} | {{ r.daily_24h_share_pct }} | {{ r.weekly_168h_share_pct }} | {{ r.seasonality_total_pct }} | {{ r.residual_share_pct }} | {{ r.trend_vs_obs_pct }} | {{ r.seas_vs_obs_pct }} | {{ r.resid_vs_obs_pct }} |
+{% endfor %}
+
+{% if plots.mstl %}
+![MSTL Multi-Seasonal Decomposition](../{{ plots.mstl }})
+
+*Explanation (live snapshot):* MSTL confirms weekly (168h) seasonality is negligible everywhere (max `{{ insights.max_mstl_weekly_pct }}%`), justifying dropping weekday features and 168-hour lags. `o3` and `no2` are diurnal-dominated, `aqi`/`pm25`/`aod` are trend-dominated, and `dust`/`pm10` are residual/weather-event dominated.
+{% endif %}
+
+---
+
+## ACF / PACF & Stationarity (ADF / KPSS)
+
+### Autocorrelation & PACF Harmonic Summary
+
+| Column | ACF 1h | ACF 24h | ACF 48h | ACF 168h | First ACF < 0.2 | Sig 24h PACF Lags |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+{% for r in autocorr %}
+| `{{ r.column }}` | {{ r.acf_1h }} | {{ r.acf_24h }} | {{ r.acf_48h }} | {{ r.acf_168h }} | {{ r.first_below_02 }} | `{{ r.sig_24h_pacf }}` |
+{% endfor %}
 
 {% if plots.acf_pacf %}
-![Autocorrelation (ACF 1–168h)](../{{ plots.acf_pacf }})
+![Autocorrelation (ACF) & Partial Autocorrelation (PACF)](../{{ plots.acf_pacf }})
 
-*Explanation (live snapshot):* 1–168h ACF correlograms with 24-hour harmonics marked quantify short-range persistence and daily periodicity across `aqi`, `pm25`, `o3`, `temp`, and `wind_speed`, guiding our compact lag set (`1, 2, 3, 6, 12, 24, 48h`).
+*Explanation (live snapshot):* Side-by-side 1–168h ACF and PACF plots with 24-hour harmonics marked confirm high 1-hour persistence, strong 24h/48h PACF spikes, pure 24h oscillation on `o3`, and short memory on `wind_speed`, directly setting our compact lag set (`1, 2, 3, 6, 12, 24, 48h`).
 {% endif %}
+
+### Stationarity Tests (ADF & KPSS) — Air Quality
+
+| Column | Series | ADF Stat | ADF p | KPSS Stat | KPSS p | Verdict |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+{% for r in stat_aq %}
+| `{{ r.column }}` | `{{ r.series }}` | {{ r.adf_stat }} | {{ r.adf_p }} | {{ r.kpss_stat }} | {{ r.kpss_p }} | `{{ r.verdict }}` |
+{% endfor %}
 
 {% if plots.rolling_aq %}
 ![30-Day Rolling Mean & Std — Air Quality](../{{ plots.rolling_aq }})
 
-*Explanation (live snapshot):* Thirty-day rolling mean and standard deviation curves for air quality capture seasonal heteroscedasticity (variance rising sharply during winter smog and summer dust peaks) and expose any multi-year baseline shifts as new months arrive.
+*Explanation (live snapshot):* All air-quality series reject a unit root (`ADF p = 0.0`, no first-differencing needed) while failing KPSS due to the 365-day annual cycle and strong seasonal heteroscedasticity (winter PM2.5 / summer dust variance surges).
 {% endif %}
+
+### Stationarity Tests (ADF & KPSS) — Weather
+
+| Column | Series | ADF Stat | ADF p | KPSS Stat | KPSS p | Verdict |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+{% for r in stat_weather %}
+| `{{ r.column }}` | `{{ r.series }}` | {{ r.adf_stat }} | {{ r.adf_p }} | {{ r.kpss_stat }} | {{ r.kpss_p }} | `{{ r.verdict }}` |
+{% endfor %}
 
 {% if plots.rolling_weather %}
 ![30-Day Rolling Mean & Std — Weather](../{{ plots.rolling_weather }})
 
-*Explanation (live snapshot):* Thirty-day rolling weather stability tracks whether `temp`, `humidity`, `pressure`, `wind_speed`, and `shortwave_rad` maintain consistent annual envelopes across years; current drift flags: `{{ insights.drifted_summary }}`.
+*Explanation (live snapshot):* Weather variables are cycle-stationary (`ADF p < 0.005`, no differencing needed); `temp`, `humidity`, `pressure`, and `shortwave_rad` repeat steady annual envelopes while `wind_speed` shows the highest KPSS stat due to a multi-year downward step.
 {% endif %}
-
-### Lag Autocorrelation
-
-| Column | ACF 1h | ACF 24h | ACF 48h | ACF 168h |
-| --- | ---: | ---: | ---: | ---: |
-{% for r in autocorr %}
-| `{{ r.column }}` | {{ r.acf_1h }} | {{ r.acf_24h }} | {{ r.acf_48h }} | {{ r.acf_168h }} |
-{% endfor %}
 
 ---
 
-## Relationships, Lead-Lag Drivers & Operational Checks
+## Relationships, Leakage Audit & Drift
 
 ### Near-Duplicate Pairs (`|r| >= 0.95`)
 
@@ -215,28 +267,36 @@ No physical bound violations detected.
 {% if plots.correlation %}
 ![Pearson and Spearman Correlation Matrices](../{{ plots.correlation }})
 
-*Explanation (live snapshot):* Side-by-side Pearson and Spearman matrices identify `{{ insights.near_dup_count }}` near-duplicate pair(s) with `|r| >= 0.95`, guiding redundant column removal (`surface_pressure`, `feels_like`, `uv_clear_sky`, `direct_rad`, `diffuse_rad`) before modeling.
+*Explanation (live snapshot):* Side-by-side Pearson and Spearman matrices flag `{{ insights.near_dup_count }}` near-duplicate pair(s) (`|r| >= 0.95`) that are removed in preprocessing to avoid collinearity and formula leakage.
 {% endif %}
 
 {% if plots.lagged_corr %}
 ![Lagged Cross-Correlation vs AQI](../{{ plots.lagged_corr }})
 
-*Explanation (live snapshot):* 0–48h lagged cross-correlations quantify how meteorological drivers (`wind_speed`, `humidity`, `pressure`, `temp`, `rain_mm`, `cloud_cover`) lead `aqi` across diurnal cycles, ranking the strongest lead lag per driver.
+*Explanation (live snapshot):* 0–48h lagged cross-correlations quantify which meteorological drivers lead `aqi` and at which lag hours.
 {% endif %}
 
 {% if plots.lag_heatmap %}
 ![Lagged Cross-Correlation Heatmap vs AQI](../{{ plots.lag_heatmap }})
 
-*Explanation (live snapshot):* The 3-hour-stepped lead-lag heatmap visualizes the full 0–48h driver-to-AQI correlation surface in one view, highlighting which weather features strengthen or invert sign over a 24-hour forecast horizon.
+*Explanation (live snapshot):* Full 3-hour-stepped 0–48h lead-lag heatmap against `aqi`, showing how driver correlations evolve across the 24-hour forecast horizon.
 {% endif %}
+
+### Same-Timestamp Leakage Audit (Hard Ban at `t+24`)
+
+| Target | Banned Same-Time Features | Reason | Enforcement Rule |
+| --- | --- | --- | --- |
+{% for r in leakage_rows %}
+| `{{ r.target }}` | `{{ r.banned_features }}` | {{ r.reason }} | {{ r.rule }} |
+{% endfor %}
 
 {% if plots.leakage_matrix %}
 ![Same-Timestamp Leakage Matrix](../{{ plots.leakage_matrix }})
 
-*Explanation (live snapshot):* The leakage audit matrix documents every same-timestamp target–feature pair banned at `t+24` (formula clones and target-derived columns), enforced programmatically by `assert_no_leakage()` during preprocessing.
+*Explanation (live snapshot):* Every red cell (`1`) denotes a target–feature pair banned at `t+24`. Only causal lags (`<= t`) are allowed, enforced programmatically via `assert_no_leakage()`.
 {% endif %}
 
-### Chronological Split Drift
+### Chronological Split Drift (PSI / KS)
 
 | Column | PSI (Val) | PSI (Test) | KS (Test) | Status |
 | --- | ---: | ---: | ---: | --- |
@@ -244,8 +304,42 @@ No physical bound violations detected.
 | `{{ r.column }}` | {{ r.psi_val }} | {{ r.psi_test }} | {{ r.ks_test }} | {{ r.status }} |
 {% endfor %}
 
+---
+
+## Operational Target Checks
+
+### Monthly Rain Frequency (`>= 0.1 mm`)
+
+| Month | Wet Hours (%) | Median Wet Intensity (mm/h) |
+| --- | ---: | ---: |
+{% for r in rain_monthly %}
+| M{{ "%02d"|format(r.month) }} | {{ r.wet_pct }}% | {{ r.wet_median_mm }} |
+{% endfor %}
+
 {% if plots.operational %}
 ![Operational Checks — Rain Seasonality & 24h AQI Movement](../{{ plots.operational }})
 
-*Explanation (live snapshot):* Monthly rain frequency ranges from `{{ insights.rain_low_pct }}%` (month `{{ insights.rain_low_month }}`) up to `{{ insights.rain_peak_pct }}%` (month `{{ insights.rain_peak_month }}`, overall `{{ insights.rain_overall_pct }}%`), while median 24-hour AQI movement is `{{ insights.median_aqi_delta_24h }}` points—setting the live operational volatility benchmark.
+*Explanation (live snapshot):* Rain rate swings from `{{ insights.rain_low_pct }}%` (M{{ "%02d"|format(insights.rain_low_month) }}) to `{{ insights.rain_peak_pct }}%` (M{{ "%02d"|format(insights.rain_peak_month) }}, overall `{{ insights.rain_overall_pct }}%`), while median 24-hour AQI movement is `{{ insights.median_aqi_delta_24h }}` points.
 {% endif %}
+
+---
+
+## Dataset Verdict & Model Readiness Recommendations
+
+### Overall Dataset Verdict
+- **Data Quality:** **High.** Continuous hourly ERA5/CAMS archive (`{{ rows }}` rows, `{{ gap_count }}` gap(s), `{{ bound_total }}` minor row-wise bound fixes). Ready for production forecasting once `:15` live timestamps are snapped to UTC hours.
+- **Drift Verdict:** Seven of eight targets are stable across years; flagged/watch drift column(s): `{{ insights.drifted_summary }}`. Mitigate with a past-only 30-day rolling anomaly and causal exponential recency weights on `train`.
+
+### Recommended Split & Feature Policy
+- **Chronological Split (48h embargo gaps):** `train` (`2022-09`–`2024-08`, 2 winters), `val` (`2024-09`–`2025-08`, 1 winter), `test` (`2025-09`–end, 1+ winter) so every partition contains a Nov–Jan smog season and zero 48h lags/24h targets leak across boundaries.
+- **Features to Keep:** 21 cleaned raw sensors + `wind_u`/`wind_v` + `log1p` copies of 9 skewed vars + cyclical `hour`/`month` + `hour x month` interactions + causal 30d `wind_speed` anomaly + compact lags (`1, 2, 3, 6, 12, 24, 48h`), rolling means (`6, 24h`), rolling std (`24h`), 1h diffs, 3h pressure diff, rain rolling sums (`6, 24h`), and `hours_since_last_rain` (total ~145 features).
+- **Features to Drop:** `location`, `lat`, `lon`, `surface_pressure`, `feels_like`, `uv_clear_sky`, `direct_rad`, `diffuse_rad`, `weather_code`, `is_day`, `rain_prob`, weekday features, and 168-hour lags.
+
+### Model-Family Readiness Matrix
+
+| Model Family | Models | Dataset Export | Key EDA-Driven Setup |
+| --- | --- | --- | --- |
+| **Classical Tree ML** | Random Forest, LightGBM, XGBoost | `tab_raw_*.parquet` | Unscaled raw + `_log` + lags; retain all real spikes; use `wind_recency_weight` for wind targets |
+| **Linear / Regularized** | Ridge, ElasticNet | `tab_scaled_*.parquet` | Train-only standardized features + `log1p` + `hour x month` interactions; hurdle rain (`y_raining` + `y_rain_wet`) |
+| **Deep Learning** | LSTM / Temporal CNN | `seq_*.npz` `(n, 72, 145)` | 72-hour continuous windows (never crossing gaps); train-scaled targets; Huber/MAE loss for extreme smog/dust |
+| **Statistical Time Series** | SARIMAX, Prophet | `series_*.parquet` | `d=0, D=0` (ADF `p < 0.005`), `s=24` (weekly < 5%), Fourier daily + annual harmonics, exogenous weather lags `<= t` |

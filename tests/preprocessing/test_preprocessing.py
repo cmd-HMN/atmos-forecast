@@ -53,19 +53,24 @@ def _synthetic_hourly(n: int = 620) -> pl.DataFrame:
     )
 
 
-def test_snap_to_hour__floors_subhourly_and_keeps_last() -> None:
+def test_snap_to_hour__prefers_exact_hour_and_drops_stray_subhourly() -> None:
     df = pl.DataFrame(
         {
-            "time": ["2026-12-05T10:00:00+05:00", "2026-12-05T10:15:00+05:00", "2026-12-05T11:00:00+05:00"],
-            "temp": [18.0, 18.5, 19.0],
+            "time": [
+                "2026-12-05T10:00:00+05:00",
+                "2026-12-05T10:15:00+05:00",
+                "2026-12-05T11:15:00+05:00",
+            ],
+            "temp": [18.0, 18.5, 19.2],
         }
     )
     out, stats, snapped = snap_to_hour(df)
     assert out.height == 2
-    assert stats["sub_hourly_snapped"] == 1
+    assert stats["sub_hourly_snapped"] == 2
     assert stats["duplicates_removed"] == 1
-    assert len(snapped) == 1
-    assert float(out["temp"][0]) == 18.5
+    assert len(snapped) == 2
+    assert float(out["temp"][0]) == 18.0
+    assert float(out["temp"][1]) == 19.2
 
 
 def test_assert_hourly_continuity__raises_parity_error_on_gap() -> None:
