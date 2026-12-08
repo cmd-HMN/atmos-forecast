@@ -28,6 +28,9 @@ Contents
 - [Relationships, Leakage Audit & Drift](#relationships-leakage-audit--drift)
 - [Operational Target Checks](#operational-target-checks)
 - [Dataset Verdict & Model Readiness Recommendations](#dataset-verdict--model-readiness-recommendations)
+- [Resources](#resources)
+- [Data Source and License](#data-source-and-license)
+- [Author](#author)
 
 ---
 
@@ -343,3 +346,21 @@ No physical bound violations detected.
 | **Linear / Regularized** | Ridge, ElasticNet | `tab_scaled_*.parquet` | Train-only standardized features + `log1p` + `hour x month` interactions; hurdle rain (`y_raining` + `y_rain_wet`) |
 | **Deep Learning** | LSTM / Temporal CNN | `seq_*.npz` `(n, 72, 145)` | 72-hour continuous windows (never crossing gaps); train-scaled targets; Huber/MAE loss for extreme smog/dust |
 | **Statistical Time Series** | SARIMAX, Prophet | `series_*.parquet` | `d=0, D=0` (ADF `p < 0.005`), `s=24` (weekly < 5%), Fourier daily + annual harmonics, exogenous weather lags `<= t` |
+
+---
+
+## Resources
+
+- [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
+- [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api)
+- [US EPA Air Quality Index (AQI) Technical Assistance](https://www.airnow.gov/aqi/aqi-basics/)
+- [Statsmodels MSTL & Stationarity Tests](https://www.statsmodels.org/stable/tsa.html)
+- [Polars Documentation](https://docs.pola.rs/)
+
+## Data Source and License
+
+Data is sourced from [Open-Meteo](https://open-meteo.com/), licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). Code in this repository is licensed under the [MIT License](../LICENSE).
+
+## Author
+
+Hafiz Muhammad Noor · [GitHub](https://github.com/cmd-HMN) · [Website](https://hafiz-muhammad-noor.site)
