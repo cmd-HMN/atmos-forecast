@@ -56,17 +56,33 @@ def get_persistence_baseline(
     return dict(atmos_model.load_persistence_baseline(proc_dir))
 
 
-def load_champion_model(config_path: Path | None = None) -> dict[str, Any]:
-    # TODO: Implement via `atmos.model.load_champion(cfg)` once `model/registry/inference.py` is added.
-    raise NotImplementedError(
-        f"load_champion_model pending model/registry/inference.py (config_path={config_path})"
+def load_champion_model(
+    config_path: Path | dict[str, Any] | None = None,
+    family: str = "baseline",
+    root: Path | None = None,
+) -> dict[str, Any]:
+    return dict(
+        atmos_model.load_champion(
+            cfg=config_path,
+            family=family,
+            root=root,
+        )
     )
 
 
-def predict_24h_forecast(config_path: Path | None = None) -> dict[str, Any]:
-    # TODO: Implement via `atmos.model.predict_latest(cfg)` once `model/registry/inference.py` is added.
-    raise NotImplementedError(
-        f"predict_24h_forecast pending model/registry/inference.py (config_path={config_path})"
+def predict_24h_forecast(
+    config_path: Path | dict[str, Any] | None = None,
+    family: str = "baseline",
+    root: Path | None = None,
+    split: str = "test",
+) -> dict[str, Any]:
+    return dict(
+        atmos_model.predict_latest(
+            cfg=config_path,
+            family=family,
+            root=root,
+            split=split,
+        )
     )
 
 
