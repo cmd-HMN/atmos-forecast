@@ -181,6 +181,7 @@ uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocess
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-08](https://github.com/cmd-HMN/atmos-forecast/commit/9f011e00191247ad52439b2438b843814022102e) - **Feat:** add isolated LangGraph agent tools layer backed by atmos API and atmos.data
 - [2026-12-08](https://github.com/cmd-HMN/atmos-forecast/commit/996c3599ed9c53fcbdd87e0ebfabe701fb79fa58) - **Feat:** add JSONL ledger storage backend and atmos.data exports
 - [2026-12-06](https://github.com/cmd-HMN/atmos-forecast/commit/a8714b013ec0ff569d46abaaca2080998859f402) - **Feat:** add unified atmos Python API package and consolidated CLI entrypoint
 - [2026-12-06](https://github.com/cmd-HMN/atmos-forecast/commit/021e0f3b5964c43fb189086c441edc4bf5995900) - **Feat:** build modular model package with extensible registry, linear baselines v1–v4, champion selector, and CLI
