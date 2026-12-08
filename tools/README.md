@@ -35,8 +35,7 @@ Every module under `tools/` imports **strictly from `atmos`** (`from atmos impor
 | --- | --- | --- | --- |
 | `tools.common` | `sync_ledger_to_store`, `pull_ledger_from_store`, `load_prompt`, `append_forecasts`, `get_latest_forecasts`, `get_matured_forecasts`, `log_agent_call`, `get_failed_agent_calls`, `log_drift_event`, `save_alert_record`, `get_active_alerts` | **Implemented** | `atmos.data` (`hopsworks` + `ledger`) |
 | `tools.common` | `call_llm_with_fallback` | `TODO` | Pending Groq client + fallback + call log |
-| `tools.forecast` | `fetch_live_observation`, `sync_dataset_from_store`, `refresh_processed_features`, `get_persistence_baseline`, `save_forecast_to_ledger` | **Implemented** | `atmos.data`, `atmos.preprocess`, `atmos.model` |
-| `tools.forecast` | `load_champion_model`, `predict_24h_forecast` | `TODO` | Pending `model/registry/inference.py` |
+| `tools.forecast` | `fetch_live_observation`, `sync_dataset_from_store`, `refresh_processed_features`, `get_persistence_baseline`, `load_champion_model`, `predict_24h_forecast`, `save_forecast_to_ledger` | **Implemented** | `atmos.data`, `atmos.preprocess`, `atmos.model` |
 | `tools.alert` | `evaluate_forecast_hazards`, `check_hazards`, `load_alert_prompt` | **Implemented** | Deterministic rules + `atmos.load_yaml_config` |
 | `tools.alert` | `draft_audience_alerts` | `TODO` | Pending `call_llm_with_fallback` + Ledger |
 | `tools.report` | `load_report_prompt`, `build_fallback_report` | **Implemented** | Deterministic markdown fallback + `prompts.md` |

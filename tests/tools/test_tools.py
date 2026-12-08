@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from common.config import PROJECT_ROOT
+from tests.model.test_inference import _build_fixture_workspace
 from tools.alert import check_hazards, load_alert_prompt
 from tools.common import (
     AgentCallRecord,
@@ -168,11 +169,18 @@ def test_ledger_tools__roundtrip_via_atmos_data(tmp_path: Path) -> None:
     assert active[0]["metric"] == "y_aqi"
 
 
+def test_forecast_tools__load_champion_and_predict_24h(tmp_path: Path) -> None:
+    cfg = _build_fixture_workspace(tmp_path)
+    loaded = load_champion_model(config_path=cfg, root=tmp_path)
+    assert loaded["registry_key"] == "linear_v4_tab_scaled"
+
+    result = predict_24h_forecast(config_path=cfg, root=tmp_path)
+    assert result["registry_key"] == "linear_v4_tab_scaled"
+    assert result["horizon_hours"] == 24
+    assert "y_aqi" in result["predictions"]
+
+
 def test_todo_stubs__raise_not_implemented_error() -> None:
-    with pytest.raises(NotImplementedError):
-        load_champion_model()
-    with pytest.raises(NotImplementedError):
-        predict_24h_forecast()
     with pytest.raises(NotImplementedError):
         call_llm_with_fallback("alert", "prompt", "fallback")
     with pytest.raises(NotImplementedError):
