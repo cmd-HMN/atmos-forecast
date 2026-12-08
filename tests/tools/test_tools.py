@@ -13,15 +13,24 @@ from tools.common import (
     ForecastRecord,
     append_forecasts,
     call_llm_with_fallback,
+    get_active_alerts,
+    get_failed_agent_calls,
+    get_latest_forecasts,
+    get_matured_forecasts,
     log_agent_call,
     log_drift_event,
+    save_alert_record,
 )
 from tools.drift import (
     alert_team_on_drift,
     check_live_data_drift,
     check_live_model_drift,
 )
-from tools.forecast import load_champion_model, predict_24h_forecast
+from tools.forecast import (
+    load_champion_model,
+    predict_24h_forecast,
+    save_forecast_to_ledger,
+)
 from tools.report import (
     build_fallback_report,
     generate_weather_report,
@@ -83,17 +92,87 @@ def test_prompts_and_fallback_report__render_cleanly() -> None:
     assert "WARNING" in rep.markdown_body
 
 
+def test_ledger_tools__roundtrip_via_atmos_data(tmp_path: Path) -> None:
+    forecasts = [
+        ForecastRecord(
+            issue_time_utc="2026-12-07T12:00:00Z",
+            forecast_time_utc="2026-12-08T12:00:00Z",
+            metric="y_aqi",
+            forecast=150.0,
+            model_key="linear_v4_tab_scaled",
+        ),
+        ForecastRecord(
+            issue_time_utc="2026-12-08T12:00:00Z",
+            forecast_time_utc="2026-12-09T12:00:00Z",
+            metric="y_temp",
+            forecast=22.5,
+            model_key="linear_v4_tab_scaled",
+        ),
+    ]
+    path = save_forecast_to_ledger(forecasts, push=False, base_dir=tmp_path)
+    assert path.exists()
+    assert len(get_latest_forecasts(limit=2, base_dir=tmp_path)) == 2
+    matured = get_matured_forecasts(
+        now_utc="2026-12-08T18:00:00Z",
+        base_dir=tmp_path,
+    )
+    assert [row["metric"] for row in matured] == ["y_aqi"]
+
+    append_forecasts([forecasts[0]], base_dir=tmp_path)
+    assert len(get_latest_forecasts(limit=10, base_dir=tmp_path)) == 3
+
+    log_agent_call(
+        AgentCallRecord("2026-12-08T10:00:00Z", "alert", "groq", "p", "r", 12.0, "ok"),
+        base_dir=tmp_path,
+    )
+    log_agent_call(
+        AgentCallRecord(
+            "2026-12-08T11:00:00Z",
+            "report",
+            "groq",
+            "p",
+            "",
+            5000.0,
+            "error",
+            "timeout",
+        ),
+        base_dir=tmp_path,
+    )
+    failed = get_failed_agent_calls(limit=10, base_dir=tmp_path)
+    assert len(failed) == 1
+    assert failed[0]["agent_name"] == "report"
+
+    drift_path = log_drift_event(
+        DriftEvent(
+            "2026-12-08T12:00:00Z",
+            "y_aqi",
+            "data_drift",
+            0.3,
+            0.2,
+            "retrain",
+        ),
+        base_dir=tmp_path,
+    )
+    assert drift_path.exists()
+
+    save_alert_record(
+        {"time_utc": "2026-12-08T08:00:00Z", "metric": "y_aqi", "severity": "WARNING"},
+        base_dir=tmp_path,
+    )
+    active = get_active_alerts(
+        hours=24,
+        now_utc="2026-12-08T12:00:00Z",
+        base_dir=tmp_path,
+    )
+    assert len(active) == 1
+    assert active[0]["metric"] == "y_aqi"
+
+
 def test_todo_stubs__raise_not_implemented_error() -> None:
     with pytest.raises(NotImplementedError):
         load_champion_model()
     with pytest.raises(NotImplementedError):
         predict_24h_forecast()
-    with pytest.raises(NotImplementedError):
-        append_forecasts([ForecastRecord("t0", "t1", "aqi", 150.0, "v4")])
-    with pytest.raises(NotImplementedError):
-        log_agent_call(AgentCallRecord("t0", "alert", "groq", "p", "r", 12.0, "ok"))
-    with pytest.raises(NotImplementedError):
-        log_drift_event(DriftEvent("t0", "aqi", "data_drift", 0.3, 0.2, "retrain"))
     with pytest.raises(NotImplementedError):
         call_llm_with_fallback("alert", "prompt", "fallback")
     with pytest.raises(NotImplementedError):
