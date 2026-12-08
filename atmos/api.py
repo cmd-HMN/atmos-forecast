@@ -99,6 +99,8 @@ model = _LazyModuleFacade(
             "model.core.metrics",
             "compare_against_baseline",
         ),
+        "load_champion": ("model.registry.inference", "load_champion"),
+        "predict_latest": ("model.registry.inference", "predict_latest"),
     },
 )
 
