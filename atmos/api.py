@@ -34,6 +34,14 @@ data = _LazyModuleFacade(
         "pull_dataset": ("data.storage.hopsworks", "pull_dataset"),
         "push_dataset": ("data.storage.hopsworks", "push_dataset"),
         "load_config": ("data.core.config", "load_config"),
+        "append_forecasts": ("data.storage.ledger", "append_forecasts"),
+        "get_latest_forecasts": ("data.storage.ledger", "get_latest_forecasts"),
+        "get_matured_forecasts": ("data.storage.ledger", "get_matured_forecasts"),
+        "log_agent_call": ("data.storage.ledger", "log_agent_call"),
+        "get_failed_agent_calls": ("data.storage.ledger", "get_failed_agent_calls"),
+        "log_drift_event": ("data.storage.ledger", "log_drift_event"),
+        "save_alert_record": ("data.storage.ledger", "save_alert_record"),
+        "get_active_alerts": ("data.storage.ledger", "get_active_alerts"),
     },
 )
 
