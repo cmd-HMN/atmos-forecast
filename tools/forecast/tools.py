@@ -7,6 +7,7 @@ from atmos import data as atmos_data
 from atmos import load_yaml_config
 from atmos import model as atmos_model
 from atmos import preprocess as atmos_preprocess
+from tools.common.ledger import append_forecasts, sync_ledger_to_store
 from tools.common.schemas import ForecastRecord
 
 
@@ -72,8 +73,11 @@ def predict_24h_forecast(config_path: Path | None = None) -> dict[str, Any]:
 def save_forecast_to_ledger(
     records: list[ForecastRecord],
     push: bool = True,
+    base_dir: Path | None = None,
 ) -> Path:
-    # TODO: Call `tools.common.ledger.append_forecasts(records)` + `sync_ledger_to_store()` when ledger is ready.
-    raise NotImplementedError(
-        f"save_forecast_to_ledger pending Forecast Ledger ({len(records)} records, push={push})"
-    )
+    path = append_forecasts(records, base_dir=base_dir)
+    if push:
+        sync_ledger_to_store(
+            local_dir=base_dir.parent if base_dir is not None else None
+        )
+    return path
