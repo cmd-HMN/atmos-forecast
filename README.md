@@ -181,6 +181,7 @@ uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocess
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-09](https://github.com/cmd-HMN/atmos-forecast/commit/54762fc08ae3d94daefdfb920c38eddc5745701a) - **Feat:** add live data and model drift checks with atmos.eda exports
 - [2026-12-08](https://github.com/cmd-HMN/atmos-forecast/commit/fc58068b1e38db9d33c1c3762d53216c7fdd2e18) - **Feat:** wire forecast champion loading and 24h inference tools
 - [2026-12-08](https://github.com/cmd-HMN/atmos-forecast/commit/e0309a6bfb79b4558ef17826f5164c411f7c95dd) - **Feat:** add champion inference helpers and atmos.model exports
 - [2026-12-08](https://github.com/cmd-HMN/atmos-forecast/commit/9f011e00191247ad52439b2438b843814022102e) - **Feat:** add isolated LangGraph agent tools layer backed by atmos API and atmos.data
