@@ -3,11 +3,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import pytest
+import numpy as np
+import polars as pl
 
 from common.config import PROJECT_ROOT
 from tests.model.test_inference import _build_fixture_workspace
-from tools.alert import check_hazards, load_alert_prompt
+from tools.alert import check_hazards, draft_audience_alerts, load_alert_prompt
 from tools.common import (
     AgentCallRecord,
     DriftEvent,
@@ -36,6 +37,7 @@ from tools.report import (
     build_fallback_report,
     generate_weather_report,
     load_report_prompt,
+    save_weather_report,
 )
 
 FORBIDDEN_ROOTS = {"data", "eda", "preprocessing", "model", "common"}
@@ -180,15 +182,82 @@ def test_forecast_tools__load_champion_and_predict_24h(tmp_path: Path) -> None:
     assert "y_aqi" in result["predictions"]
 
 
-def test_todo_stubs__raise_not_implemented_error() -> None:
-    with pytest.raises(NotImplementedError):
-        call_llm_with_fallback("alert", "prompt", "fallback")
-    with pytest.raises(NotImplementedError):
-        generate_weather_report({"aqi": 100.0}, [])
-    with pytest.raises(NotImplementedError):
-        check_live_data_drift()
-    with pytest.raises(NotImplementedError):
-        check_live_model_drift()
-    with pytest.raises(NotImplementedError):
-        alert_team_on_drift([])
+def test_llm_fallback_alert_and_report_tools(tmp_path: Path) -> None:
+    fallback_res = call_llm_with_fallback(
+        "report",
+        "prompt text",
+        "deterministic fallback",
+        ledger_dir=tmp_path,
+    )
+    assert fallback_res["used_fallback"] is True
+    assert fallback_res["text"] == "deterministic fallback"
+    assert len(get_failed_agent_calls(limit=10, base_dir=tmp_path)) == 1
+
+    ok_res = call_llm_with_fallback(
+        "report",
+        "prompt text",
+        "fallback",
+        llm_fn=lambda _p: "custom brain reply",
+        ledger_dir=tmp_path,
+    )
+    assert ok_res["used_fallback"] is False
+    assert ok_res["text"] == "custom brain reply"
+
+    forecast = {"aqi": 215.0, "temp": 34.0}
+    hazards = check_hazards(forecast, config_path=PROJECT_ROOT / "sample.config.yaml")
+    drafted = draft_audience_alerts(hazards, forecast, ledger_dir=tmp_path)
+    assert drafted["alert_count"] == 1
+    assert drafted["saved_path"] is not None
+    assert "general_public" in drafted["audiences"]
+
+    report = generate_weather_report(forecast, hazards, ledger_dir=tmp_path)
+    saved_report = save_weather_report(report, reports_dir=tmp_path / "reports")
+    assert saved_report.is_file()
+    assert "215.0" in saved_report.read_text(encoding="utf-8")
+
+
+def test_drift_tools__data_model_and_team_alert(tmp_path: Path) -> None:
+    rng = np.random.default_rng(11)
+    ref_df = pl.DataFrame({"aqi": rng.normal(100.0, 10.0, 120)})
+    cur_df = pl.DataFrame({"aqi": rng.normal(190.0, 10.0, 80)})
+
+    data_drift = check_live_data_drift(
+        cols=["aqi"],
+        reference_df=ref_df,
+        current_df=cur_df,
+        ledger_dir=tmp_path,
+    )
+    assert data_drift["drifted"] is True
+    assert len(data_drift["events"]) == 1
+
+    append_forecasts(
+        [
+            ForecastRecord(
+                issue_time_utc="2026-12-07T12:00:00Z",
+                forecast_time_utc="2026-12-08T12:00:00Z",
+                metric="y_aqi",
+                forecast=160.0,
+                model_key="linear_v4_tab_scaled",
+            )
+        ],
+        base_dir=tmp_path,
+    )
+    actuals_df = pl.DataFrame({"time": ["2026-12-08T12:00:00Z"], "aqi": [100.0]})
+    model_drift = check_live_model_drift(
+        config_path=PROJECT_ROOT / "sample.config.yaml",
+        now_utc="2026-12-08T18:00:00Z",
+        actuals_df=actuals_df,
+        baseline_rmse={"y_aqi": 20.0},
+        ledger_dir=tmp_path,
+    )
+    assert model_drift["drifted"] is True
+    assert model_drift["drifted_metrics"] == ["y_aqi"]
+
+    notified = alert_team_on_drift(
+        model_drift["events"],
+        ledger_dir=tmp_path,
+        push=False,
+    )
+    assert notified["logged"] == 1
+    assert "model_drift:y_aqi" in notified["summary"]
     assert Path(PROJECT_ROOT / "tools" / "README.md").is_file()

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tools.common.llm import load_prompt
+from tools.common.llm import call_llm_with_fallback, load_prompt
 from tools.common.schemas import HazardAlert, WeatherReportRecord
 
 REPORT_PROMPT_PATH = Path(__file__).resolve().parent / "prompts.md"
+DEFAULT_REPORTS_DIR = Path(__file__).resolve().parents[2] / "reports"
 
 
 def load_report_prompt() -> str:
@@ -53,10 +55,27 @@ def generate_weather_report(
     forecast: dict[str, float],
     alerts: list[HazardAlert],
     trigger: str = "daily",
+    llm_fn: Callable[[str], str] | None = None,
+    ledger_dir: Path | None = None,
+    log_call: bool = True,
 ) -> WeatherReportRecord:
-    # TODO: Use `load_report_prompt()` + `call_llm_with_fallback()` with `build_fallback_report()` as deterministic fallback.
-    raise NotImplementedError(
-        f"generate_weather_report pending LLM fallback wiring (trigger={trigger}, alerts={len(alerts)}, metrics={len(forecast)})"
+    fallback = build_fallback_report(forecast, alerts, trigger=trigger)
+    prompt = f"{load_report_prompt()}\n\n{fallback.markdown_body}"
+    llm_out = call_llm_with_fallback(
+        agent_name="report",
+        prompt=prompt,
+        fallback_text=fallback.markdown_body,
+        llm_fn=llm_fn,
+        ledger_dir=ledger_dir,
+        log_call=log_call,
+    )
+    return WeatherReportRecord(
+        time_utc=fallback.time_utc,
+        trigger=trigger,
+        headline=fallback.headline,
+        markdown_body=str(llm_out["text"]),
+        alert_count=fallback.alert_count,
+        metrics_included=list(fallback.metrics_included),
     )
 
 
@@ -64,7 +83,9 @@ def save_weather_report(
     report: WeatherReportRecord,
     reports_dir: Path | None = None,
 ) -> Path:
-    # TODO: Save markdown report under `reports/` and record metadata in Forecast Ledger.
-    raise NotImplementedError(
-        f"save_weather_report pending report sink & ledger (headline={report.headline}, dir={reports_dir})"
-    )
+    out_dir = reports_dir or DEFAULT_REPORTS_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%SZ")
+    out_path = out_dir / f"weather_report_{report.trigger}_{stamp}.md"
+    out_path.write_text(report.markdown_body + "\n", encoding="utf-8")
+    return out_path

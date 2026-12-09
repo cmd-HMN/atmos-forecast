@@ -1,12 +1,21 @@
 from __future__ import annotations
 
+import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from atmos import eda as atmos_eda
 from atmos import load_yaml_config
 from atmos import model as atmos_model
+from tools.common.ledger import (
+    get_matured_forecasts,
+    log_drift_event,
+    sync_ledger_to_store,
+)
 from tools.common.schemas import DriftEvent
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_DRIFT_COLS: list[str] = [
     "aqi",
@@ -49,29 +58,140 @@ def trigger_extra_training(
     )
 
 
+def _extract_baseline_rmse(champion: dict[str, Any]) -> dict[str, float]:
+    metrics = champion.get("bundle", {}).get("metrics", {})
+    split_metrics = metrics.get("val") or metrics.get("test") or {}
+    out: dict[str, float] = {}
+    for target, scores in split_metrics.items():
+        if isinstance(scores, dict) and "rmse" in scores:
+            out[str(target)] = float(scores["rmse"])
+    if out:
+        return out
+    per_target = champion.get("champion_meta", {}).get("per_target_best", {})
+    for target, info in per_target.items():
+        if isinstance(info, dict) and "test_rmse" in info:
+            out[str(target)] = float(info["test_rmse"])
+    return out
+
+
 def check_live_data_drift(
     window_hours: int = 168,
     psi_threshold: float = 0.2,
-    config_path: Path | None = None,
+    cols: list[str] | None = None,
+    config_path: Path | dict[str, Any] | None = None,
+    reference_df: Any = None,
+    current_df: Any = None,
+    ledger_dir: Path | None = None,
+    log_events: bool = True,
 ) -> dict[str, Any]:
-    # TODO: Implement via `atmos.eda.check_live_drift()` comparing latest live window vs train split (PSI + KS) and log via `log_drift_event()`.
-    raise NotImplementedError(
-        f"check_live_data_drift pending atmos.eda.check_live_drift (window={window_hours}h, psi={psi_threshold}, cfg={config_path})"
+    target_cols = cols or DEFAULT_DRIFT_COLS
+    if reference_df is None or current_df is None:
+        cfg = (
+            config_path
+            if isinstance(config_path, dict)
+            else load_yaml_config(config_path)
+        )
+        raw_df = atmos_eda.load_raw_dataset(cfg=cfg).sort("time")
+        if reference_df is None:
+            reference_df = raw_df.head(max(raw_df.height - window_hours, 1))
+        if current_df is None:
+            current_df = raw_df.tail(window_hours)
+
+    report = dict(
+        atmos_eda.check_data_drift(
+            reference_df,
+            current_df,
+            cols=target_cols,
+            psi_threshold=psi_threshold,
+        )
     )
+    events: list[DriftEvent] = []
+    now_iso = datetime.now(UTC).isoformat()
+    for row in report["rows"]:
+        if row["status"] == "DRIFT":
+            event = DriftEvent(
+                time_utc=now_iso,
+                metric=str(row["column"]),
+                drift_type="data_drift",
+                score=float(row["psi"]),
+                threshold=float(psi_threshold),
+                action_taken="alert_team",
+            )
+            events.append(event)
+            if log_events:
+                log_drift_event(event, base_dir=ledger_dir)
+    return {**report, "events": events}
 
 
 def check_live_model_drift(
     ratio_threshold: float = 1.35,
-    config_path: Path | None = None,
+    config_path: Path | dict[str, Any] | None = None,
+    now_utc: str | None = None,
+    actuals_df: Any = None,
+    baseline_rmse: dict[str, float] | None = None,
+    ledger_dir: Path | None = None,
+    root: Path | None = None,
+    log_events: bool = True,
 ) -> dict[str, Any]:
-    # TODO: Join matured forecasts from Forecast Ledger against actuals, compare recent RMSE vs champion val RMSE, and log via `log_drift_event()`.
-    raise NotImplementedError(
-        f"check_live_model_drift pending Forecast Ledger + model drift checker (ratio={ratio_threshold}, cfg={config_path})"
+    cfg = (
+        config_path if isinstance(config_path, dict) else load_yaml_config(config_path)
     )
+    matured = get_matured_forecasts(now_utc=now_utc, base_dir=ledger_dir)
+    if actuals_df is None:
+        actuals_df = atmos_eda.load_raw_dataset(cfg=cfg)
+    if baseline_rmse is None:
+        champion = atmos_model.load_champion(cfg=cfg, root=root)
+        baseline_rmse = _extract_baseline_rmse(champion)
+
+    report = dict(
+        atmos_eda.check_model_drift(
+            matured_forecasts=matured,
+            actuals_df=actuals_df,
+            baseline_rmse=baseline_rmse,
+            ratio_threshold=ratio_threshold,
+        )
+    )
+    events: list[DriftEvent] = []
+    now_iso = datetime.now(UTC).isoformat()
+    for row in report["rows"]:
+        if row["status"] == "DRIFT":
+            event = DriftEvent(
+                time_utc=now_iso,
+                metric=str(row["metric"]),
+                drift_type="model_drift",
+                score=float(row["ratio"]),
+                threshold=float(ratio_threshold),
+                action_taken="trigger_retrain",
+            )
+            events.append(event)
+            if log_events:
+                log_drift_event(event, base_dir=ledger_dir)
+    return {**report, "events": events}
 
 
-def alert_team_on_drift(events: list[DriftEvent]) -> dict[str, Any]:
-    # TODO: Log drift events to Drift Log (Hopsworks) and dispatch team notification (webhook/email/log).
-    raise NotImplementedError(
-        f"alert_team_on_drift pending Drift Log & notification sink ({len(events)} events)"
+def alert_team_on_drift(
+    events: list[DriftEvent],
+    ledger_dir: Path | None = None,
+    push: bool = False,
+) -> dict[str, Any]:
+    for event in events:
+        log_drift_event(event, base_dir=ledger_dir)
+    if push and events:
+        sync_ledger_to_store(
+            local_dir=ledger_dir.parent if ledger_dir is not None else None
+        )
+    summary = (
+        "; ".join(
+            f"{e.drift_type}:{e.metric}={e.score:.3f} (thr={e.threshold:.3f}, action={e.action_taken})"
+            for e in events
+        )
+        if events
+        else "No drift events."
     )
+    if events:
+        logger.warning("Drift alert (%d event(s)): %s", len(events), summary)
+    return {
+        "logged": len(events),
+        "pushed": bool(push and events),
+        "summary": summary,
+    }
