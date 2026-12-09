@@ -62,6 +62,8 @@ eda = _LazyModuleFacade(
         "stationarity_report": ("eda.analysis.temporal", "stationarity_report"),
         "near_duplicate_pairs": ("eda.analysis.relationships", "near_duplicate_pairs"),
         "split_drift_summary": ("eda.analysis.relationships", "split_drift_summary"),
+        "check_data_drift": ("eda.analysis.relationships", "check_data_drift"),
+        "check_model_drift": ("eda.analysis.relationships", "check_model_drift"),
     },
 )
 
