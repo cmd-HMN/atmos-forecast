@@ -1,8 +1,24 @@
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 import numpy as np
 import polars as pl
 from scipy import stats
+
+_TARGET_TO_ACTUAL_COL: dict[str, str] = {
+    "y_aqi": "aqi",
+    "y_temp": "temp",
+    "y_humidity": "humidity",
+    "y_uv_index": "uv_index",
+    "y_wind_speed": "wind_speed",
+    "y_wind_u": "wind_u",
+    "y_wind_v": "wind_v",
+    "y_rain_wet_mm": "rain_mm",
+    "y_raining": "rain_mm",
+}
 
 
 def near_duplicate_pairs(
@@ -127,3 +143,141 @@ def leakage_audit_table() -> list[dict[str, str]]:
             "rule": "weather_code & rain_prob dropped; raining <= t only",
         },
     ]
+
+
+def _normalize_utc_key(value: Any) -> str:
+    if isinstance(value, datetime):
+        dt = (
+            value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+        )
+    else:
+        text = str(value).strip().replace("Z", "+00:00")
+        dt = datetime.fromisoformat(text)
+        dt = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+    return dt.replace(minute=0, second=0, microsecond=0).isoformat()
+
+
+def check_data_drift(
+    reference_df: pl.DataFrame,
+    current_df: pl.DataFrame,
+    cols: Sequence[str],
+    psi_threshold: float = 0.2,
+    watch_threshold: float = 0.1,
+) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    for col in cols:
+        if col not in reference_df.columns or col not in current_df.columns:
+            continue
+        if not (
+            reference_df.schema[col].is_numeric()
+            and current_df.schema[col].is_numeric()
+        ):
+            continue
+        ref = reference_df[col].cast(pl.Float64).drop_nulls().to_numpy()
+        cur = current_df[col].cast(pl.Float64).drop_nulls().to_numpy()
+        if len(ref) < 10 or len(cur) < 10:
+            continue
+        psi_val = compute_psi(ref, cur)
+        ks_res: Any = stats.ks_2samp(ref, cur)
+        ks_stat = float(ks_res.statistic)
+        if psi_val >= psi_threshold:
+            status = "DRIFT"
+        elif psi_val >= watch_threshold:
+            status = "WATCH"
+        else:
+            status = "OK"
+        rows.append(
+            {
+                "column": col,
+                "psi": round(psi_val, 4),
+                "ks": round(ks_stat, 4),
+                "n_ref": len(ref),
+                "n_cur": len(cur),
+                "status": status,
+            }
+        )
+    drifted_columns = [row["column"] for row in rows if row["status"] == "DRIFT"]
+    return {
+        "drifted": bool(drifted_columns),
+        "psi_threshold": float(psi_threshold),
+        "drifted_columns": drifted_columns,
+        "rows": rows,
+    }
+
+
+def check_model_drift(
+    matured_forecasts: Sequence[Mapping[str, Any]],
+    actuals_df: pl.DataFrame,
+    baseline_rmse: Mapping[str, float],
+    ratio_threshold: float = 1.35,
+    time_col: str = "time",
+    min_samples: int = 1,
+) -> dict[str, Any]:
+    if (
+        not matured_forecasts
+        or actuals_df.height == 0
+        or time_col not in actuals_df.columns
+    ):
+        return {
+            "drifted": False,
+            "ratio_threshold": float(ratio_threshold),
+            "drifted_metrics": [],
+            "rows": [],
+        }
+
+    actuals_by_time: dict[str, dict[str, Any]] = {}
+    for row in actuals_df.to_dicts():
+        actuals_by_time[_normalize_utc_key(row[time_col])] = row
+
+    pairs_by_metric: dict[str, list[tuple[float, float]]] = {}
+    for rec in matured_forecasts:
+        metric = str(rec.get("metric", ""))
+        if not metric:
+            continue
+        actual_col = _TARGET_TO_ACTUAL_COL.get(metric, metric)
+        time_key = _normalize_utc_key(rec["forecast_time_utc"])
+        actual_row = actuals_by_time.get(time_key)
+        if actual_row is None or actual_col not in actual_row:
+            continue
+        raw_actual = actual_row[actual_col]
+        if raw_actual is None:
+            continue
+        y_true = (
+            float(float(raw_actual) >= 0.1)
+            if metric == "y_raining"
+            else float(raw_actual)
+        )
+        y_pred = float(rec["forecast"])
+        if np.isfinite(y_true) and np.isfinite(y_pred):
+            pairs_by_metric.setdefault(metric, []).append((y_true, y_pred))
+
+    rows: list[dict[str, Any]] = []
+    for metric, pairs in sorted(pairs_by_metric.items()):
+        if len(pairs) < min_samples:
+            continue
+        ref_rmse = float(baseline_rmse.get(metric, 0.0))
+        if ref_rmse <= 0.0:
+            continue
+        y_t = np.array([p[0] for p in pairs], dtype=np.float64)
+        y_p = np.array([p[1] for p in pairs], dtype=np.float64)
+        live_rmse = float(np.sqrt(np.mean((y_p - y_t) ** 2)))
+        ratio = live_rmse / ref_rmse
+        status = "DRIFT" if ratio >= ratio_threshold else "OK"
+        rows.append(
+            {
+                "metric": metric,
+                "n_samples": len(pairs),
+                "live_rmse": round(live_rmse, 4),
+                "baseline_rmse": round(ref_rmse, 4),
+                "ratio": round(ratio, 4),
+                "status": status,
+            }
+        )
+
+    drifted_metrics = [row["metric"] for row in rows if row["status"] == "DRIFT"]
+    return {
+        "drifted": bool(drifted_metrics),
+        "ratio_threshold": float(ratio_threshold),
+        "drifted_metrics": drifted_metrics,
+        "rows": rows,
+    }
