@@ -31,7 +31,7 @@ def forecast_node(state: AgentState) -> dict[str, Any]:
     ]
     ledger_path = save_forecast_to_ledger(
         records,
-        push=bool(state.get("push", False)),
+        push=False,
         base_dir=state.get("ledger_dir"),
     )
     return {

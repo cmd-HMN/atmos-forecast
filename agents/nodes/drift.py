@@ -46,14 +46,14 @@ def drift_node(state: AgentState) -> dict[str, Any]:
         drift_alert = alert_team_on_drift(
             events,
             ledger_dir=ledger_dir,
-            push=bool(state.get("push", False)),
+            push=False,
         )
         if state.get("retrain_on_drift", False):
             cfg_path = cfg if isinstance(cfg, Path) else None
             retrain_result = trigger_extra_training(
                 config_path=cfg_path,
                 push=bool(state.get("push", False)),
-                use_rich=False,
+                use_rich=bool(state.get("use_rich", True)),
             )
 
     return {

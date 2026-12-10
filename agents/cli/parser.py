@@ -4,6 +4,7 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
+from agents.display import render_agent_summary
 from agents.graph import run_agents
 
 
@@ -44,11 +45,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Trigger extra model training when live drift crosses threshold.",
     )
+    parser.add_argument(
+        "--norich",
+        action="store_true",
+        help="Disable Rich progress bar and formatted summary output.",
+    )
     return parser
 
 
 def cli(argv: Sequence[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
+    use_rich = not args.norich
     state = run_agents(
         trigger=args.trigger,
         config_path=args.config,
@@ -56,11 +63,6 @@ def cli(argv: Sequence[str] | None = None) -> None:
         pull_ledger=args.pull_ledger,
         retrain_on_drift=args.retrain_on_drift,
         use_llm=not args.no_llm,
+        use_rich=use_rich,
     )
-    alerts = len(state.get("hazards", []))
-    drifts = len(state.get("drift_events", []))
-    report = state.get("report_path") or "skipped"
-    print(
-        f"Agents run complete (trigger={args.trigger}, alerts={alerts}, "
-        f"drift_events={drifts}, report={report})"
-    )
+    render_agent_summary(state, trigger=args.trigger, use_rich=use_rich)
