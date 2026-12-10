@@ -6,8 +6,10 @@ from typing import Any
 import numpy as np
 import polars as pl
 import pytest
+from rich.console import Console
 
 from agents.cli.parser import build_parser
+from agents.display import render_agent_summary
 from agents.graph import run_agents, should_run_report
 from agents.llm import make_groq_llm_fn
 from atmos import agents as atmos_agents
@@ -54,6 +56,7 @@ def test_hourly_run_without_hazards_skips_weather_report(
         ledger_dir=tmp_path / "ledger",
         reports_dir=tmp_path / "reports",
         use_llm=False,
+        use_rich=False,
         drift_reference_df=ref_df,
         drift_current_df=cur_df,
         actuals_df=actuals_df,
@@ -104,6 +107,7 @@ def test_hourly_run_with_hazard_triggers_alert_and_report(
         ledger_dir=tmp_path / "ledger",
         reports_dir=tmp_path / "reports",
         use_llm=True,
+        use_rich=False,
         llm_fn=_fake_llm,
         drift_reference_df=ref_df,
         drift_current_df=cur_df,
@@ -142,6 +146,7 @@ def test_daily_run_and_drift_triggers_retrain(
         reports_dir=tmp_path / "reports",
         retrain_on_drift=True,
         use_llm=False,
+        use_rich=False,
         drift_reference_df=ref_df,
         drift_current_df=cur_df,
         actuals_df=actuals_df,
@@ -190,8 +195,20 @@ def test_routing_cli_and_atmos_exports() -> None:
         should_run_report({"trigger": "hourly", "has_new_alerts": False}) == "__end__"
     )
 
-    args = build_parser().parse_args(["--trigger", "daily", "--no-llm"])
+    args = build_parser().parse_args(["--trigger", "daily", "--no-llm", "--norich"])
     assert args.trigger == "daily"
     assert args.no_llm is True
+    assert args.norich is True
     assert callable(atmos_agents.build_agent_graph)
     assert callable(atmos_agents.run_agents)
+
+    buf_console = Console(record=True)
+    render_agent_summary(
+        {"forecast_metrics": {"aqi": 120.0}, "hazards": [], "drift_events": []},
+        trigger="daily",
+        use_rich=True,
+        console=buf_console,
+    )
+    rendered = buf_console.export_text()
+    assert "Agents run complete (trigger=daily)" in rendered
+    assert "aqi=120.00" in rendered

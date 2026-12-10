@@ -30,6 +30,7 @@ class AgentState(TypedDict, total=False):
     push: bool
     retrain_on_drift: bool
     use_llm: bool
+    use_rich: bool
     llm_fn: Callable[[str], str] | None
     now_utc: str | None
     drift_reference_df: Any
