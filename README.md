@@ -58,6 +58,7 @@ Contents
 - [`preprocessing/`](preprocessing/README.md)
 - [`model/`](model/README.md)
 - [`tools/`](tools/README.md)
+- [`agents/`](agents/README.md)
 
 ---
 
