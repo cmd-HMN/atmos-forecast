@@ -10,18 +10,19 @@ _COMMAND_MODULES: dict[str, str] = {
     "eda": "eda.cli.parser",
     "preprocess": "preprocessing.cli.parser",
     "model": "model.cli.parser",
+    "agents": "agents.cli.parser",
 }
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="atmos",
-        description="Unified CLI for AgentWeather (atmos): data, eda, preprocess, and model pipelines.",
+        description="Unified CLI for AgentWeather (atmos): data, eda, preprocess, model, and agents pipelines.",
     )
     parser.add_argument(
         "command",
         choices=list(_COMMAND_MODULES.keys()),
-        help="Pipeline command to run: data, eda, preprocess, or model.",
+        help="Pipeline command to run: data, eda, preprocess, model, or agents.",
     )
     parser.add_argument(
         "args",

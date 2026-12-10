@@ -27,6 +27,7 @@ class ETATracker:
         console: Console | None = None,
         use_rich: bool = True,
         refresh_interval: float = 0.5,
+        transient: bool = False,
     ) -> None:
         if total_steps < 1:
             raise ValueError(f"total_steps must be >= 1, got {total_steps}")
@@ -36,6 +37,7 @@ class ETATracker:
         self.console = console or default_console
         self.use_rich = use_rich
         self.refresh_interval = refresh_interval
+        self.transient = transient
         self._progress: Progress | None = None
         self._task_id: Any = None
 
@@ -50,7 +52,7 @@ class ETATracker:
                 TextColumn("ETA"),
                 TimeRemainingColumn(),
                 console=self.console,
-                transient=False,
+                transient=self.transient,
             )
             self._progress.start()
             self._task_id = self._progress.add_task(

@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-from atmos.api import data, eda, model, preprocess
+from atmos.api import agents, data, eda, model, preprocess
 
 _TOP_LEVEL_EXPORTS: dict[str, tuple[str, str]] = {
     "load_yaml_config": ("common.config", "load_yaml_config"),
@@ -38,6 +38,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "__version__",
+    "agents",
     "data",
     "eda",
     "model",

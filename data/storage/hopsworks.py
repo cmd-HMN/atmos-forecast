@@ -133,7 +133,9 @@ def _list_remote_files(
             params={"action": "listing", "offset": offset, "limit": limit},
             timeout=20,
         )
-        if resp.status_code == 404:
+        if resp.status_code == 404 or (
+            resp.status_code == 400 and "110018" in resp.text
+        ):
             return files
         if not resp.ok:
             raise DataValidationError(
