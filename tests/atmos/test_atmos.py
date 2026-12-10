@@ -42,7 +42,7 @@ def test_atmos_cli__help_and_dispatch(
 
     cli(["--help"])
     out = capsys.readouterr().out
-    assert "{data,eda,preprocess,model}" in out
+    assert "{data,eda,preprocess,model,agents}" in out
 
     forwarded: list[list[str]] = []
     monkeypatch.setattr(
