@@ -107,11 +107,22 @@ model = _LazyModuleFacade(
 )
 
 
+agents = _LazyModuleFacade(
+    "agents",
+    {
+        "build_agent_graph": ("agents.graph", "build_agent_graph"),
+        "run_agents": ("agents.graph", "run_agents"),
+        "make_groq_llm_fn": ("agents.llm", "make_groq_llm_fn"),
+    },
+)
+
+
 def load_common() -> ModuleType:
     return importlib.import_module("common")
 
 
 __all__ = [
+    "agents",
     "data",
     "eda",
     "load_common",
