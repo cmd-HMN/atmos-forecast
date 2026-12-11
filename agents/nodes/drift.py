@@ -48,7 +48,7 @@ def drift_node(state: AgentState) -> dict[str, Any]:
             ledger_dir=ledger_dir,
             push=False,
         )
-        if state.get("retrain_on_drift", False):
+        if state.get("retrain_on_drift", False) and model_drift.get("drifted"):
             cfg_path = cfg if isinstance(cfg, Path) else None
             retrain_result = trigger_extra_training(
                 config_path=cfg_path,
