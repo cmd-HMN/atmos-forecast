@@ -1,18 +1,18 @@
-**Headline:**  
-*AQI Advisory Issued as Lahore Faces Moderate Air Pollution Levels Over Next 24 Hours*
+**Headline:** Lahore to see elevated air quality and high humidity over the next 24 hours, prompting advisories for residents.
 
-A Lahore‑wide AQI advisory has been activated as the air quality index climbs to **151.61**, just above the threshold of **151.0**. Residents with asthma, the elderly, or other respiratory sensitivities are urged to limit prolonged outdoor activity and keep windows closed. Indoor air purifiers and masks can help reduce exposure.
+**Hazard Alerts:**  
+- **Air‑Quality Advisory** – Current AQI 164.66 (threshold 151.0). Residents with asthma, allergies, or heart conditions should limit outdoor exertion and keep windows closed.  
+- **Humidity Advisory** – Current relative humidity 93.25 % (threshold 85.0). High moisture can worsen respiratory discomfort; stay hydrated and avoid prolonged exposure to damp indoor environments.
 
-**24‑Hour Forecast (12 UTC – 12 UTC)**  
+**24‑Hour Forecast (Min / Max)**  
+- **Air Quality (US AQI):** 141.42 – 164.66 (latest 164.66)  
+- **Temperature (°C):** 11.78 – 17.67 °C (latest 11.78 °C)  
+- **Humidity (%):** 73.59 – 97.84 % (latest 93.25 %)  
+- **UV Index:** 0.00 – 3.07 (latest 0.00) – negligible sun‑burn risk.  
+- **Wind Speed (m/s):** 1.71 – 2.42 m/s (latest 1.71 m/s) – light breezes.  
+- **Precipitation (mm):** 0.00 – 0.87 mm (latest 0.00 mm) – light drizzle possible, but overall dry.
 
-- **Air Quality (AQI):** Current 151.61, ranging from a low of 128.53 to a high of 160.47.  
-- **Temperature:** 16.26 °C today, with a 24‑hour swing between 11.91 °C and 17.67 °C.  
-- **Humidity:** 77.64 % relative humidity, fluctuating from 73.59 % to 97.84 %.  
-- **UV Index:** 0.0, with a maximum of 3.07 expected later in the day.  
-- **Wind:** 1.73 m/s, peaking at 2.42 m/s.  
-- **Precipitation:** 0.0 mm, with a possible light drizzle up to 0.87 mm.
-
-The day will remain largely dry, with no significant rainfall expected. Temperatures will stay mild, and wind speeds will be light, offering little relief from the elevated AQI. Residents should monitor local advisories and take precautions if they are sensitive to air pollution.
+**Takeaway:** Expect cool, damp conditions with a mild temperature swing. The combination of high AQI and humidity warrants caution for vulnerable populations. Keep indoor air filtered, stay hydrated, and monitor local advisories for any updates.
 
 ## 24-Hour Hourly Forecast (UTC)
 
@@ -20,12 +20,6 @@ The day will remain largely dry, with no significant rainfall expected. Temperat
 
 | Forecast Time (UTC) | AQI | Temp (°C) | Humidity (%) | UV | Wind (m/s) | Rain (mm) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-12-11T13:00:00+00:00` | 128.5 | 14.1 | 85.2 | 0.00 | 2.23 | 0.00 |
-| `2026-12-11T14:00:00+00:00` | 130.9 | 13.6 | 86.2 | 0.00 | 2.23 | 0.00 |
-| `2026-12-11T15:00:00+00:00` | 136.1 | 13.1 | 87.3 | 0.00 | 2.08 | 0.00 |
-| `2026-12-11T16:00:00+00:00` | 139.0 | 12.8 | 88.0 | 0.00 | 2.06 | 0.00 |
-| `2026-12-11T17:00:00+00:00` | 141.0 | 12.3 | 90.3 | 0.00 | 2.17 | 0.00 |
-| `2026-12-11T18:00:00+00:00` | 144.4 | 12.2 | 91.2 | 0.00 | 2.20 | 0.00 |
 | `2026-12-11T19:00:00+00:00` | 143.3 | 12.4 | 94.0 | 0.00 | 2.30 | 0.00 |
 | `2026-12-11T20:00:00+00:00` | 144.2 | 12.4 | 94.3 | 0.00 | 2.36 | 0.00 |
 | `2026-12-11T21:00:00+00:00` | 142.9 | 12.1 | 95.1 | 0.00 | 2.38 | 0.00 |
@@ -44,3 +38,9 @@ The day will remain largely dry, with no significant rainfall expected. Temperat
 | `2026-12-12T10:00:00+00:00` | 160.2 | 17.7 | 74.8 | 1.27 | 1.82 | 0.00 |
 | `2026-12-12T11:00:00+00:00` | 145.5 | 17.5 | 73.6 | 0.44 | 1.73 | 0.00 |
 | `2026-12-12T12:00:00+00:00` | 151.6 | 16.3 | 77.6 | 0.00 | 1.73 | 0.00 |
+| `2026-12-12T13:00:00+00:00` | 149.6 | 15.4 | 79.9 | 0.00 | 1.75 | 0.00 |
+| `2026-12-12T14:00:00+00:00` | 148.9 | 14.4 | 83.0 | 0.00 | 1.72 | 0.00 |
+| `2026-12-12T15:00:00+00:00` | 150.3 | 13.3 | 86.4 | 0.05 | 1.75 | 0.00 |
+| `2026-12-12T16:00:00+00:00` | 154.8 | 12.7 | 88.8 | 0.06 | 1.71 | 0.00 |
+| `2026-12-12T17:00:00+00:00` | 159.7 | 12.4 | 90.9 | 0.00 | 1.73 | 0.00 |
+| `2026-12-12T18:00:00+00:00` | 164.7 | 11.8 | 93.2 | 0.00 | 1.71 | 0.00 |
