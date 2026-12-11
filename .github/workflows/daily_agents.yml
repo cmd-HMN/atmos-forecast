@@ -1,0 +1,68 @@
+name: Daily Weather Report & Drift Pipeline
+
+"on":
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  daily-agents:
+    runs-on: ubuntu-latest
+    env:
+      HOPS: ${{ secrets.HOPS }}
+      OMT: ${{ secrets.OMT }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-20b' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ".python-version"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Prepare config and pull dataset & models from Hopsworks
+        run: |
+          cp sample.config.yaml config.yaml
+          uv run --no-dev python -m data pull --subdir raw --subdir live
+          uv run --no-dev python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
+
+      - name: Refresh processed features
+        run: |
+          uv run --no-dev atmos preprocess --stage all --skip-plots --no-readme --norich
+
+      - name: Bootstrap champion if missing in Hopsworks
+        run: |
+          if [ ! -f models/baseline/champion.json ]; then
+            uv run --no-dev atmos model --skip-plots --no-readme --push --norich
+          fi
+
+      - name: Run daily LangGraph agents (report + drift-gated retrain)
+        run: |
+          uv run --no-dev atmos agents --trigger daily --pull-ledger --push --retrain-on-drift --norich
+
+      - name: Publish daily report to job summary
+        if: always()
+        run: |
+          latest=$(ls -t reports/*.md 2>/dev/null | head -n 1 || true)
+          if [ -n "$latest" ]; then
+            cat "$latest" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload daily weather report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-weather-report
+          path: reports/*.md
+          if-no-files-found: ignore
+          retention-days: 14
