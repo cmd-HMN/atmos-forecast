@@ -15,20 +15,37 @@ def forecast_node(state: AgentState) -> dict[str, Any]:
     predictions: dict[str, float] = {
         str(k): float(v) for k, v in dict(result.get("predictions", {})).items()
     }
-    issue_utc = str(result["issue_time_utc"])
-    forecast_utc = str(result["forecast_time_utc"])
     model_key = str(result["registry_key"])
+    hourly = list(result.get("hourly", []))
 
-    records = [
-        ForecastRecord(
-            issue_time_utc=issue_utc,
-            forecast_time_utc=forecast_utc,
-            metric=metric,
-            forecast=value,
-            model_key=model_key,
-        )
-        for metric, value in predictions.items()
-    ]
+    records: list[ForecastRecord] = []
+    if hourly:
+        for entry in hourly:
+            entry_issue = str(entry["issue_time_utc"])
+            entry_fc = str(entry["forecast_time_utc"])
+            for metric, value in dict(entry.get("predictions", {})).items():
+                records.append(
+                    ForecastRecord(
+                        issue_time_utc=entry_issue,
+                        forecast_time_utc=entry_fc,
+                        metric=str(metric),
+                        forecast=float(value),
+                        model_key=model_key,
+                    )
+                )
+    else:
+        issue_utc = str(result["issue_time_utc"])
+        forecast_utc = str(result["forecast_time_utc"])
+        for metric, value in predictions.items():
+            records.append(
+                ForecastRecord(
+                    issue_time_utc=issue_utc,
+                    forecast_time_utc=forecast_utc,
+                    metric=metric,
+                    forecast=value,
+                    model_key=model_key,
+                )
+            )
     ledger_path = save_forecast_to_ledger(
         records,
         push=False,

@@ -80,6 +80,7 @@ def test_load_champion_and_predict_latest(tmp_path: Path) -> None:
     assert result["horizon_hours"] == 24
     assert result["issue_time_utc"] == "2026-12-08T21:00:00+00:00"
     assert result["forecast_time_utc"] == "2026-12-09T21:00:00+00:00"
+    assert len(result["hourly"]) == 10
     for target in KPI_TARGETS:
         assert target in result["predictions"]
         assert isinstance(result["predictions"][target], float)

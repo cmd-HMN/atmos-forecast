@@ -212,15 +212,47 @@ def test_llm_fallback_alert_and_report_tools(tmp_path: Path) -> None:
     assert "general_public" in drafted["audiences"]
 
     report = generate_weather_report(forecast, hazards, ledger_dir=tmp_path)
+    hourly_sample = [
+        {
+            "issue_time_utc": "2026-12-08T10:00:00+00:00",
+            "forecast_time_utc": "2026-12-09T10:00:00+00:00",
+            "predictions": {
+                "y_aqi": 215.0,
+                "y_temp": 34.0,
+                "y_humidity": 65.0,
+                "y_uv_index": 5.0,
+                "y_wind_speed": 3.0,
+                "y_raining": 0.0,
+                "y_rain_wet_mm": 0.0,
+            },
+        },
+        {
+            "issue_time_utc": "2026-12-08T11:00:00+00:00",
+            "forecast_time_utc": "2026-12-09T11:00:00+00:00",
+            "predictions": {
+                "y_aqi": 195.0,
+                "y_temp": 32.0,
+                "y_humidity": 70.0,
+                "y_uv_index": 4.0,
+                "y_wind_speed": 2.5,
+                "y_raining": 1.0,
+                "y_rain_wet_mm": 1.4,
+            },
+        },
+    ]
     saved_report = save_weather_report(
         report,
         reports_dir=tmp_path / "reports",
         ledger_dir=tmp_path,
+        hourly=hourly_sample,
     )
     assert saved_report.is_file()
     assert (tmp_path / "reports" / "latest.md").is_file()
+    assert (tmp_path / "reports" / "latest_forecast.png").is_file()
     assert len(get_latest_reports(limit=5, base_dir=tmp_path)) == 1
-    assert "215.0" in saved_report.read_text(encoding="utf-8")
+    body = saved_report.read_text(encoding="utf-8")
+    assert "215.0" in body
+    assert "![24-Hour Forecast](latest_forecast.png)" in body
 
 
 def test_drift_tools__data_model_and_team_alert(tmp_path: Path) -> None:
