@@ -9,7 +9,7 @@ from typing import Any
 from common.config import PROJECT_ROOT, load_yaml_config
 from common.exceptions import DataMissingError
 from model.core.base import BaseModel
-from model.core.data import load_splits, resolve_models_dir
+from model.core.data import load_splits, resolve_models_dir, resolve_processed_dir
 from model.registry.registry import ModelRegistry
 
 
@@ -84,6 +84,47 @@ def load_champion(
     }
 
 
+def _load_inference_frames(
+    variant: str,
+    cfg: dict[str, Any],
+    base_root: Path,
+    split: str,
+    horizon_steps: int,
+) -> tuple[Any, Any]:
+    import polars as pl
+
+    proc_dir = resolve_processed_dir(cfg, root=base_root)
+    infer_file = proc_dir / (
+        "inference_raw.parquet" if variant == "tab_raw" else "inference_scaled.parquet"
+    )
+    infer_raw_file = proc_dir / "inference_raw.parquet"
+    if split in ("live", "test") and infer_file.is_file():
+        df = pl.read_parquet(infer_file)
+        if df.height > 0:
+            steps = max(1, min(int(horizon_steps), df.height))
+            window_df = df.tail(steps)
+            raw_window_df = (
+                pl.read_parquet(infer_raw_file).tail(steps)
+                if variant != "tab_raw" and infer_raw_file.is_file()
+                else None
+            )
+            return window_df, raw_window_df
+
+    splits, _, _ = load_splits(variant, cfg, root=base_root)
+    if split not in splits:
+        raise DataMissingError(f"Unknown split '{split}'; expected train, val, or test")
+    df = splits[split]
+    if df.height == 0:
+        raise DataMissingError(f"Split '{split}' is empty for variant '{variant}'")
+    steps = max(1, min(int(horizon_steps), df.height))
+    window_df = df.tail(steps)
+    raw_window_df = None
+    if variant != "tab_raw":
+        raw_splits, _, _ = load_splits("tab_raw", cfg, root=base_root)
+        raw_window_df = raw_splits[split].tail(steps)
+    return window_df, raw_window_df
+
+
 def predict_latest(
     cfg: dict[str, Any] | Path | None = None,
     family: str = "baseline",
@@ -98,19 +139,14 @@ def predict_latest(
     variant = str(loaded["dataset_variant"])
     feature_cols: list[str] = list(loaded["feature_cols"])
 
-    splits, _, _ = load_splits(variant, resolved_cfg, root=base_root)
-    if split not in splits:
-        raise DataMissingError(f"Unknown split '{split}'; expected train, val, or test")
-    df = splits[split]
-    if df.height == 0:
-        raise DataMissingError(f"Split '{split}' is empty for variant '{variant}'")
-    steps = max(1, min(int(horizon_steps), df.height))
-    window_df = df.tail(steps)
-
-    raw_window_df = None
-    if variant != "tab_raw":
-        raw_splits, _, _ = load_splits("tab_raw", resolved_cfg, root=base_root)
-        raw_window_df = raw_splits[split].tail(steps)
+    window_df, raw_window_df = _load_inference_frames(
+        variant=variant,
+        cfg=resolved_cfg,
+        base_root=base_root,
+        split=split,
+        horizon_steps=horizon_steps,
+    )
+    steps = window_df.height
 
     raw_preds = inst.predict(
         window_df,

@@ -18,10 +18,48 @@ def load_report_prompt() -> str:
     return load_prompt(REPORT_PROMPT_PATH)
 
 
+_METRIC_UNITS: dict[str, str] = {
+    "aqi": "US AQI",
+    "temp": "°C",
+    "humidity": "%",
+    "uv_index": "UV",
+    "wind_speed": "m/s",
+    "rain_mm": "mm",
+}
+
+_HOURLY_SUMMARY_KEYS: tuple[tuple[str, str, str], ...] = (
+    ("y_aqi", "aqi", "US AQI"),
+    ("y_temp", "temp", "°C"),
+    ("y_humidity", "humidity", "%"),
+    ("y_uv_index", "uv_index", "UV"),
+    ("y_wind_speed", "wind_speed", "m/s"),
+    ("y_rain_wet_mm", "rain_mm", "mm"),
+)
+
+
+def _format_hourly_range_summary(hourly: Sequence[dict[str, Any]]) -> list[str]:
+    lines = ["", "## 24-Hour Min / Max Range"]
+    for pred_key, label, unit in _HOURLY_SUMMARY_KEYS:
+        vals: list[float] = []
+        for item in hourly:
+            preds = item.get("predictions", {})
+            val = float(preds.get(pred_key, 0.0))
+            if pred_key == "y_rain_wet_mm" and float(preds.get("y_raining", 1.0)) < 0.5:
+                val = 0.0
+            vals.append(val)
+        if not vals:
+            continue
+        lines.append(
+            f"- **{label}** ({unit}): min `{min(vals):.2f}`, max `{max(vals):.2f}`, latest `{vals[-1]:.2f}`"
+        )
+    return lines
+
+
 def build_fallback_report(
     forecast: dict[str, float],
     alerts: list[HazardAlert],
     trigger: str = "daily",
+    hourly: Sequence[dict[str, Any]] | None = None,
 ) -> WeatherReportRecord:
     now_iso = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     headline = (
@@ -37,7 +75,11 @@ def build_fallback_report(
         "## 24-Hour Forecast Summary",
     ]
     for metric, val in forecast.items():
-        lines.append(f"- **{metric}**: `{val}`")
+        unit = _METRIC_UNITS.get(metric, "")
+        suffix = f" {unit}" if unit else ""
+        lines.append(f"- **{metric}**: `{val}`{suffix}")
+    if hourly:
+        lines.extend(_format_hourly_range_summary(hourly))
     if alerts:
         lines.extend(["", "## Active Hazard Alerts"])
         for alert in alerts:
@@ -61,8 +103,14 @@ def generate_weather_report(
     llm_fn: Callable[[str], str] | None = None,
     ledger_dir: Path | None = None,
     log_call: bool = True,
+    hourly: Sequence[dict[str, Any]] | None = None,
 ) -> WeatherReportRecord:
-    fallback = build_fallback_report(forecast, alerts, trigger=trigger)
+    fallback = build_fallback_report(
+        forecast,
+        alerts,
+        trigger=trigger,
+        hourly=hourly,
+    )
     prompt = f"{load_report_prompt()}\n\n{fallback.markdown_body}"
     llm_out = call_llm_with_fallback(
         agent_name="report",
