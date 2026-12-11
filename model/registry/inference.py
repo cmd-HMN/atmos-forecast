@@ -9,7 +9,7 @@ from typing import Any
 from common.config import PROJECT_ROOT, load_yaml_config
 from common.exceptions import DataMissingError
 from model.core.base import BaseModel
-from model.core.data import load_splits, resolve_models_dir
+from model.core.data import load_splits, resolve_models_dir, resolve_processed_dir
 from model.registry.registry import ModelRegistry
 
 
@@ -84,11 +84,53 @@ def load_champion(
     }
 
 
+def _load_inference_frames(
+    variant: str,
+    cfg: dict[str, Any],
+    base_root: Path,
+    split: str,
+    horizon_steps: int,
+) -> tuple[Any, Any]:
+    import polars as pl
+
+    proc_dir = resolve_processed_dir(cfg, root=base_root)
+    infer_file = proc_dir / (
+        "inference_raw.parquet" if variant == "tab_raw" else "inference_scaled.parquet"
+    )
+    infer_raw_file = proc_dir / "inference_raw.parquet"
+    if split in ("live", "test") and infer_file.is_file():
+        df = pl.read_parquet(infer_file)
+        if df.height > 0:
+            steps = max(1, min(int(horizon_steps), df.height))
+            window_df = df.tail(steps)
+            raw_window_df = (
+                pl.read_parquet(infer_raw_file).tail(steps)
+                if variant != "tab_raw" and infer_raw_file.is_file()
+                else None
+            )
+            return window_df, raw_window_df
+
+    splits, _, _ = load_splits(variant, cfg, root=base_root)
+    if split not in splits:
+        raise DataMissingError(f"Unknown split '{split}'; expected train, val, or test")
+    df = splits[split]
+    if df.height == 0:
+        raise DataMissingError(f"Split '{split}' is empty for variant '{variant}'")
+    steps = max(1, min(int(horizon_steps), df.height))
+    window_df = df.tail(steps)
+    raw_window_df = None
+    if variant != "tab_raw":
+        raw_splits, _, _ = load_splits("tab_raw", cfg, root=base_root)
+        raw_window_df = raw_splits[split].tail(steps)
+    return window_df, raw_window_df
+
+
 def predict_latest(
     cfg: dict[str, Any] | Path | None = None,
     family: str = "baseline",
     root: Path | None = None,
     split: str = "test",
+    horizon_steps: int = 24,
 ) -> dict[str, Any]:
     resolved_cfg = _resolve_config(cfg)
     base_root = root or PROJECT_ROOT
@@ -97,40 +139,52 @@ def predict_latest(
     variant = str(loaded["dataset_variant"])
     feature_cols: list[str] = list(loaded["feature_cols"])
 
-    splits, _, _ = load_splits(variant, resolved_cfg, root=base_root)
-    if split not in splits:
-        raise DataMissingError(f"Unknown split '{split}'; expected train, val, or test")
-    df = splits[split]
-    if df.height == 0:
-        raise DataMissingError(f"Split '{split}' is empty for variant '{variant}'")
-    latest_df = df.tail(1)
-
-    raw_latest_df = None
-    if variant != "tab_raw":
-        raw_splits, _, _ = load_splits("tab_raw", resolved_cfg, root=base_root)
-        raw_latest_df = raw_splits[split].tail(1)
+    window_df, raw_window_df = _load_inference_frames(
+        variant=variant,
+        cfg=resolved_cfg,
+        base_root=base_root,
+        split=split,
+        horizon_steps=horizon_steps,
+    )
+    steps = window_df.height
 
     raw_preds = inst.predict(
-        latest_df,
+        window_df,
         feature_cols,
         resolved_cfg,
-        raw_df=raw_latest_df,
+        raw_df=raw_window_df,
     )
-    predictions = {target: round(float(arr[0]), 4) for target, arr in raw_preds.items()}
-
     horizon_hours = int(resolved_cfg.get("time", {}).get("horizon_hours", 24))
-    if "time" in latest_df.columns:
-        issue_dt = _format_utc(latest_df["time"][0])
-    else:
-        issue_dt = datetime.now(UTC)
-    forecast_dt = issue_dt + timedelta(hours=horizon_hours)
+    has_time = "time" in window_df.columns
+    base_now = datetime.now(UTC)
 
+    hourly: list[dict[str, Any]] = []
+    for idx in range(steps):
+        issue_dt = (
+            _format_utc(window_df["time"][idx])
+            if has_time
+            else base_now - timedelta(hours=steps - 1 - idx)
+        )
+        forecast_dt = issue_dt + timedelta(hours=horizon_hours)
+        row_preds = {
+            target: round(float(arr[idx]), 4) for target, arr in raw_preds.items()
+        }
+        hourly.append(
+            {
+                "issue_time_utc": issue_dt.isoformat(),
+                "forecast_time_utc": forecast_dt.isoformat(),
+                "predictions": row_preds,
+            }
+        )
+
+    latest_entry = hourly[-1]
     return {
         "registry_key": str(loaded["registry_key"]),
         "family": str(loaded["family"]),
         "dataset_variant": variant,
-        "issue_time_utc": issue_dt.isoformat(),
-        "forecast_time_utc": forecast_dt.isoformat(),
+        "issue_time_utc": latest_entry["issue_time_utc"],
+        "forecast_time_utc": latest_entry["forecast_time_utc"],
         "horizon_hours": horizon_hours,
-        "predictions": predictions,
+        "predictions": dict(latest_entry["predictions"]),
+        "hourly": hourly,
     }

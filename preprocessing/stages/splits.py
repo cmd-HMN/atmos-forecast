@@ -338,6 +338,20 @@ def run_p4(
         encoding="utf-8",
     )
 
+    horizon_hours = int(cfg["time"].get("horizon_hours", 24))
+    live_ready = (
+        tabular.filter(
+            pl.all_horizontal([pl.col(c).is_not_null() for c in feature_cols])
+        )
+        .sort("time")
+        .tail(horizon_hours)
+    )
+    if live_ready.height > 0:
+        infer_raw = live_ready.select(["time", *feature_cols])
+        infer_scaled = apply_standard_scaler(infer_raw, feature_scaler)
+        infer_raw.write_parquet(proc_dir / "inference_raw.parquet")
+        infer_scaled.write_parquet(proc_dir / "inference_scaled.parquet")
+
     window = int(cfg["time"]["seq_window_hours"])
     tab_cols = ["time", *feature_cols, *TARGET_COLS, "wind_recency_weight"]
     scaled_splits: dict[str, pl.DataFrame] = {}

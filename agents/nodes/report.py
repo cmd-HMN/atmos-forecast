@@ -14,6 +14,7 @@ def report_node(state: AgentState) -> dict[str, Any]:
     )
     llm_fn = state.get("llm_fn") if state.get("use_llm", True) else None
 
+    hourly = list(state.get("forecast_result", {}).get("hourly", []))
     report = generate_weather_report(
         forecast=metrics,
         alerts=hazards,
@@ -21,11 +22,13 @@ def report_node(state: AgentState) -> dict[str, Any]:
         llm_fn=llm_fn,
         ledger_dir=state.get("ledger_dir"),
         log_call=True,
+        hourly=hourly or None,
     )
     saved_path = save_weather_report(
         report,
         reports_dir=state.get("reports_dir"),
         ledger_dir=state.get("ledger_dir"),
+        hourly=hourly or None,
     )
     return {
         "weather_report": report,

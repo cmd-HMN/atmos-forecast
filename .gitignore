@@ -102,6 +102,7 @@ checkpoints/
 logs/
 reports/*
 !reports/latest.md
+!reports/latest_forecast.png
 runs/
 wandb/
 mlruns/
