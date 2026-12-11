@@ -89,6 +89,7 @@ def predict_latest(
     family: str = "baseline",
     root: Path | None = None,
     split: str = "test",
+    horizon_steps: int = 24,
 ) -> dict[str, Any]:
     resolved_cfg = _resolve_config(cfg)
     base_root = root or PROJECT_ROOT
@@ -103,34 +104,51 @@ def predict_latest(
     df = splits[split]
     if df.height == 0:
         raise DataMissingError(f"Split '{split}' is empty for variant '{variant}'")
-    latest_df = df.tail(1)
+    steps = max(1, min(int(horizon_steps), df.height))
+    window_df = df.tail(steps)
 
-    raw_latest_df = None
+    raw_window_df = None
     if variant != "tab_raw":
         raw_splits, _, _ = load_splits("tab_raw", resolved_cfg, root=base_root)
-        raw_latest_df = raw_splits[split].tail(1)
+        raw_window_df = raw_splits[split].tail(steps)
 
     raw_preds = inst.predict(
-        latest_df,
+        window_df,
         feature_cols,
         resolved_cfg,
-        raw_df=raw_latest_df,
+        raw_df=raw_window_df,
     )
-    predictions = {target: round(float(arr[0]), 4) for target, arr in raw_preds.items()}
-
     horizon_hours = int(resolved_cfg.get("time", {}).get("horizon_hours", 24))
-    if "time" in latest_df.columns:
-        issue_dt = _format_utc(latest_df["time"][0])
-    else:
-        issue_dt = datetime.now(UTC)
-    forecast_dt = issue_dt + timedelta(hours=horizon_hours)
+    has_time = "time" in window_df.columns
+    base_now = datetime.now(UTC)
 
+    hourly: list[dict[str, Any]] = []
+    for idx in range(steps):
+        issue_dt = (
+            _format_utc(window_df["time"][idx])
+            if has_time
+            else base_now - timedelta(hours=steps - 1 - idx)
+        )
+        forecast_dt = issue_dt + timedelta(hours=horizon_hours)
+        row_preds = {
+            target: round(float(arr[idx]), 4) for target, arr in raw_preds.items()
+        }
+        hourly.append(
+            {
+                "issue_time_utc": issue_dt.isoformat(),
+                "forecast_time_utc": forecast_dt.isoformat(),
+                "predictions": row_preds,
+            }
+        )
+
+    latest_entry = hourly[-1]
     return {
         "registry_key": str(loaded["registry_key"]),
         "family": str(loaded["family"]),
         "dataset_variant": variant,
-        "issue_time_utc": issue_dt.isoformat(),
-        "forecast_time_utc": forecast_dt.isoformat(),
+        "issue_time_utc": latest_entry["issue_time_utc"],
+        "forecast_time_utc": latest_entry["forecast_time_utc"],
         "horizon_hours": horizon_hours,
-        "predictions": predictions,
+        "predictions": dict(latest_entry["predictions"]),
+        "hourly": hourly,
     }

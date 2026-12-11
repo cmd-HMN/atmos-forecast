@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from tools.common.ledger import save_report_record
 from tools.common.llm import call_llm_with_fallback, load_prompt
 from tools.common.schemas import HazardAlert, WeatherReportRecord
+from tools.report.plots import plot_24h_forecast
 
 REPORT_PROMPT_PATH = Path(__file__).resolve().parent / "prompts.md"
 DEFAULT_REPORTS_DIR = Path(__file__).resolve().parents[2] / "reports"
@@ -80,17 +82,52 @@ def generate_weather_report(
     )
 
 
+def _format_hourly_table(hourly: Sequence[dict[str, Any]]) -> str:
+    lines = [
+        "",
+        "## 24-Hour Hourly Forecast (UTC)",
+        "",
+        "![24-Hour Forecast](latest_forecast.png)",
+        "",
+        "| Forecast Time (UTC) | AQI | Temp (°C) | Humidity (%) | UV | Wind (m/s) | Rain (mm) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for item in hourly:
+        p = item.get("predictions", {})
+        rain = (
+            0.0
+            if float(p.get("y_raining", 1.0)) < 0.5
+            else float(p.get("y_rain_wet_mm", 0.0))
+        )
+        lines.append(
+            f"| `{item['forecast_time_utc']}` "
+            f"| {float(p.get('y_aqi', 0.0)):.1f} "
+            f"| {float(p.get('y_temp', 0.0)):.1f} "
+            f"| {float(p.get('y_humidity', 0.0)):.1f} "
+            f"| {float(p.get('y_uv_index', 0.0)):.2f} "
+            f"| {float(p.get('y_wind_speed', 0.0)):.2f} "
+            f"| {rain:.2f} |"
+        )
+    return "\n".join(lines)
+
+
 def save_weather_report(
     report: WeatherReportRecord,
     reports_dir: Path | None = None,
     ledger_dir: Path | None = None,
     save_to_ledger: bool = True,
+    hourly: Sequence[dict[str, Any]] | None = None,
 ) -> Path:
     out_dir = reports_dir or DEFAULT_REPORTS_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
+    body = report.markdown_body
+    if hourly:
+        plot_24h_forecast(hourly, out_dir / "latest_forecast.png")
+        body = f"{body}\n{_format_hourly_table(hourly)}"
+
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%SZ")
     out_path = out_dir / f"weather_report_{report.trigger}_{stamp}.md"
-    content = report.markdown_body + "\n"
+    content = body + "\n"
     out_path.write_text(content, encoding="utf-8")
     (out_dir / "latest.md").write_text(content, encoding="utf-8")
     if save_to_ledger:
