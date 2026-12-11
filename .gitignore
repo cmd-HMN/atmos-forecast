@@ -100,7 +100,8 @@ checkpoints/
 
 # Experiment tracking / logs
 logs/
-reports/
+reports/*
+!reports/latest.md
 runs/
 wandb/
 mlruns/
