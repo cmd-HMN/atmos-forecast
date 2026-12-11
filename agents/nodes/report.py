@@ -22,10 +22,12 @@ def report_node(state: AgentState) -> dict[str, Any]:
         ledger_dir=state.get("ledger_dir"),
         log_call=True,
     )
+    hourly = list(state.get("forecast_result", {}).get("hourly", []))
     saved_path = save_weather_report(
         report,
         reports_dir=state.get("reports_dir"),
         ledger_dir=state.get("ledger_dir"),
+        hourly=hourly or None,
     )
     return {
         "weather_report": report,
