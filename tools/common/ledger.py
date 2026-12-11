@@ -97,3 +97,17 @@ def get_active_alerts(
             base_dir=base_dir,
         )
     )
+
+
+def save_report_record(
+    report_payload: Any,
+    base_dir: Path | None = None,
+) -> Path:
+    return Path(atmos_data.save_report_record(report_payload, base_dir=base_dir))
+
+
+def get_latest_reports(
+    limit: int = 10,
+    base_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    return list(atmos_data.get_latest_reports(limit=limit, base_dir=base_dir))

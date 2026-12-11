@@ -25,6 +25,7 @@ def report_node(state: AgentState) -> dict[str, Any]:
     saved_path = save_weather_report(
         report,
         reports_dir=state.get("reports_dir"),
+        ledger_dir=state.get("ledger_dir"),
     )
     return {
         "weather_report": report,

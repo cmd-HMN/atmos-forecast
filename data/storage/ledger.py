@@ -17,6 +17,7 @@ FORECASTS_FILE = "forecasts.jsonl"
 AGENT_CALLS_FILE = "agent_calls.jsonl"
 DRIFT_EVENTS_FILE = "drift_events.jsonl"
 ALERTS_FILE = "alerts.jsonl"
+REPORTS_FILE = "reports.jsonl"
 
 _FORECAST_KEYS = (
     "issue_time_utc",
@@ -229,3 +230,27 @@ def get_active_alerts(
     return [
         row for row in rows if window_start <= _parse_utc(row["time_utc"]) <= cutoff
     ]
+
+
+def save_report_record(
+    report_payload: Mapping[str, Any] | Any,
+    base_dir: Path | None = None,
+) -> Path:
+    row = _to_record_dict(report_payload)
+    if not row:
+        raise DataValidationError("Cannot save empty report payload")
+    if not row.get("time_utc"):
+        row["time_utc"] = datetime.now(UTC).isoformat()
+    return _append_jsonl(_ledger_path(REPORTS_FILE, base_dir), [row])
+
+
+def get_latest_reports(
+    limit: int = 10,
+    base_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    if limit < 0:
+        raise DataValidationError(f"limit must be >= 0, got {limit}")
+    if limit == 0:
+        return []
+    rows = _read_jsonl(_ledger_path(REPORTS_FILE, base_dir))
+    return rows[-limit:]
