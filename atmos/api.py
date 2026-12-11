@@ -42,6 +42,8 @@ data = _LazyModuleFacade(
         "log_drift_event": ("data.storage.ledger", "log_drift_event"),
         "save_alert_record": ("data.storage.ledger", "save_alert_record"),
         "get_active_alerts": ("data.storage.ledger", "get_active_alerts"),
+        "save_report_record": ("data.storage.ledger", "save_report_record"),
+        "get_latest_reports": ("data.storage.ledger", "get_latest_reports"),
     },
 )
 

@@ -1,12 +1,10 @@
 name: Daily Weather Report & Drift Pipeline
 
 "on":
-  schedule:
-    - cron: "0 2 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   daily-agents:
@@ -56,6 +54,18 @@ jobs:
           latest=$(ls -t reports/*.md 2>/dev/null | head -n 1 || true)
           if [ -n "$latest" ]; then
             cat "$latest" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Commit updated reports/latest.md
+        run: |
+          if [ -f reports/latest.md ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f reports/latest.md
+            if ! git diff --cached --quiet; then
+              git commit -m "docs(report): update daily weather report [skip ci]"
+              git push
+            fi
           fi
 
       - name: Upload daily weather report artifact

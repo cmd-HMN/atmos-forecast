@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from tools.common.ledger import save_report_record
 from tools.common.llm import call_llm_with_fallback, load_prompt
 from tools.common.schemas import HazardAlert, WeatherReportRecord
 
@@ -82,10 +83,16 @@ def generate_weather_report(
 def save_weather_report(
     report: WeatherReportRecord,
     reports_dir: Path | None = None,
+    ledger_dir: Path | None = None,
+    save_to_ledger: bool = True,
 ) -> Path:
     out_dir = reports_dir or DEFAULT_REPORTS_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%SZ")
     out_path = out_dir / f"weather_report_{report.trigger}_{stamp}.md"
-    out_path.write_text(report.markdown_body + "\n", encoding="utf-8")
+    content = report.markdown_body + "\n"
+    out_path.write_text(content, encoding="utf-8")
+    (out_dir / "latest.md").write_text(content, encoding="utf-8")
+    if save_to_ledger:
+        save_report_record(report, base_dir=ledger_dir)
     return out_path

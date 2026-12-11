@@ -18,6 +18,7 @@ from tools.common import (
     get_active_alerts,
     get_failed_agent_calls,
     get_latest_forecasts,
+    get_latest_reports,
     get_matured_forecasts,
     log_agent_call,
     log_drift_event,
@@ -211,8 +212,14 @@ def test_llm_fallback_alert_and_report_tools(tmp_path: Path) -> None:
     assert "general_public" in drafted["audiences"]
 
     report = generate_weather_report(forecast, hazards, ledger_dir=tmp_path)
-    saved_report = save_weather_report(report, reports_dir=tmp_path / "reports")
+    saved_report = save_weather_report(
+        report,
+        reports_dir=tmp_path / "reports",
+        ledger_dir=tmp_path,
+    )
     assert saved_report.is_file()
+    assert (tmp_path / "reports" / "latest.md").is_file()
+    assert len(get_latest_reports(limit=5, base_dir=tmp_path)) == 1
     assert "215.0" in saved_report.read_text(encoding="utf-8")
 
 
