@@ -74,6 +74,23 @@ def _extract_baseline_rmse(champion: dict[str, Any]) -> dict[str, float]:
     return out
 
 
+def _filter_same_season_reference(reference_df: Any, current_df: Any) -> Any:
+    if "time" not in reference_df.columns or "time" not in current_df.columns:
+        return reference_df
+    try:
+        cur_months = current_df["time"].dt.month().drop_nulls().unique().to_list()
+        if not cur_months:
+            return reference_df
+        seasonal = reference_df.filter(
+            reference_df["time"].dt.month().is_in(cur_months)
+        )
+        if seasonal.height >= 100:
+            return seasonal
+    except (AttributeError, TypeError, ValueError):
+        return reference_df
+    return reference_df
+
+
 def check_live_data_drift(
     window_hours: int = 168,
     psi_threshold: float = 0.2,
@@ -92,10 +109,11 @@ def check_live_data_drift(
             else load_yaml_config(config_path)
         )
         raw_df = atmos_eda.load_raw_dataset(cfg=cfg).sort("time")
-        if reference_df is None:
-            reference_df = raw_df.head(max(raw_df.height - window_hours, 1))
         if current_df is None:
             current_df = raw_df.tail(window_hours)
+        if reference_df is None:
+            full_ref = raw_df.head(max(raw_df.height - window_hours, 1))
+            reference_df = _filter_same_season_reference(full_ref, current_df)
 
     report = dict(
         atmos_eda.check_data_drift(

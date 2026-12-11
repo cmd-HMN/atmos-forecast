@@ -138,11 +138,11 @@ def test_daily_run_and_drift_triggers_retrain(
         lambda **_kw: retrained.append(True) or {"status": "retrained"},
     )
 
-    state = run_agents(
+    state_data_only = run_agents(
         trigger="daily",
         config_path=cfg,
         root=tmp_path,
-        ledger_dir=tmp_path / "ledger",
+        ledger_dir=tmp_path / "ledger_data_only",
         reports_dir=tmp_path / "reports",
         retrain_on_drift=True,
         use_llm=False,
@@ -152,13 +152,45 @@ def test_daily_run_and_drift_triggers_retrain(
         actuals_df=actuals_df,
         baseline_rmse={"y_aqi": 20.0},
     )
-    data_drift = state.get("data_drift", {})
-    assert data_drift.get("drifted") is True
-    assert len(state.get("drift_events", [])) >= 1
-    assert state.get("drift_alert") is not None
+    assert state_data_only.get("data_drift", {}).get("drifted") is True
+    assert state_data_only.get("drift_alert") is not None
+    assert state_data_only.get("retrain_result") is None
+    assert retrained == []
+
+    from tools.common import ForecastRecord, append_forecasts
+
+    ledger_model = tmp_path / "ledger_model"
+    append_forecasts(
+        [
+            ForecastRecord(
+                issue_time_utc="2026-12-07T12:00:00Z",
+                forecast_time_utc="2026-12-08T12:00:00Z",
+                metric="y_aqi",
+                forecast=170.0,
+                model_key="linear_v4_tab_scaled",
+            )
+        ],
+        base_dir=ledger_model,
+    )
+    state_model = run_agents(
+        trigger="daily",
+        config_path=cfg,
+        root=tmp_path,
+        ledger_dir=ledger_model,
+        reports_dir=tmp_path / "reports",
+        now_utc="2026-12-08T18:00:00Z",
+        retrain_on_drift=True,
+        use_llm=False,
+        use_rich=False,
+        drift_reference_df=ref_df,
+        drift_current_df=cur_df,
+        actuals_df=actuals_df,
+        baseline_rmse={"y_aqi": 20.0},
+    )
+    assert state_model.get("model_drift", {}).get("drifted") is True
     assert retrained == [True]
-    assert state.get("retrain_result") == {"status": "retrained"}
-    assert state.get("report_path") is not None
+    assert state_model.get("retrain_result") == {"status": "retrained"}
+    assert state_model.get("report_path") is not None
 
 
 def test_make_groq_llm_fn_missing_and_mocked(monkeypatch: pytest.MonkeyPatch) -> None:
