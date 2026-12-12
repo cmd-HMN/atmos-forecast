@@ -10,14 +10,14 @@
 [![Polars](https://img.shields.io/badge/polars-2.1%2B-CD792C?logo=polars&logoColor=white)](https://pola.rs)
 [![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F)](https://github.com/langchain-ai/langgraph)
 [![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699)](https://www.hopsworks.ai)
-[![Tests](https://img.shields.io/badge/tests-101%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/tests-123%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 </div>
 
 ---
 
-**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry`, and an isolated `tools/` layer for a 4-agent LangGraph graph.
+**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry`, an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/latest.md`](reports/latest.md).
 
 Contents
 
@@ -85,6 +85,8 @@ cp sample.config.yaml config.yaml
 ```env
 OMT=your_open_meteo_api_key_optional
 HOPS=your_hopsworks_api_key
+GROQ_API_KEY=your_groq_api_key_optional
+GROQ_MODEL=openai/gpt-oss-20b
 ```
 
 ---
@@ -107,6 +109,11 @@ uv run atmos preprocess --skew-method both
 # Train/evaluate registered models, select champion, and render model/README.md
 uv run atmos model
 uv run atmos model --eval-only --norich
+
+# Run 4-node LangGraph agents (Forecast -> Alert -> Drift -> Weather Report)
+uv run atmos agents --trigger hourly --pull-ledger --push
+uv run atmos agents --trigger daily --pull-ledger --push --retrain-on-drift
+uv run atmos agents --trigger daily --noreport --no-llm
 ```
 
 Every subcommand supports `--help` and `--norich` (plain stdout without Rich progress bars). Full logs with tracebacks are written to `log/`.
@@ -114,7 +121,7 @@ Every subcommand supports `--help` and `--norich` (plain stdout without Rich pro
 ### Python API
 
 ```python
-from atmos import data, eda, model, preprocess
+from atmos import agents, data, eda, model, preprocess
 
 data.pull_dataset(subdirs=["raw", "live"])
 data.live()
@@ -124,6 +131,9 @@ preprocess.run_preprocessing(skew_method="both", skip_plots=True)
 
 result = model.run_models(family="baseline", eval_only=True)
 print(result["champion"]["registry_key"], result["champion"]["mean_rmse_gain_pct"])
+
+state = agents.run_agents(trigger="daily", use_llm=True)
+print(state.get("report_path"))
 ```
 
 ---
@@ -151,7 +161,7 @@ Full leaderboard tables, sanity gates, and charts are in [model/README.md](model
 ## Testing & Linting
 
 ```bash
-# Run unit test suite (101 tests, including tools/ isolation check)
+# Run unit test suite (123 tests, including tools/ isolation check)
 uv run pytest
 
 # Lint & format Python files
@@ -159,7 +169,7 @@ ruff check --exclude "*.ipynb" .
 ruff format --check --exclude "*.ipynb" .
 
 # Static type checking
-uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocessing tools tests
+uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocessing tools agents tests
 ```
 
 ---

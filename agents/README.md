@@ -39,11 +39,11 @@ START -> forecast -> alert -> drift -> [daily OR new alert?] -> weather_report -
 # Hourly run (generates report only if a hazard alert triggers)
 uv run atmos agents --trigger hourly
 
-# Daily run (always generates report) with Hopsworks ledger sync
-uv run atmos agents --trigger daily --pull-ledger --push
+# Daily run (always generates report + 2x3 chart) with Hopsworks ledger sync and model-drift retraining
+uv run atmos agents --trigger daily --pull-ledger --push --retrain-on-drift
 
-# Deterministic dry run without external LLM calls
-uv run atmos agents --trigger daily --no-llm
+# Text-only dry run without Groq calls or file writes (plain stdout via --norich)
+uv run atmos agents --trigger daily --no-llm --noreport --norich
 ```
 
 ```python
@@ -56,12 +56,14 @@ print(state["forecast_metrics"], state.get("report_path"))
 ## Package Layout
 
 - `agents/state.py` — shared `AgentState` schema and target-to-metric mapper.
-- `agents/llm.py` — Groq REST client (`make_groq_llm_fn`) using `GROQ_API_KEY`.
-- `agents/nodes/forecast.py` — loads champion model, predicts 24h KPIs, appends to Forecast Ledger.
+- `agents/llm.py` — Groq REST client (`make_groq_llm_fn`, default `openai/gpt-oss-20b`) using `GROQ_API_KEY`.
+- `agents/display.py` — live Rich tagged stage output (`[SYNC]`, `[FORECAST]`, `[ALERT]`, `[DRIFT]`, `[REPORT]`, `[DONE]`) and `--norich` plain fallback.
+- `agents/nodes/forecast.py` — loads champion model, predicts live 24h hourly curve (`inference_*.parquet`), appends to Forecast Ledger.
 - `agents/nodes/alert.py` — checks 6 fixed hazard rules and drafts 3-audience alerts.
-- `agents/nodes/drift.py` — runs live data + model drift checks, alerts team, optionally retrains.
-- `agents/nodes/report.py` — writes news-style weather report under `reports/`.
-- `agents/graph.py` — compiles the LangGraph `StateGraph` and exposes `run_agents()`.
+- `agents/nodes/drift.py` — runs same-month data drift + live model drift checks, alerts team, retrains only on model drift when `--retrain-on-drift` is set.
+- `agents/nodes/report.py` — writes news-style briefing (`reports/latest.md`, `reports/latest_forecast.png`, `dataset/ledger/reports.jsonl`), or prints text only with `--noreport`.
+- `agents/graph.py` — compiles the LangGraph `StateGraph` with transient `ETATracker` progress and exposes `run_agents()`.
+- `agents/cli/parser.py` — `uv run atmos agents` CLI entrypoint.
 
 ---
 

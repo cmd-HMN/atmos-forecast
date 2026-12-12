@@ -51,9 +51,11 @@ hazards = check_hazards(
 )
 alerts = draft_audience_alerts(hazards, forecast["predictions"])
 
-# 3. Report: generate & save markdown briefing under reports/
-report = generate_weather_report(forecast["predictions"], hazards)
-save_weather_report(report)
+# 3. Report: generate & save markdown briefing + 2x3 chart under reports/
+report = generate_weather_report(
+    forecast["predictions"], hazards, hourly=forecast.get("hourly")
+)
+save_weather_report(report, hourly=forecast.get("hourly"))
 
 # 4. Drift: check live data/model drift and log events
 data_drift = check_live_data_drift(window_hours=168)
@@ -65,10 +67,10 @@ alert_team_on_drift([*data_drift["events"], *model_drift["events"]])
 
 | Package | Tools | Status | Backing Interface |
 | --- | --- | --- | --- |
-| `tools.common` | `sync_ledger_to_store`, `pull_ledger_from_store`, `append_forecasts`, `get_latest_forecasts`, `get_matured_forecasts`, `log_agent_call`, `get_failed_agent_calls`, `log_drift_event`, `save_alert_record`, `get_active_alerts`, `load_prompt`, `call_llm_with_fallback` | **Implemented** | `atmos.data` (`hopsworks` + `ledger`) + pluggable `llm_fn` |
+| `tools.common` | `sync_ledger_to_store`, `pull_ledger_from_store`, `append_forecasts`, `get_latest_forecasts`, `get_matured_forecasts`, `log_agent_call`, `get_failed_agent_calls`, `log_drift_event`, `save_alert_record`, `get_active_alerts`, `save_report_record`, `get_latest_reports`, `load_prompt`, `call_llm_with_fallback` | **Implemented** | `atmos.data` (`hopsworks` + `ledger`) + pluggable `llm_fn` |
 | `tools.forecast` | `fetch_live_observation`, `sync_dataset_from_store`, `refresh_processed_features`, `get_persistence_baseline`, `load_champion_model`, `predict_24h_forecast`, `save_forecast_to_ledger` | **Implemented** | `atmos.data`, `atmos.preprocess`, `atmos.model` |
 | `tools.alert` | `evaluate_forecast_hazards`, `check_hazards`, `load_alert_prompt`, `draft_audience_alerts` | **Implemented** | Deterministic rules + `call_llm_with_fallback` + ledger |
-| `tools.report` | `load_report_prompt`, `build_fallback_report`, `generate_weather_report`, `save_weather_report` | **Implemented** | Deterministic fallback + `call_llm_with_fallback` + `reports/` |
+| `tools.report` | `load_report_prompt`, `build_fallback_report`, `generate_weather_report`, `plot_24h_forecast`, `save_weather_report` | **Implemented** | Deterministic fallback + `call_llm_with_fallback` + `reports/` + ledger |
 | `tools.drift` | `run_split_drift_audit`, `trigger_extra_training`, `check_live_data_drift`, `check_live_model_drift`, `alert_team_on_drift` | **Implemented** | `atmos.eda`, `atmos.model`, `atmos.data` ledger |
 
 ---
