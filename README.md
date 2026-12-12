@@ -182,6 +182,7 @@ uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocess
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-12](https://github.com/cmd-HMN/atmos-forecast/commit/ce7d5f60a481398931120783474c860a24488704) - **Feat:** add --noreport flag for text-only agent briefings
 - [2026-12-12](https://github.com/cmd-HMN/atmos-forecast/commit/c8eea52ac0876e089a89d30a68bc18fff5a953bb) - **Feat:** enforce validation-only champion promotion gate
 - [2026-12-11](https://github.com/cmd-HMN/atmos-forecast/commit/b2bffdbd857b1d893782bfcc7ba9444256194066) - **Feat:** add live 24h hourly forecast curve, 2x3 chart, and exact metric units
 - [2026-12-11](https://github.com/cmd-HMN/atmos-forecast/commit/79fbbdf1136dfcd5e64ed494b331c024abb7f4fc) - **Feat:** persist daily weather reports to ledger/latest.md and switch agent workflows to workflow_dispatch
