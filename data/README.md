@@ -6,7 +6,7 @@ Hourly weather and air quality datasets for Lahore, built from Open-Meteo.
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Data Source](https://img.shields.io/badge/data-Open--Meteo-1e88e5)
-![Tests](https://img.shields.io/badge/tests-56%20passed-0A9EDC?logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-63%20passed-0A9EDC?logo=pytest&logoColor=white)
 ![Pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -70,7 +70,7 @@ The package consists of the following modules:
 | `data.scheme`   | Central feature schema and helper functions generating query field lists, rename dictionaries, and expected column sets  |
 | `data.core`     | Environment configuration loading, boundary validation, HTTP session with retry policies, logging, and custom exceptions |
 | `data.fetchers` | Historical archive fetcher (`history`) and live conditions fetcher (`live`)                                              |
-| `data.storage`  | Location slug formatting, file path generation, CSV export, and live row deduplication                                   |
+| `data.storage`  | Location slug formatting, file paths, CSV export, Hopsworks REST sync, and JSONL agent ledgers (`dataset/ledger/`)       |
 | `data.cli`      | Argument parser and dispatch logic for CLI commands                                                                      |
 
 ### Architecture
