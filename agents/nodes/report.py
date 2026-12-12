@@ -24,6 +24,12 @@ def report_node(state: AgentState) -> dict[str, Any]:
         log_call=True,
         hourly=hourly or None,
     )
+    if not state.get("write_report", True):
+        return {
+            "weather_report": report,
+            "report_path": None,
+        }
+
     saved_path = save_weather_report(
         report,
         reports_dir=state.get("reports_dir"),

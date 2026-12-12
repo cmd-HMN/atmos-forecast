@@ -85,10 +85,15 @@ def log_node_update(
         return
 
     if node_name == "weather_report":
-        report_path = state.get("report_path") or "skipped"
+        report_path = state.get("report_path")
+        msg = (
+            f"Saved briefing -> {report_path}"
+            if report_path
+            else "Generated briefing (file save skipped via --noreport)"
+        )
         log_stage(
             "REPORT",
-            f"Saved briefing -> {report_path}",
+            msg,
             style="magenta",
             use_rich=use_rich,
             console=console,
@@ -104,13 +109,18 @@ def render_agent_summary(
     hazards = list(state.get("hazards", []))
     drifts = list(state.get("drift_events", []))
     metrics = dict(state.get("forecast_metrics", {}))
-    report = state.get("report_path") or "skipped"
+    report_rec = state.get("weather_report")
+    report = state.get("report_path") or (
+        "text-only (--noreport)" if report_rec is not None else "skipped"
+    )
 
     if not use_rich:
         print(
             f"[DONE] Agents run complete (trigger={trigger}, alerts={len(hazards)}, "
             f"drift_events={len(drifts)}, report={report})"
         )
+        if state.get("report_path") is None and report_rec is not None:
+            print(report_rec.markdown_body)
         return
 
     out = console or Console()
@@ -146,3 +156,6 @@ def render_agent_summary(
     out.print(f"  [bold cyan]Drift:[/bold cyan]          {drift_text}")
     out.print(f"  [bold cyan]Retrain:[/bold cyan]        {retrain_text}")
     out.print(f"  [bold cyan]Report:[/bold cyan]         {report}")
+    if state.get("report_path") is None and report_rec is not None:
+        out.print("")
+        out.print(report_rec.markdown_body)
