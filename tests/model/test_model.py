@@ -138,6 +138,36 @@ def test_champion_selector__picks_lowest_rmse_candidate(tmp_path: Path) -> None:
 
     lb_path, ch_path = selector.save_reports(tmp_path, lb, champ)
     assert lb_path.is_file() and ch_path.is_file()
+    assert selector.last_promoted is True
+
+    worse_challenger = {
+        **champ,
+        "registry_key": "linear_v1_tab_raw",
+        "val_rmse_gain_pct": 10.0,
+    }
+    selector.save_reports(tmp_path, lb, worse_challenger)
+    assert selector.last_promoted is False
+    assert '"linear_v4_tab_scaled"' in ch_path.read_text(encoding="utf-8")
+
+    bad_sanity = {
+        **champ,
+        "registry_key": "bad_sanity_model",
+        "val_rmse_gain_pct": 50.0,
+        "sanity_pass": False,
+    }
+    selector.save_reports(tmp_path, lb, bad_sanity)
+    assert selector.last_promoted is False
+    assert '"linear_v4_tab_scaled"' in ch_path.read_text(encoding="utf-8")
+
+    better_challenger = {
+        **champ,
+        "registry_key": "new_champion_v5",
+        "val_rmse_gain_pct": 42.0,
+        "sanity_pass": True,
+    }
+    selector.save_reports(tmp_path, lb, better_challenger)
+    assert selector.last_promoted is True
+    assert '"new_champion_v5"' in ch_path.read_text(encoding="utf-8")
 
 
 def test_metrics_helpers__clip_threshold_and_compare() -> None:

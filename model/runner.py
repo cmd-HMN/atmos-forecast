@@ -172,8 +172,12 @@ class ModelRunner:
                     leaderboard_df, champion = selector.build_leaderboard(candidates)
                     target_family = family if family != "all" else champion["family"]
                     lb_path, ch_path = selector.save_reports(
-                        models_dir / target_family, leaderboard_df, champion
+                        models_dir / target_family,
+                        leaderboard_df,
+                        champion,
+                        promote_only_if_better=not eval_only,
                     )
+                    promoted = selector.last_promoted
                     champ_cand = next(
                         c
                         for c in candidates
@@ -207,7 +211,7 @@ class ModelRunner:
                         )
 
                 pushed_count = 0
-                if push:
+                if push and promoted:
                     with eta.step("Pushing model artifacts to Hopsworks..."):
                         from data.storage.hopsworks import push_dataset
 
@@ -225,6 +229,10 @@ class ModelRunner:
                                 use_rich=self.use_rich,
                             )
                         )
+                elif push and not promoted:
+                    self.logger.info(
+                        "Skipping Hopsworks model push: challenger did not beat existing champion on validation."
+                    )
 
                 if self.write_readme:
                     with eta.step("Rendering model/README.md via Jinja2..."):
@@ -236,11 +244,13 @@ class ModelRunner:
                             plots=plots,
                         )
 
+            status_msg = "promoted" if promoted else "kept_existing"
             self.logger.info(
-                f"Model pipeline completed in {eta.format_duration(eta.elapsed_seconds())} | champion={champion['registry_key']} (+{champion['mean_rmse_gain_pct']}% mean Test RMSE gain)"
+                f"Model pipeline completed in {eta.format_duration(eta.elapsed_seconds())} | champion={champion['registry_key']} (+{champion['mean_rmse_gain_pct']}% Test, +{champion['val_rmse_gain_pct']}% Val, status={status_msg})"
             )
             return {
                 "champion": champion,
+                "promoted": promoted,
                 "leaderboard": leaderboard_df,
                 "comparison": comparison_df,
                 "leaderboard_path": lb_path,
