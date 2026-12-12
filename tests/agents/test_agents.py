@@ -157,6 +157,25 @@ def test_daily_run_and_drift_triggers_retrain(
     assert state_data_only.get("retrain_result") is None
     assert retrained == []
 
+    no_file_dir = tmp_path / "no_reports"
+    state_noreport = run_agents(
+        trigger="daily",
+        config_path=cfg,
+        root=tmp_path,
+        ledger_dir=tmp_path / "ledger_noreport",
+        reports_dir=no_file_dir,
+        use_llm=False,
+        use_rich=False,
+        write_report=False,
+        drift_reference_df=ref_df,
+        drift_current_df=cur_df,
+        actuals_df=actuals_df,
+        baseline_rmse={"y_aqi": 20.0},
+    )
+    assert state_noreport.get("weather_report") is not None
+    assert state_noreport.get("report_path") is None
+    assert not no_file_dir.exists()
+
     from tools.common import ForecastRecord, append_forecasts
 
     ledger_model = tmp_path / "ledger_model"
@@ -227,10 +246,13 @@ def test_routing_cli_and_atmos_exports() -> None:
         should_run_report({"trigger": "hourly", "has_new_alerts": False}) == "__end__"
     )
 
-    args = build_parser().parse_args(["--trigger", "daily", "--no-llm", "--norich"])
+    args = build_parser().parse_args(
+        ["--trigger", "daily", "--no-llm", "--norich", "--noreport"]
+    )
     assert args.trigger == "daily"
     assert args.no_llm is True
     assert args.norich is True
+    assert args.noreport is True
     assert callable(atmos_agents.build_agent_graph)
     assert callable(atmos_agents.run_agents)
 
