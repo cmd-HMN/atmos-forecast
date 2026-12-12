@@ -50,6 +50,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Disable Rich progress bar and formatted summary output.",
     )
+    parser.add_argument(
+        "--noreport",
+        action="store_true",
+        help="Skip writing reports/*.md and latest_forecast.png; print report text only.",
+    )
     return parser
 
 
@@ -64,5 +69,6 @@ def cli(argv: Sequence[str] | None = None) -> None:
         retrain_on_drift=args.retrain_on_drift,
         use_llm=not args.no_llm,
         use_rich=use_rich,
+        write_report=not args.noreport,
     )
     render_agent_summary(state, trigger=args.trigger, use_rich=use_rich)
