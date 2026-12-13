@@ -41,7 +41,7 @@ Contents
 | [eda_p1.ipynb](notebooks/eda_p1.ipynb) | `eda.core.loader`, `eda.analysis.quality` | Nulls, 24h×Day availability heatmap, `:15` timestamps, physical bounds |
 | [eda_p2.ipynb](notebooks/eda_p2.ipynb) | `eda.analysis.distributions`, `eda.plots.charts` | Quantiles, Q-Q plots, Yeo-Johnson vs `log1p`, domain bins, rolling-MAD spikes |
 | [eda_p3.ipynb](notebooks/eda_p3.ipynb) | `eda.analysis.temporal`, `eda.plots.charts_temporal` | Diurnal/weekly/monthly profiles, seasonal swings, YoY smog, MSTL, ACF/PACF, ADF/KPSS, 30d rolling |
-| [eda_p4.ipynb](notebooks/eda_p4.ipynb) | `eda.analysis.relationships`, `eda.plots.charts_rel` | Pearson/Spearman heatmaps, 0–48h lagged cross-corr & heatmap, leakage audit, PSI/KS drift, rain & AQI checks |
+| [eda_p4.ipynb](notebooks/eda_p4.ipynb) | `eda.analysis.relationships`, `eda.plots.charts_rel` | Pearson/Spearman heatmaps, 0–48h lagged cross-corr & heatmap, leakage audit, split & live PSI/KS/model drift (`check_data_drift`, `check_model_drift`), rain & AQI checks |
 
 ---
 
