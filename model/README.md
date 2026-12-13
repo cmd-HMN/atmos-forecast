@@ -158,7 +158,7 @@ class LightGBMV1(BaseModel):
     dataset_variant = "tab_raw"
 ```
 
-Artifacts automatically save to `models/<family>/<name>_<version>_<dataset_variant>.pkl`, run through `ChampionSelector` sanity gates, and appear on the leaderboard and `model/README.md`.
+Artifacts automatically save to `models/<family>/<name>_<version>_<dataset_variant>.pkl`, run through `ChampionSelector` validation-only promotion and sanity gates (`should_promote` replaces `champion.json` and pushes to Hopsworks only when a challenger beats the existing champion on validation), and are served via `model.registry.inference` (`load_champion`, `predict_latest` returning 24-hour hourly trajectories).
 
 ---
 
