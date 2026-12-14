@@ -177,7 +177,7 @@ def save_weather_report(
     out_path = out_dir / f"weather_report_{report.trigger}_{stamp}.md"
     content = body + "\n"
     out_path.write_text(content, encoding="utf-8")
-    (out_dir / "latest.md").write_text(content, encoding="utf-8")
+    (out_dir / "README.md").write_text(content, encoding="utf-8")
     if save_to_ledger:
         save_report_record(report, base_dir=ledger_dir)
     return out_path

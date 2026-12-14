@@ -247,7 +247,7 @@ def test_llm_fallback_alert_and_report_tools(tmp_path: Path) -> None:
         hourly=hourly_sample,
     )
     assert saved_report.is_file()
-    assert (tmp_path / "reports" / "latest.md").is_file()
+    assert (tmp_path / "reports" / "README.md").is_file()
     assert (tmp_path / "reports" / "latest_forecast.png").is_file()
     assert len(get_latest_reports(limit=5, base_dir=tmp_path)) == 1
     body = saved_report.read_text(encoding="utf-8")

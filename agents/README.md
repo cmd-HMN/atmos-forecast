@@ -61,7 +61,7 @@ print(state["forecast_metrics"], state.get("report_path"))
 - `agents/nodes/forecast.py` — loads champion model, predicts live 24h hourly curve (`inference_*.parquet`), appends to Forecast Ledger.
 - `agents/nodes/alert.py` — checks 6 fixed hazard rules and drafts 3-audience alerts.
 - `agents/nodes/drift.py` — runs same-month data drift + live model drift checks, alerts team, retrains only on model drift when `--retrain-on-drift` is set.
-- `agents/nodes/report.py` — writes news-style briefing (`reports/latest.md`, `reports/latest_forecast.png`, `dataset/ledger/reports.jsonl`), or prints text only with `--noreport`.
+- `agents/nodes/report.py` — writes news-style briefing (`reports/README.md`, `reports/latest_forecast.png`, `dataset/ledger/reports.jsonl`), or prints text only with `--noreport`.
 - `agents/graph.py` — compiles the LangGraph `StateGraph` with transient `ETATracker` progress and exposes `run_agents()`.
 - `agents/cli/parser.py` — `uv run atmos agents` CLI entrypoint.
 

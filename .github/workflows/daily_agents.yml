@@ -56,12 +56,12 @@ jobs:
             cat "$latest" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Commit updated reports/latest.md and chart
+      - name: Commit updated reports/README.md and chart
         run: |
-          if [ -f reports/latest.md ]; then
+          if [ -f reports/README.md ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -f reports/latest.md
+            git add -f reports/README.md
             if [ -f reports/latest_forecast.png ]; then
               git add -f reports/latest_forecast.png
             fi
