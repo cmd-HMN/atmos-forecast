@@ -17,7 +17,7 @@
 
 ---
 
-**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry`, an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/latest.md`](reports/latest.md).
+**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry`, an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/`](reports/README.md).
 
 Contents
 

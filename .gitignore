@@ -101,7 +101,7 @@ checkpoints/
 # Experiment tracking / logs
 logs/
 reports/*
-!reports/latest.md
+!reports/README.md
 !reports/latest_forecast.png
 runs/
 wandb/
