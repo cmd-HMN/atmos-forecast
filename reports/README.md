@@ -1,23 +1,16 @@
-**Headline:** Lahore faces a severe air‑quality warning as the AQI climbs to 207, exceeding the 201‑point threshold, while humidity hovers just above 85 %—both urging residents to limit outdoor activity.
+**Air quality advisory issued as Lahore’s AQI rises above 170 for the next 24 hours.**  
 
-**24‑Hour Outlook (2026‑12‑15 19:04 UTC)**  
-- **AQI:** 207.35 US AQI (min 159.75, max 207.35)  
-- **Temperature:** 11.37 °C (min 8.53 °C, max 17.90 °C)  
-- **Humidity:** 85.10 % (min 59.27 %, max 86.23 %)  
-- **UV Index:** 0.00 (min 0.00, max 3.44)  
-- **Wind Speed:** 1.62 m/s (min 0.98 m/s, max 1.74 m/s)  
-- **Rainfall:** 0.00 mm (min 0.00 mm, max 0.00 mm)
+A public‑safety advisory is in effect because the Air Quality Index (AQI) will stay above the threshold of 151.0, peaking at 228.19. Residents with asthma, heart disease, or other respiratory concerns should limit outdoor activity, wear masks if they must go outside, and keep windows closed.  
 
-**Hazard Alerts**  
-- **[WARNING] AQI:** 207.35 (threshold 201.0) – Air quality is unhealthy for everyone; sensitive groups should stay indoors and use air‑purifying masks if outside.  
-- **[ADVISORY] Humidity:** 85.1 % (threshold 85.0) – High moisture may increase discomfort; avoid prolonged outdoor exposure and keep indoor spaces well‑ventilated.
+**24‑hour forecast**  
+- **AQI:** 172.26 – 228.19 (latest 172.26)  
+- **Temperature:** 10.01 °C – 16.96 °C (latest 10.57 °C)  
+- **Humidity:** 65.03 % – 88.31 % (latest 83.96 %)  
+- **UV index:** 0.00 – 3.13 (latest 0.00)  
+- **Wind speed:** 1.41 m/s – 2.16 m/s (latest 2.16 m/s)  
+- **Rainfall:** 0.00 mm – 0.00 mm (latest 0.00 mm)  
 
-**Key Takeaways**  
-- Residents should limit outdoor activities, especially those with respiratory or cardiovascular concerns.  
-- Keep windows closed and use air‑conditioning or filtration systems to reduce indoor pollutant levels.  
-- Stay hydrated and wear light, breathable clothing if you must go outside.  
-
-This forecast indicates a clear‑skied day with negligible precipitation and low UV exposure, but the combined air‑quality and humidity conditions warrant caution.
+The day will be cool and damp, with temperatures hovering around 10–17 °C and humidity high, but no precipitation is expected. UV exposure will remain low, and winds will be light. Stay informed and take precautions if you are sensitive to air pollution.
 
 ## 24-Hour Hourly Forecast (UTC)
 
@@ -25,27 +18,27 @@ This forecast indicates a clear‑skied day with negligible precipitation and lo
 
 | Forecast Time (UTC) | AQI | Temp (°C) | Humidity (%) | UV | Wind (m/s) | Rain (mm) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-12-15T19:00:00+00:00` | 161.2 | 10.7 | 83.2 | 0.00 | 1.66 | 0.00 |
-| `2026-12-15T20:00:00+00:00` | 159.7 | 10.4 | 80.5 | 0.00 | 1.74 | 0.00 |
-| `2026-12-15T21:00:00+00:00` | 160.5 | 10.1 | 80.4 | 0.00 | 1.72 | 0.00 |
-| `2026-12-15T22:00:00+00:00` | 167.0 | 9.7 | 82.9 | 0.00 | 1.64 | 0.00 |
-| `2026-12-15T23:00:00+00:00` | 167.2 | 9.2 | 84.6 | 0.00 | 1.55 | 0.00 |
-| `2026-12-16T00:00:00+00:00` | 169.0 | 8.7 | 85.5 | 0.00 | 1.43 | 0.00 |
-| `2026-12-16T01:00:00+00:00` | 170.7 | 8.5 | 85.3 | 0.00 | 1.33 | 0.00 |
-| `2026-12-16T02:00:00+00:00` | 175.4 | 8.6 | 86.2 | 0.00 | 1.20 | 0.00 |
-| `2026-12-16T03:00:00+00:00` | 176.3 | 9.7 | 85.5 | 0.40 | 1.18 | 0.00 |
-| `2026-12-16T04:00:00+00:00` | 174.8 | 11.7 | 81.1 | 1.25 | 1.06 | 0.00 |
-| `2026-12-16T05:00:00+00:00` | 172.0 | 13.6 | 72.9 | 2.33 | 1.00 | 0.00 |
-| `2026-12-16T06:00:00+00:00` | 168.6 | 15.7 | 65.1 | 3.16 | 0.98 | 0.00 |
-| `2026-12-16T07:00:00+00:00` | 165.2 | 17.0 | 62.1 | 3.44 | 1.15 | 0.00 |
-| `2026-12-16T08:00:00+00:00` | 163.7 | 17.6 | 60.5 | 3.11 | 1.38 | 0.00 |
-| `2026-12-16T09:00:00+00:00` | 163.2 | 17.9 | 59.3 | 2.35 | 1.50 | 0.00 |
-| `2026-12-16T10:00:00+00:00` | 168.4 | 17.8 | 59.6 | 1.35 | 1.54 | 0.00 |
-| `2026-12-16T11:00:00+00:00` | 173.8 | 17.2 | 68.6 | 0.34 | 1.50 | 0.00 |
-| `2026-12-16T12:00:00+00:00` | 182.5 | 15.7 | 74.1 | 0.00 | 1.65 | 0.00 |
-| `2026-12-16T13:00:00+00:00` | 186.7 | 14.4 | 76.0 | 0.00 | 1.72 | 0.00 |
-| `2026-12-16T14:00:00+00:00` | 193.4 | 13.8 | 76.0 | 0.00 | 1.62 | 0.00 |
-| `2026-12-16T15:00:00+00:00` | 196.9 | 12.8 | 80.1 | 0.00 | 1.54 | 0.00 |
-| `2026-12-16T16:00:00+00:00` | 197.0 | 12.0 | 84.1 | 0.00 | 1.67 | 0.00 |
-| `2026-12-16T17:00:00+00:00` | 203.4 | 11.6 | 84.7 | 0.00 | 1.66 | 0.00 |
-| `2026-12-16T18:00:00+00:00` | 207.4 | 11.4 | 85.1 | 0.00 | 1.62 | 0.00 |
+| `2026-12-16T19:00:00+00:00` | 210.1 | 10.9 | 84.8 | 0.00 | 1.61 | 0.00 |
+| `2026-12-16T20:00:00+00:00` | 215.4 | 10.7 | 87.2 | 0.00 | 1.58 | 0.00 |
+| `2026-12-16T21:00:00+00:00` | 221.9 | 10.6 | 87.6 | 0.00 | 1.58 | 0.00 |
+| `2026-12-16T22:00:00+00:00` | 209.7 | 10.1 | 86.2 | 0.00 | 1.73 | 0.00 |
+| `2026-12-16T23:00:00+00:00` | 215.8 | 10.1 | 87.3 | 0.00 | 1.68 | 0.00 |
+| `2026-12-17T00:00:00+00:00` | 218.2 | 10.3 | 86.4 | 0.00 | 1.63 | 0.00 |
+| `2026-12-17T01:00:00+00:00` | 222.5 | 10.0 | 86.2 | 0.00 | 1.56 | 0.00 |
+| `2026-12-17T02:00:00+00:00` | 228.2 | 10.0 | 88.3 | 0.00 | 1.41 | 0.00 |
+| `2026-12-17T03:00:00+00:00` | 223.6 | 11.1 | 86.1 | 0.25 | 1.50 | 0.00 |
+| `2026-12-17T04:00:00+00:00` | 206.8 | 12.9 | 81.8 | 1.13 | 1.63 | 0.00 |
+| `2026-12-17T05:00:00+00:00` | 204.5 | 14.4 | 75.1 | 1.96 | 1.64 | 0.00 |
+| `2026-12-17T06:00:00+00:00` | 204.3 | 15.8 | 69.0 | 2.59 | 1.67 | 0.00 |
+| `2026-12-17T07:00:00+00:00` | 204.4 | 17.0 | 65.1 | 3.13 | 1.72 | 0.00 |
+| `2026-12-17T08:00:00+00:00` | 205.5 | 16.8 | 65.3 | 2.95 | 1.71 | 0.00 |
+| `2026-12-17T09:00:00+00:00` | 204.7 | 16.8 | 65.0 | 2.17 | 1.90 | 0.00 |
+| `2026-12-17T10:00:00+00:00` | 205.5 | 16.8 | 65.2 | 1.03 | 1.78 | 0.00 |
+| `2026-12-17T11:00:00+00:00` | 202.3 | 16.1 | 73.1 | 0.20 | 1.74 | 0.00 |
+| `2026-12-17T12:00:00+00:00` | 198.6 | 14.7 | 78.8 | 0.00 | 1.98 | 0.00 |
+| `2026-12-17T13:00:00+00:00` | 193.9 | 14.5 | 75.9 | 0.00 | 2.03 | 0.00 |
+| `2026-12-17T14:00:00+00:00` | 192.4 | 13.4 | 77.0 | 0.00 | 2.02 | 0.00 |
+| `2026-12-17T15:00:00+00:00` | 188.5 | 12.3 | 79.4 | 0.00 | 2.07 | 0.00 |
+| `2026-12-17T16:00:00+00:00` | 182.1 | 11.7 | 80.7 | 0.00 | 2.16 | 0.00 |
+| `2026-12-17T17:00:00+00:00` | 177.9 | 11.1 | 82.3 | 0.00 | 2.16 | 0.00 |
+| `2026-12-17T18:00:00+00:00` | 172.3 | 10.6 | 84.0 | 0.00 | 2.16 | 0.00 |
