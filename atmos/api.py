@@ -105,6 +105,7 @@ model = _LazyModuleFacade(
         ),
         "load_champion": ("model.registry.inference", "load_champion"),
         "predict_latest": ("model.registry.inference", "predict_latest"),
+        "run_explain": ("model.explain", "run_explain"),
     },
 )
 

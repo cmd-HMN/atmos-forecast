@@ -25,6 +25,7 @@ Contents
     - [Per-Target Test RMSE (Lower is Better; Best in Bold)](#per-target-test-rmse-lower-is-better-best-in-bold)
 - [Champion vs 24h Persistence Baseline (`test` split)](#champion-vs-24h-persistence-baseline-test-split)
 - [Best Model per Target](#best-model-per-target)
+- [Explainability (SHAP & LIME)](#explainability-shap--lime)
 - [Saved Model Artifacts (`models/`)](#saved-model-artifacts-models)
 - [Quick Start (CLI)](#quick-start-cli)
 - [Extending the Registry (Future Models)](#extending-the-registry-future-models)
@@ -112,6 +113,27 @@ Contents
 | `y_wind_v` | `linear_v3_tab_scaled` | 1.0272 | 1.3091 |
 | `y_raining` | `linear_v3_tab_scaled` | 0.304 | 0.3221 |
 | `y_rain_wet_mm` | `linear_v3_tab_scaled` | 1.6834 | 2.0767 |
+
+---
+
+## Explainability (SHAP & LIME)
+
+Model-agnostic explainability (`model/explain/`, [analysis_p1.ipynb](notebooks/analysis_p1.ipynb)) auto-dispatches `LinearExplainer`, `TreeExplainer`, or `KernelExplainer` alongside `LimeTabularExplainer` for any registered `ModelRegistry` model and exports JSON summaries to `models/explain/`.
+
+![Global SHAP Feature Importance](../assets/model/shap_global_importance.png)
+
+![Local SHAP Attribution](../assets/model/shap_local_latest.png)
+
+![SHAP Beeswarm — y_aqi](../assets/model/shap_beeswarm_aqi.png)
+
+![Local LIME Attribution](../assets/model/lime_local_latest.png)
+
+![SHAP vs LIME Agreement](../assets/model/shap_vs_lime_agreement.png)
+
+- **RP-1 (Zero-Leakage Verification):** Top global `mean |SHAP|` drivers across all six metrics are causal past lags, seasonal/diurnal encodings (`month_cos`, `hour_sin`, `hour_cos`), and physical drivers (`pm25`, `cloud_cover`, `pressure_lag_48h`).
+- **RP-2 (24h Mean-Reversion):** In the `y_aqi` beeswarm, high current AQI values map to negative 24h deltas while low AQI values map to positive deltas, confirming Lahore smog mean-reversion.
+- **RP-3 (Collinearity Caught by SHAP):** Opposite-sign `pm25_lag_48h` / `pm10_lag_48h` bars highlight particulate collinearity under Ridge regularization, motivating tree and sequence model families.
+- **RP-4 (LIME Slope vs SHAP Contribution):** LIME reports local slopes (`w_i`), whereas SHAP reports actual contributions (`w_i * (x_i - mean)`), so features below their annual mean naturally flip sign between the two plots.
 
 ---
 
