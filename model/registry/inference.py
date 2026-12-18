@@ -15,6 +15,7 @@ from model.registry.registry import ModelRegistry
 
 def _register_builtin_families() -> None:
     importlib.import_module("model.baseline")
+    importlib.import_module("model.statistical")
 
 
 def _resolve_config(
