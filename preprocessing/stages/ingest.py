@@ -81,7 +81,19 @@ def read_csv_dir(directory: Path) -> pl.DataFrame:
     files = sorted(directory.glob("*.csv"))
     if not files:
         raise DataMissingError(f"No CSV files found in {directory}")
-    return pl.concat([pl.read_csv(f) for f in files], how="diagonal_relaxed")
+    frames: list[pl.DataFrame] = []
+    for f in files:
+        if f.stat().st_size == 0:
+            continue
+        try:
+            frame = pl.read_csv(f)
+        except pl.exceptions.NoDataError:
+            continue
+        if frame.height > 0:
+            frames.append(frame)
+    if not frames:
+        raise DataMissingError(f"All CSV files in {directory} are empty")
+    return pl.concat(frames, how="diagonal_relaxed")
 
 
 def inspect_units(df: pl.DataFrame) -> dict[str, str]:

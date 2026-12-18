@@ -209,6 +209,16 @@ class ModelRunner:
                         plots["champion_vs_persistence"] = str(
                             p2.relative_to(self.root)
                         )
+                    for key_name, fname in (
+                        ("shap_global", "shap_global_importance.png"),
+                        ("shap_local", "shap_local_latest.png"),
+                        ("shap_beeswarm", "shap_beeswarm_aqi.png"),
+                        ("lime_local", "lime_local_latest.png"),
+                        ("shap_lime_agree", "shap_vs_lime_agreement.png"),
+                    ):
+                        candidate_plot = self.assets_dir / fname
+                        if candidate_plot.is_file():
+                            plots[key_name] = str(candidate_plot.relative_to(self.root))
 
                 pushed_count = 0
                 if push and promoted:
