@@ -216,6 +216,9 @@ class ModelRunner:
                         ("shap_beeswarm", "shap_beeswarm_aqi.png"),
                         ("lime_local", "lime_local_latest.png"),
                         ("shap_lime_agree", "shap_vs_lime_agreement.png"),
+                        ("stat_leaderboard", "statistical_leaderboard_rmse.png"),
+                        ("stat_traces", "statistical_forecast_traces.png"),
+                        ("prophet_comp", "prophet_components_aqi.png"),
                     ):
                         candidate_plot = self.assets_dir / fname
                         if candidate_plot.is_file():

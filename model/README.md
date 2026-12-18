@@ -25,6 +25,7 @@ Contents
     - [Per-Target Test RMSE (Lower is Better; Best in Bold)](#per-target-test-rmse-lower-is-better-best-in-bold)
 - [Champion vs 24h Persistence Baseline (`test` split)](#champion-vs-24h-persistence-baseline-test-split)
 - [Best Model per Target](#best-model-per-target)
+- [Statistical Family Benchmark (`model/statistical/`)](#statistical-family-benchmark-modelstatistical)
 - [Explainability (SHAP & LIME)](#explainability-shap--lime)
 - [Saved Model Artifacts (`models/`)](#saved-model-artifacts-models)
 - [Quick Start (CLI)](#quick-start-cli)
@@ -113,6 +114,25 @@ Contents
 | `y_wind_v` | `linear_v3_tab_scaled` | 1.0272 | 1.3091 |
 | `y_raining` | `linear_v3_tab_scaled` | 0.304 | 0.3221 |
 | `y_rain_wet_mm` | `linear_v3_tab_scaled` | 1.6834 | 2.0767 |
+
+---
+
+## Statistical Family Benchmark (`model/statistical/`)
+
+Registered on the 20-feature `series_*.parquet` variant (issue-time weather/AQI + diurnal/annual Fourier harmonics) via `@ModelRegistry.register` (`fourier_ols_v1_series`, `prophet_v1_series`):
+
+| Model | Mean Test RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_wind_speed` | `y_rain_wet_mm` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `persistence_24h` | 0.00% | 0/9 | 28.455 | 1.972 | 9.978 | 1.079 | 2.077 |
+| **`fourier_ols_v1_series`** | **+12.63%** | **9/9** | 23.203 | 1.850 | 8.906 | 0.983 | 1.668 |
+| **`prophet_v1_series`** (`growth="flat"`) | **+12.22%** | **9/9** | **23.106** | 1.857 | **8.841** | 0.995 | 1.668 |
+| `SARIMAX(1,0,1)` (`trend="c"`, `8760h`) | +4.38% | 7/9 | 24.124 | 2.635 | 10.808 | 0.990 | 1.668 |
+
+![Statistical Family Benchmark](../assets/model/statistical_leaderboard_rmse.png)
+
+![7-Day Statistical Forecast Traces](../assets/model/statistical_forecast_traces.png)
+
+![Prophet Decomposition — Lahore AQI](../assets/model/prophet_components_aqi.png)
 
 ---
 
