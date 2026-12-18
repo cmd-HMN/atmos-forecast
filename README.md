@@ -192,6 +192,7 @@ uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocess
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-18](https://github.com/cmd-HMN/atmos-forecast/commit/8f4bbf451abfbd16b016f96f12ee8c80d1995b27) - **Feat:** add statistical model family (Fourier OLS and Prophet) with registry integration and README benchmarks
 - [2026-12-18](https://github.com/cmd-HMN/atmos-forecast/commit/d9638947b2a96fd70720073f5e368a41bec3d988) - **Feat:** add model-agnostic SHAP/LIME explainability package, notebook, charts, and empty-CSV guard
 - [2026-12-12](https://github.com/cmd-HMN/atmos-forecast/commit/ce7d5f60a481398931120783474c860a24488704) - **Feat:** add --noreport flag for text-only agent briefings
 - [2026-12-12](https://github.com/cmd-HMN/atmos-forecast/commit/c8eea52ac0876e089a89d30a68bc18fff5a953bb) - **Feat:** enforce validation-only champion promotion gate
