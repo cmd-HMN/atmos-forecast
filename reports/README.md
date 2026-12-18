@@ -1,25 +1,23 @@
-**Headline:**  
-*Moderate Air‑Quality Advisory Issued for Lahore as AQI Peaks at 158*
+**Headline:** Lahore Faces Elevated Air Quality Index, Advisory Issued for the Next 24 Hours  
 
-**Hazard Alert:**  
-The city is under an **AQI advisory** (158.69 > 151.0). Residents with asthma, allergies, or other respiratory concerns should limit prolonged outdoor activity and keep windows closed. The advisory remains in effect for the next 24 hours.
+**Hazard Alert:** An AQI advisory is active with a current value of **198.68** (threshold 151.0). Residents are urged to limit outdoor activities, wear masks, and keep windows closed to reduce exposure.
 
-**24‑Hour Outlook**
+**24‑Hour Forecast Summary**  
+- **AQI:** 198.6797 US AQI (min 152.33, max 198.68, latest 198.68)  
+- **Temperature:** 10.7117 °C (min 7.40 °C, max 16.77 °C, latest 10.71 °C)  
+- **Humidity:** 84.8068 % (min 56.04 %, max 85.90 %, latest 84.81 %)  
+- **UV Index:** 0.0 UV (min 0.00, max 3.13, latest 0.00)  
+- **Wind Speed:** 1.8359 m/s (min 1.26 m/s, max 1.98 m/s, latest 1.84 m/s)  
+- **Rainfall:** 0.0 mm (min 0.00 mm, max 0.00 mm, latest 0.00 mm)  
 
-- **Air Quality (AQI):** 158.69 (average) – ranging from 152.33 to 177.81.  
-- **Temperature:** 16.03 °C – fluctuating between 7.40 °C and 16.77 °C.  
-- **Humidity:** 64.98 % – with a range of 56.04 % to 85.90 %.  
-- **UV Index:** 0.35 – lowest value 0.00, highest 3.13.  
-- **Wind Speed:** 1.65 m/s – varying from 1.26 m/s to 1.90 m/s.  
-- **Precipitation:** 0.00 mm – no rainfall expected (0.00 mm min/max).
+**Key Takeaways**  
+- The high AQI remains the dominant concern; indoor air purifiers and masks are recommended.  
+- Temperatures will stay mild, ranging from 7.40 °C to 16.77 °C, with a slight cooling trend toward the evening.  
+- Humidity will stay high, peaking near 85.90 %, which may increase discomfort.  
+- UV exposure will be minimal, with a maximum of 3.13.  
+- Winds will be light, between 1.26 m/s and 1.98 m/s, and no precipitation is expected.  
 
-**Key Takeaways**
-
-- Light breezes and a mild temperature profile will keep the day comfortable, but the elevated AQI means air quality is only **moderate**.  
-- UV exposure remains low, and no rain is forecast, so outdoor activities are safe from weather hazards.  
-- The advisory advises vulnerable populations to stay indoors or use air‑purifying measures during peak AQI periods.
-
-Stay informed and breathe easy—Lahore’s weather remains clear, but the air quality advisory urges caution for sensitive groups.
+Stay informed and take precautions to protect your health during this period.
 
 ## 24-Hour Hourly Forecast (UTC)
 
@@ -27,13 +25,6 @@ Stay informed and breathe easy—Lahore’s weather remains clear, but the air q
 
 | Forecast Time (UTC) | AQI | Temp (°C) | Humidity (%) | UV | Wind (m/s) | Rain (mm) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-12-18T12:00:00+00:00` | 177.8 | 15.2 | 65.7 | 0.00 | 1.75 | 0.00 |
-| `2026-12-18T13:00:00+00:00` | 177.2 | 14.1 | 69.5 | 0.00 | 1.87 | 0.00 |
-| `2026-12-18T14:00:00+00:00` | 175.8 | 13.2 | 70.8 | 0.00 | 1.90 | 0.00 |
-| `2026-12-18T15:00:00+00:00` | 175.5 | 12.4 | 71.3 | 0.00 | 1.89 | 0.00 |
-| `2026-12-18T16:00:00+00:00` | 175.7 | 11.5 | 73.2 | 0.00 | 1.81 | 0.00 |
-| `2026-12-18T17:00:00+00:00` | 176.5 | 10.8 | 74.6 | 0.00 | 1.77 | 0.00 |
-| `2026-12-18T18:00:00+00:00` | 174.1 | 9.9 | 77.7 | 0.00 | 1.83 | 0.00 |
 | `2026-12-18T19:00:00+00:00` | 172.3 | 9.4 | 78.7 | 0.00 | 1.85 | 0.00 |
 | `2026-12-18T20:00:00+00:00` | 171.6 | 9.1 | 77.8 | 0.00 | 1.73 | 0.00 |
 | `2026-12-18T21:00:00+00:00` | 169.2 | 8.4 | 80.7 | 0.00 | 1.80 | 0.00 |
@@ -51,3 +42,10 @@ Stay informed and breathe easy—Lahore’s weather remains clear, but the air q
 | `2026-12-19T09:00:00+00:00` | 152.3 | 16.6 | 57.3 | 2.16 | 1.69 | 0.00 |
 | `2026-12-19T10:00:00+00:00` | 156.2 | 16.8 | 56.0 | 1.23 | 1.70 | 0.00 |
 | `2026-12-19T11:00:00+00:00` | 158.7 | 16.0 | 65.0 | 0.35 | 1.65 | 0.00 |
+| `2026-12-19T12:00:00+00:00` | 167.8 | 14.4 | 70.4 | 0.00 | 1.80 | 0.00 |
+| `2026-12-19T13:00:00+00:00` | 171.5 | 13.4 | 71.6 | 0.00 | 1.94 | 0.00 |
+| `2026-12-19T14:00:00+00:00` | 173.9 | 12.6 | 73.5 | 0.00 | 1.98 | 0.00 |
+| `2026-12-19T15:00:00+00:00` | 179.9 | 12.7 | 77.3 | 0.00 | 1.93 | 0.00 |
+| `2026-12-19T16:00:00+00:00` | 187.6 | 12.1 | 80.9 | 0.00 | 1.92 | 0.00 |
+| `2026-12-19T17:00:00+00:00` | 194.7 | 11.2 | 82.8 | 0.00 | 1.90 | 0.00 |
+| `2026-12-19T18:00:00+00:00` | 198.7 | 10.7 | 84.8 | 0.00 | 1.84 | 0.00 |
