@@ -1,16 +1,25 @@
-**Air quality advisory issued as Lahore’s AQI rises above 170 for the next 24 hours.**  
+**Headline:**  
+*Moderate Air‑Quality Advisory Issued for Lahore as AQI Peaks at 158*
 
-A public‑safety advisory is in effect because the Air Quality Index (AQI) will stay above the threshold of 151.0, peaking at 228.19. Residents with asthma, heart disease, or other respiratory concerns should limit outdoor activity, wear masks if they must go outside, and keep windows closed.  
+**Hazard Alert:**  
+The city is under an **AQI advisory** (158.69 > 151.0). Residents with asthma, allergies, or other respiratory concerns should limit prolonged outdoor activity and keep windows closed. The advisory remains in effect for the next 24 hours.
 
-**24‑hour forecast**  
-- **AQI:** 172.26 – 228.19 (latest 172.26)  
-- **Temperature:** 10.01 °C – 16.96 °C (latest 10.57 °C)  
-- **Humidity:** 65.03 % – 88.31 % (latest 83.96 %)  
-- **UV index:** 0.00 – 3.13 (latest 0.00)  
-- **Wind speed:** 1.41 m/s – 2.16 m/s (latest 2.16 m/s)  
-- **Rainfall:** 0.00 mm – 0.00 mm (latest 0.00 mm)  
+**24‑Hour Outlook**
 
-The day will be cool and damp, with temperatures hovering around 10–17 °C and humidity high, but no precipitation is expected. UV exposure will remain low, and winds will be light. Stay informed and take precautions if you are sensitive to air pollution.
+- **Air Quality (AQI):** 158.69 (average) – ranging from 152.33 to 177.81.  
+- **Temperature:** 16.03 °C – fluctuating between 7.40 °C and 16.77 °C.  
+- **Humidity:** 64.98 % – with a range of 56.04 % to 85.90 %.  
+- **UV Index:** 0.35 – lowest value 0.00, highest 3.13.  
+- **Wind Speed:** 1.65 m/s – varying from 1.26 m/s to 1.90 m/s.  
+- **Precipitation:** 0.00 mm – no rainfall expected (0.00 mm min/max).
+
+**Key Takeaways**
+
+- Light breezes and a mild temperature profile will keep the day comfortable, but the elevated AQI means air quality is only **moderate**.  
+- UV exposure remains low, and no rain is forecast, so outdoor activities are safe from weather hazards.  
+- The advisory advises vulnerable populations to stay indoors or use air‑purifying measures during peak AQI periods.
+
+Stay informed and breathe easy—Lahore’s weather remains clear, but the air quality advisory urges caution for sensitive groups.
 
 ## 24-Hour Hourly Forecast (UTC)
 
@@ -18,27 +27,27 @@ The day will be cool and damp, with temperatures hovering around 10–17 °C a
 
 | Forecast Time (UTC) | AQI | Temp (°C) | Humidity (%) | UV | Wind (m/s) | Rain (mm) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-12-16T19:00:00+00:00` | 210.1 | 10.9 | 84.8 | 0.00 | 1.61 | 0.00 |
-| `2026-12-16T20:00:00+00:00` | 215.4 | 10.7 | 87.2 | 0.00 | 1.58 | 0.00 |
-| `2026-12-16T21:00:00+00:00` | 221.9 | 10.6 | 87.6 | 0.00 | 1.58 | 0.00 |
-| `2026-12-16T22:00:00+00:00` | 209.7 | 10.1 | 86.2 | 0.00 | 1.73 | 0.00 |
-| `2026-12-16T23:00:00+00:00` | 215.8 | 10.1 | 87.3 | 0.00 | 1.68 | 0.00 |
-| `2026-12-17T00:00:00+00:00` | 218.2 | 10.3 | 86.4 | 0.00 | 1.63 | 0.00 |
-| `2026-12-17T01:00:00+00:00` | 222.5 | 10.0 | 86.2 | 0.00 | 1.56 | 0.00 |
-| `2026-12-17T02:00:00+00:00` | 228.2 | 10.0 | 88.3 | 0.00 | 1.41 | 0.00 |
-| `2026-12-17T03:00:00+00:00` | 223.6 | 11.1 | 86.1 | 0.25 | 1.50 | 0.00 |
-| `2026-12-17T04:00:00+00:00` | 206.8 | 12.9 | 81.8 | 1.13 | 1.63 | 0.00 |
-| `2026-12-17T05:00:00+00:00` | 204.5 | 14.4 | 75.1 | 1.96 | 1.64 | 0.00 |
-| `2026-12-17T06:00:00+00:00` | 204.3 | 15.8 | 69.0 | 2.59 | 1.67 | 0.00 |
-| `2026-12-17T07:00:00+00:00` | 204.4 | 17.0 | 65.1 | 3.13 | 1.72 | 0.00 |
-| `2026-12-17T08:00:00+00:00` | 205.5 | 16.8 | 65.3 | 2.95 | 1.71 | 0.00 |
-| `2026-12-17T09:00:00+00:00` | 204.7 | 16.8 | 65.0 | 2.17 | 1.90 | 0.00 |
-| `2026-12-17T10:00:00+00:00` | 205.5 | 16.8 | 65.2 | 1.03 | 1.78 | 0.00 |
-| `2026-12-17T11:00:00+00:00` | 202.3 | 16.1 | 73.1 | 0.20 | 1.74 | 0.00 |
-| `2026-12-17T12:00:00+00:00` | 198.6 | 14.7 | 78.8 | 0.00 | 1.98 | 0.00 |
-| `2026-12-17T13:00:00+00:00` | 193.9 | 14.5 | 75.9 | 0.00 | 2.03 | 0.00 |
-| `2026-12-17T14:00:00+00:00` | 192.4 | 13.4 | 77.0 | 0.00 | 2.02 | 0.00 |
-| `2026-12-17T15:00:00+00:00` | 188.5 | 12.3 | 79.4 | 0.00 | 2.07 | 0.00 |
-| `2026-12-17T16:00:00+00:00` | 182.1 | 11.7 | 80.7 | 0.00 | 2.16 | 0.00 |
-| `2026-12-17T17:00:00+00:00` | 177.9 | 11.1 | 82.3 | 0.00 | 2.16 | 0.00 |
-| `2026-12-17T18:00:00+00:00` | 172.3 | 10.6 | 84.0 | 0.00 | 2.16 | 0.00 |
+| `2026-12-18T12:00:00+00:00` | 177.8 | 15.2 | 65.7 | 0.00 | 1.75 | 0.00 |
+| `2026-12-18T13:00:00+00:00` | 177.2 | 14.1 | 69.5 | 0.00 | 1.87 | 0.00 |
+| `2026-12-18T14:00:00+00:00` | 175.8 | 13.2 | 70.8 | 0.00 | 1.90 | 0.00 |
+| `2026-12-18T15:00:00+00:00` | 175.5 | 12.4 | 71.3 | 0.00 | 1.89 | 0.00 |
+| `2026-12-18T16:00:00+00:00` | 175.7 | 11.5 | 73.2 | 0.00 | 1.81 | 0.00 |
+| `2026-12-18T17:00:00+00:00` | 176.5 | 10.8 | 74.6 | 0.00 | 1.77 | 0.00 |
+| `2026-12-18T18:00:00+00:00` | 174.1 | 9.9 | 77.7 | 0.00 | 1.83 | 0.00 |
+| `2026-12-18T19:00:00+00:00` | 172.3 | 9.4 | 78.7 | 0.00 | 1.85 | 0.00 |
+| `2026-12-18T20:00:00+00:00` | 171.6 | 9.1 | 77.8 | 0.00 | 1.73 | 0.00 |
+| `2026-12-18T21:00:00+00:00` | 169.2 | 8.4 | 80.7 | 0.00 | 1.80 | 0.00 |
+| `2026-12-18T22:00:00+00:00` | 155.1 | 8.0 | 82.6 | 0.00 | 1.78 | 0.00 |
+| `2026-12-18T23:00:00+00:00` | 156.9 | 7.7 | 83.5 | 0.00 | 1.71 | 0.00 |
+| `2026-12-19T00:00:00+00:00` | 157.2 | 7.9 | 81.7 | 0.00 | 1.65 | 0.00 |
+| `2026-12-19T01:00:00+00:00` | 158.4 | 7.9 | 83.3 | 0.00 | 1.55 | 0.00 |
+| `2026-12-19T02:00:00+00:00` | 160.0 | 7.4 | 85.9 | 0.00 | 1.47 | 0.00 |
+| `2026-12-19T03:00:00+00:00` | 160.0 | 8.4 | 82.5 | 0.28 | 1.51 | 0.00 |
+| `2026-12-19T04:00:00+00:00` | 160.2 | 10.2 | 79.5 | 1.11 | 1.26 | 0.00 |
+| `2026-12-19T05:00:00+00:00` | 156.5 | 12.1 | 73.4 | 1.95 | 1.29 | 0.00 |
+| `2026-12-19T06:00:00+00:00` | 154.2 | 14.2 | 64.0 | 2.75 | 1.33 | 0.00 |
+| `2026-12-19T07:00:00+00:00` | 152.6 | 15.6 | 58.7 | 3.13 | 1.39 | 0.00 |
+| `2026-12-19T08:00:00+00:00` | 152.8 | 16.1 | 58.7 | 2.81 | 1.52 | 0.00 |
+| `2026-12-19T09:00:00+00:00` | 152.3 | 16.6 | 57.3 | 2.16 | 1.69 | 0.00 |
+| `2026-12-19T10:00:00+00:00` | 156.2 | 16.8 | 56.0 | 1.23 | 1.70 | 0.00 |
+| `2026-12-19T11:00:00+00:00` | 158.7 | 16.0 | 65.0 | 0.35 | 1.65 | 0.00 |
