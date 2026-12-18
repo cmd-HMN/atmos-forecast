@@ -16,6 +16,7 @@ from common.logging import log_exception, setup_logging
 
 def _register_builtin_families() -> None:
     importlib.import_module("model.baseline")
+    importlib.import_module("model.statistical")
 
 
 class ModelRunner:
