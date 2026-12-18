@@ -124,6 +124,10 @@ Registered on the 20-feature `series_*.parquet` variant (issue-time weather/AQI 
 ![Prophet Decomposition — Lahore AQI](../{{ plots.get("prophet_comp") }})
 {% endif %}
 
+- **Why `series_*.parquet` (20 features) instead of `tab_scaled` (145 features):** Unregularized OLS overfits heavily on 145 correlated lags (adding L2 simply reduces it to Ridge `linear_v2..v4`), while Prophet with 145 extra regressors is slow in CmdStan and prone to overfitting. Keeping statistical models on compact Fourier + exogenous observations preserves a clean family contrast against Classical ML and Deep Learning.
+- **Why `linear_v4_tab_scaled` remains the default champion:** `linear_v4_tab_scaled` (`+14.05%` mean gain) leverages 1–48h lags, rolling stats, delta reconstruction, and wind recency weights to edge out `fourier_ols_v1_series` (`+12.63%`, 9/9 KPIs) and `prophet_v1_series` (`+12.22%`, 9/9 KPIs) overall — though Prophet achieves the lowest `y_aqi` RMSE (`23.106` vs `23.452`).
+- **Why Prophet/SARIMAX are not retrained on every CI drift run:** `SARIMAX` (`+4.38%`) is kept as a diagnostic benchmark only, and Prophet takes ~2–3 min on CPU via CmdStan, so automated LangGraph drift retraining defaults to fast Ridge baselines (`family="baseline"`).
+
 ---
 
 ## Explainability (SHAP & LIME)
