@@ -60,8 +60,20 @@ def load_raw_dataset(
     )
     path = resolve_raw_dir(raw_dir, cfg=cfg)
     files = sorted(path.glob("*.csv"))
+    frames: list[pl.DataFrame] = []
+    for f in files:
+        if f.stat().st_size == 0:
+            continue
+        try:
+            frame = pl.read_csv(f)
+        except pl.exceptions.NoDataError:
+            continue
+        if frame.height > 0:
+            frames.append(frame)
+    if not frames:
+        raise DataMissingError(f"All CSV files in {path} are empty")
     return (
-        pl.concat([pl.read_csv(f) for f in files], how="diagonal_relaxed")
+        pl.concat(frames, how="diagonal_relaxed")
         .pipe(normalize_time, time_col=time_col, tz=str(resolved_tz))
         .sort(time_col)
         .unique(subset=[time_col], keep="last", maintain_order=True)
