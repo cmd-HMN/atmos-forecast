@@ -1,15 +1,14 @@
-**Lahore Air Quality Hits Hazardous Levels as Cold, Dry Conditions Persist**
+**Lahore Air Quality Deteriorates to "Very Unhealthy" Levels as Cold, Dry Conditions Persist**
 
-Residents of Lahore should take immediate precautions due to hazardous air quality, with the US Air Quality Index (AQI) reaching **207.52**, well above the warning threshold of 201.0. This is the primary safety concern for the next 24 hours, posing significant health risks for sensitive groups and potentially affecting the general population.
+Residents of Lahore are advised to limit outdoor exertion as the US Air Quality Index (AQI) has reached **222.91**, officially triggering a **WARNING** for hazardous air conditions. With the AQI exceeding the 201.0 threshold, sensitive groups and individuals with respiratory issues should remain indoors with windows closed to minimize exposure.
 
-Meteorologically, the city will experience a cold and dry spell with no precipitation expected. Temperatures will range from a low of **8.44 °C** to a high of **16.77 °C**, with the current reading at **10.74 °C**. Humidity levels will fluctuate between **56.04 %** and **87.09 %**, currently sitting at **84.75 %**.
+The next 24 hours will bring a cold, dry, and overcast atmosphere. Temperatures will range from a low of **10.19 °C** to a high of **16.77 °C**, with the current reading at **11.54 °C**. Despite the chill, humidity remains elevated, fluctuating between **56.04%** and **87.09%**, currently sitting at **81.40%**. This combination of cold air and high moisture may make the perceived temperature feel lower than actual readings.
 
-Wind speeds will remain light, varying between **1.26 m/s** and **1.98 m/s** (approximately 4.5 to 7.1 km/h), with the current speed at **1.65 m/s**. This lack of stronger winds may contribute to the stagnation of pollutants, exacerbating the air quality issue.
+Wind speeds will remain light and steady, varying between **1.26 m/s** and **1.98 m/s** (approximately 4.5 to 7.1 km/h), with the current speed at **1.63 m/s**. These calm winds offer little relief from stagnant air, contributing to the accumulation of pollutants.
 
-Sunlight exposure will be minimal, with the UV index ranging from **0.00** to **3.13**, currently at **0.00**. No rain is forecast, with precipitation remaining at **0.00 mm** throughout the period.
+There is no precipitation expected, with rain totals remaining at **0.00 mm** throughout the period. While the UV index is currently low at **0.27**, it may rise to a maximum of **3.13** during midday hours. Although this level is moderate, the primary health risk today stems from the air quality rather than solar radiation.
 
-**Public Safety Advisory:**
-Given the AQI is in the "Very Unhealthy" to "Hazardous" range, it is strongly advised to avoid outdoor physical exertion. Keep windows and doors closed to prevent outdoor air from entering homes and offices. Individuals with respiratory or cardiovascular conditions should remain indoors and use air purifiers if available. If you must go outside, wear a high-quality N95 or similar mask. Monitor local health advisories for further updates.
+**Safety Takeaway:** Prioritize indoor air filtration systems and avoid strenuous outdoor activities. If you must go outside, consider wearing a high-quality N95 mask to protect against particulate matter. Monitor local updates for any changes in wind patterns that might disperse the smog.
 
 ## 24-Hour Hourly Forecast (UTC)
 
@@ -17,7 +16,6 @@ Given the AQI is in the "Very Unhealthy" to "Hazardous" range, it is strongly ad
 
 | Forecast Time (UTC) | AQI | Temp (°C) | Humidity (%) | UV | Wind (m/s) | Rain (mm) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-12-19T03:00:00+00:00` | 160.0 | 8.4 | 82.5 | 0.28 | 1.51 | 0.00 |
 | `2026-12-19T04:00:00+00:00` | 160.2 | 10.2 | 79.5 | 1.11 | 1.26 | 0.00 |
 | `2026-12-19T05:00:00+00:00` | 156.5 | 12.1 | 73.4 | 1.95 | 1.29 | 0.00 |
 | `2026-12-19T06:00:00+00:00` | 154.2 | 14.2 | 64.0 | 2.75 | 1.33 | 0.00 |
@@ -41,3 +39,4 @@ Given the AQI is in the "Very Unhealthy" to "Hazardous" range, it is strongly ad
 | `2026-12-20T00:00:00+00:00` | 199.0 | 10.3 | 87.1 | 0.00 | 1.64 | 0.00 |
 | `2026-12-20T01:00:00+00:00` | 198.4 | 10.3 | 87.0 | 0.00 | 1.63 | 0.00 |
 | `2026-12-20T02:00:00+00:00` | 207.5 | 10.7 | 84.8 | 0.00 | 1.65 | 0.00 |
+| `2026-12-20T03:00:00+00:00` | 222.9 | 11.5 | 81.4 | 0.27 | 1.63 | 0.00 |
