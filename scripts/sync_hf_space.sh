@@ -18,6 +18,7 @@ colorFrom: blue
 colorTo: green
 sdk: gradio
 sdk_version: "5.25.0"
+python_version: "3.12"
 app_file: app.py
 pinned: false
 license: mit
@@ -28,7 +29,26 @@ license: mit
 Minimal runtime deployment for the AgentWeather FastAPI + LangGraph forecasting service.
 EOF
 
-uv export --frozen --no-dev --no-hashes --no-emit-project -q -o "$STAGE_DIR/requirements.txt"
+cat > "$STAGE_DIR/requirements.txt" <<'EOF'
+jinja2
+langgraph
+lime
+matplotlib
+numpy
+pandas
+polars
+pyarrow
+prophet
+python-dotenv
+pyyaml
+requests
+rich
+scikit-learn
+scipy
+seaborn
+shap
+statsmodels
+EOF
 
 python3 - "$STAGE_DIR" <<'PY'
 import shutil
@@ -62,7 +82,9 @@ du -sh "$STAGE_DIR"
 
 if [ "${DRY_RUN:-0}" = "1" ]; then
   echo "DRY_RUN=1 set — skipping upload to $SPACE_REPO"
-  ls -la "$STAGE_DIR"
+  cat "$STAGE_DIR/README.md"
+  echo "--- requirements.txt ---"
+  cat "$STAGE_DIR/requirements.txt"
   exit 0
 fi
 
