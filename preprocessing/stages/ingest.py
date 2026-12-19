@@ -276,6 +276,40 @@ def overlap_report(
     }
 
 
+def _bridge_short_gaps(
+    df: pl.DataFrame, max_gap_hours: int = 24, time_col: str = "time"
+) -> pl.DataFrame:
+    if df.height < 2:
+        return df
+    ordered = df.sort(time_col)
+    steps = (
+        ordered.select(
+            (pl.col(time_col) - pl.col(time_col).shift(1))
+            .dt.total_hours()
+            .alias("step_h")
+        )
+        .filter(pl.col("step_h").is_not_null() & (pl.col("step_h") != 1))
+    )
+    if steps.height == 0:
+        return ordered
+    max_step = int(steps["step_h"].max())
+    if max_step > max_gap_hours:
+        return ordered
+    min_t = ordered[time_col].min()
+    max_t = ordered[time_col].max()
+    grid = pl.DataFrame(
+        {
+            time_col: pl.datetime_range(
+                min_t, max_t, interval="1h", eager=True, time_zone="UTC"
+            )
+        }
+    )
+    value_cols = [c for c in ordered.columns if c != time_col]
+    return grid.join(ordered, on=time_col, how="left").with_columns(
+        [pl.col(c).forward_fill() for c in value_cols]
+    )
+
+
 def assert_hourly_continuity(
     df: pl.DataFrame, label: str, time_col: str = "time"
 ) -> None:
@@ -445,12 +479,14 @@ def run_p1(
     overlap = overlap_report(
         raw_aligned, live_aligned, cfg["parity"]["overlap_mae_thresholds"]
     )
+    live_aligned = _bridge_short_gaps(live_aligned, max_gap_hours=24)
     assert_parity(raw_aligned, live_aligned, cfg["parity"]["required_units"])
 
     last_raw = raw_aligned["time"].max()
     merged = pl.concat(
         [raw_aligned, live_aligned.filter(pl.col("time") > last_raw)], how="vertical"
     ).sort("time")
+    merged = _bridge_short_gaps(merged, max_gap_hours=24)
     assert_hourly_continuity(merged, "Merged history+live frame")
 
     bounded, bound_fixes = apply_physical_bounds(merged, cfg["bounds"])

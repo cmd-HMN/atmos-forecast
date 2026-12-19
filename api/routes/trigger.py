@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -20,6 +21,37 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/trigger", tags=["cron"])
 
 
+_BACKFILL_RE = re.compile(r"--start\s+(\d{4}-\d{2}-\d{2})\s+--end\s+(\d{4}-\d{2}-\d{2})")
+
+
+_RECOVERABLE_ERRORS = (
+    RuntimeError,
+    ValueError,
+    OSError,
+    PipelineError,
+    DataValidationError,
+    DataFetchError,
+)
+
+
+def _auto_backfill_if_needed(exc: Exception) -> bool:
+    match = _BACKFILL_RE.search(str(exc))
+    if not match:
+        return False
+    start_date, end_date = match.group(1), match.group(2)
+    logger.warning(
+        "Hourly continuity gap detected; auto-backfilling %s to %s",
+        start_date,
+        end_date,
+    )
+    atmos_data.history(start=start_date, end=end_date, use_rich=False)
+    try:
+        atmos_data.push_dataset(subdirs=["raw"], use_rich=False)
+    except _RECOVERABLE_ERRORS as push_exc:
+        logger.warning("Failed to push backfilled raw data: %s", push_exc)
+    return True
+
+
 def _execute_pipeline(
     api_state: ApiState,
     trigger: str,
@@ -27,14 +59,11 @@ def _execute_pipeline(
 ) -> None:
     try:
         atmos_data.live(use_rich=False)
-    except (
-        RuntimeError,
-        ValueError,
-        OSError,
-        PipelineError,
-        DataValidationError,
-        DataFetchError,
-    ) as exc:
+        try:
+            atmos_data.push_dataset(subdirs=["live"], use_rich=False)
+        except _RECOVERABLE_ERRORS as push_exc:
+            logger.warning("Failed to push live data to Hopsworks: %s", push_exc)
+    except _RECOVERABLE_ERRORS as exc:
         logger.warning("Live fetch step skipped during %s trigger: %s", trigger, exc)
 
     try:
@@ -44,15 +73,16 @@ def _execute_pipeline(
             write_readme=False,
             use_rich=False,
         )
-    except (
-        RuntimeError,
-        ValueError,
-        OSError,
-        PipelineError,
-        DataValidationError,
-        DataFetchError,
-    ) as exc:
-        logger.warning("Preprocess step skipped during %s trigger: %s", trigger, exc)
+    except _RECOVERABLE_ERRORS as exc:
+        if _auto_backfill_if_needed(exc):
+            atmos_preprocess.run_preprocessing(
+                stage="all",
+                skip_plots=True,
+                write_readme=False,
+                use_rich=False,
+            )
+        else:
+            logger.warning("Preprocess step skipped during %s trigger: %s", trigger, exc)
 
     atmos_agents.run_agents(
         trigger=trigger,

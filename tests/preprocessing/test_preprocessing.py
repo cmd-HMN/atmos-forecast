@@ -18,6 +18,7 @@ from preprocessing.stages.features_lag import (
     build_features,
 )
 from preprocessing.stages.ingest import (
+    _bridge_short_gaps,
     apply_physical_bounds,
     assert_hourly_continuity,
     causal_ffill_and_drop,
@@ -97,6 +98,35 @@ def test_assert_hourly_continuity__raises_parity_error_on_gap() -> None:
     )
     with pytest.raises(ParityError, match="not strictly hourly"):
         assert_hourly_continuity(df, "Test frame")
+
+
+def test_bridge_short_gaps__ffills_up_to_24h_and_keeps_long_gaps() -> None:
+    short_df = pl.DataFrame(
+        {
+            "time": [
+                datetime(2026, 12, 18, 18, tzinfo=UTC),
+                datetime(2026, 12, 19, 1, tzinfo=UTC),
+            ],
+            "temp": [15.0, 12.0],
+        }
+    )
+    bridged = _bridge_short_gaps(short_df, max_gap_hours=24)
+    assert bridged.height == 8
+    assert_hourly_continuity(bridged, "Bridged frame")
+    assert float(bridged["temp"][3]) == 15.0
+    assert float(bridged["temp"][-1]) == 12.0
+
+    long_df = pl.DataFrame(
+        {
+            "time": [
+                datetime(2026, 12, 15, 0, tzinfo=UTC),
+                datetime(2026, 12, 18, 0, tzinfo=UTC),
+            ],
+            "temp": [15.0, 12.0],
+        }
+    )
+    unchanged = _bridge_short_gaps(long_df, max_gap_hours=24)
+    assert unchanged.height == 2
 
 
 def test_schema_diff__raises_on_missing_required_col() -> None:
