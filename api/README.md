@@ -43,7 +43,7 @@ Contents
 
 | Endpoint | Behavior |
 | --- | --- |
-| `POST /api/trigger/hourly` | Returns `202 Accepted` immediately; runs live fetch (pushed to Hopsworks), causal gap-bridged preprocess, and hourly LangGraph agents in background. Syncs `reports/README.md` + `reports/latest_forecast.png` to GitHub if a hazard alert triggers a new briefing. |
+| `POST /api/trigger/hourly` | Returns `202 Accepted` immediately; runs live fetch (pushed to Hopsworks), causal gap-bridged preprocess, and hourly LangGraph agents in background (0 GitHub commits; serves live via `/api/*`) |
 | `POST /api/trigger/daily` | Returns `202 Accepted` immediately; runs full daily LangGraph pipeline (retrains only when model drift crosses threshold) and commits fresh `reports/README.md` + `reports/latest_forecast.png` to GitHub `main` (`[skip ci]`). |
 
 ## GitHub Report Sync & Status Monitoring
