@@ -1,12 +1,15 @@
-**Lahore Faces Unhealthy Air Quality Warning as Temperatures Drop Below 17°C**
+**Lahore Air Quality Hits Hazardous Levels as Cold, Dry Conditions Persist**
 
-Residents in Lahore should prioritize respiratory health over the next 24 hours, as a **WARNING** has been issued for air quality exceeding the 201.0 threshold. The current US Air Quality Index (AQI) stands at **207.52**, with levels expected to remain in the "Unhealthy" category, ranging from a minimum of **152.33** to a maximum of **207.52**. Sensitive groups, including those with heart or lung conditions, should avoid prolonged outdoor exertion.
+Residents of Lahore should take immediate precautions due to hazardous air quality, with the US Air Quality Index (AQI) reaching **207.52**, well above the warning threshold of 201.0. This is the primary safety concern for the next 24 hours, posing significant health risks for sensitive groups and potentially affecting the general population.
 
-Meteorological conditions remain cold and dry. Temperatures will fluctuate between a low of **8.44°C** and a high of **16.77°C**, with the current reading at **10.74°C**. Humidity is high, ranging from **56.04%** to **87.09%**, currently sitting at **84.75%**. No precipitation is forecast, with rain accumulation at **0.00 mm** throughout the period.
+Meteorologically, the city will experience a cold and dry spell with no precipitation expected. Temperatures will range from a low of **8.44 °C** to a high of **16.77 °C**, with the current reading at **10.74 °C**. Humidity levels will fluctuate between **56.04 %** and **87.09 %**, currently sitting at **84.75 %**.
 
-Wind speeds are light, varying between **1.26 m/s** and **1.98 m/s** (approximately 4.5 to 7.1 km/h), with the current speed at **1.65 m/s**. The UV index will peak at **3.13** but remains low overall, currently at **0.00**, indicating minimal sunburn risk.
+Wind speeds will remain light, varying between **1.26 m/s** and **1.98 m/s** (approximately 4.5 to 7.1 km/h), with the current speed at **1.65 m/s**. This lack of stronger winds may contribute to the stagnation of pollutants, exacerbating the air quality issue.
 
-**Public Safety Takeaway:** Due to the active AQI warning, limit outdoor activities and keep windows closed to prevent indoor air pollution. Monitor air quality updates regularly.
+Sunlight exposure will be minimal, with the UV index ranging from **0.00** to **3.13**, currently at **0.00**. No rain is forecast, with precipitation remaining at **0.00 mm** throughout the period.
+
+**Public Safety Advisory:**
+Given the AQI is in the "Very Unhealthy" to "Hazardous" range, it is strongly advised to avoid outdoor physical exertion. Keep windows and doors closed to prevent outdoor air from entering homes and offices. Individuals with respiratory or cardiovascular conditions should remain indoors and use air purifiers if available. If you must go outside, wear a high-quality N95 or similar mask. Monitor local health advisories for further updates.
 
 ## 24-Hour Hourly Forecast (UTC)
 
