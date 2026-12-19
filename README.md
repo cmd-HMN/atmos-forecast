@@ -10,7 +10,7 @@
 [![Polars](https://img.shields.io/badge/polars-2.1%2B-CD792C?logo=polars&logoColor=white)](https://pola.rs)
 [![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F)](https://github.com/langchain-ai/langgraph)
 [![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699)](https://www.hopsworks.ai)
-[![Tests](https://img.shields.io/badge/tests-130%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/tests-132%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 </div>
@@ -48,6 +48,7 @@ Contents
 - **Single public gateway (`atmos`):** Both CLI users (`uv run atmos ...`) and LangGraph tools (`from atmos import data, eda, preprocess, model`) access the system strictly through `atmos`.
 - **Leakage-free by construction:** Chronological `train` / `val` / `test` splits with 48-hour embargo gaps, train-only `StandardScaler` (`scalers.json`), train-only Yeo-Johnson lambdas (`yeojohnson_lambdas.json`), and automated leakage checks.
 - **Four synchronized dataset variants:** `tab_raw` (trees), `tab_scaled` (linear/ridge), `seq_*.npz` (72h LSTM tensors), and `series_*.parquet` (SARIMAX/Prophet with Fourier harmonics).
+- **Live HuggingFace Space & GitHub Report Sync:** `cron-job.org` pings `POST /api/trigger/hourly` and `POST /api/trigger/daily` on the HuggingFace Space (`api/`), which syncs live data + ledgers with Hopsworks and automatically commits updated [`reports/README.md`](reports/README.md) + `reports/latest_forecast.png` back to GitHub `main` (`[skip ci]`).
 
 ### Modules
 
@@ -162,7 +163,7 @@ Full leaderboard tables, sanity gates, and charts are in [model/README.md](model
 ## Testing & Linting
 
 ```bash
-# Run unit test suite (130 tests, including tools/ isolation & FastAPI tests)
+# Run unit test suite (132 tests, including tools/ isolation & FastAPI tests)
 uv run pytest
 
 # Lint & format Python files
