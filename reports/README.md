@@ -1,16 +1,25 @@
-**Lahore Air Quality Deteriorates to "Very Unhealthy" Levels Amidst Cold, Dry Conditions**
+# Lahore 24h Outlook: 1 Active Hazard Alert(s)
 
-Residents of Lahore should prioritize respiratory protection as the US Air Quality Index (AQI) has reached **215.7**, officially triggering a **WARNING** for hazardous air conditions. This level exceeds the safety threshold of 201.0, posing significant health risks, particularly for sensitive groups.
+*Issued 2026-12-19 03:32 UTC (alert fallback briefing)*
 
-Over the next 24 hours, the AQI is expected to fluctuate between a minimum of **153.7** and a maximum of **215.7**, remaining consistently in the "Unhealthy" to "Very Unhealthy" categories. Public health officials recommend limiting outdoor exertion and keeping windows closed to prevent indoor pollution.
+## 24-Hour Forecast Summary
+- **aqi**: `215.7004` US AQI
+- **temp**: `11.4436` °C
+- **humidity**: `81.8178` %
+- **uv_index**: `0.191` UV
+- **wind_speed**: `1.5755` m/s
+- **rain_mm**: `0.0` mm
 
-Meteorologically, the city will experience a cold and dry spell with no precipitation expected. Temperatures will range from a low of **9.92 °C** to a high of **16.56 °C**, with the current reading at **11.44 °C**. Humidity levels will vary significantly, dropping to **56.35%** and peaking at **87.84%**, currently sitting at **81.82%**.
+## 24-Hour Min / Max Range
+- **aqi** (US AQI): min `153.70`, max `215.70`, latest `215.70`
+- **temp** (°C): min `9.92`, max `16.56`, latest `11.44`
+- **humidity** (%): min `56.35`, max `87.84`, latest `81.82`
+- **uv_index** (UV): min `0.00`, max `3.17`, latest `0.19`
+- **wind_speed** (m/s): min `1.15`, max `1.84`, latest `1.58`
+- **rain_mm** (mm): min `0.00`, max `0.00`, latest `0.00`
 
-Wind speeds will remain light, ranging between **1.15 m/s** and **1.84 m/s** (approximately 4.1 to 6.6 km/h), with the current speed at **1.58 m/s**. These calm winds may contribute to the stagnation of pollutants.
-
-Sunlight exposure will be minimal, with the UV index ranging from **0.00** to **3.17**, currently at **0.19**. No rain is forecasted, with precipitation remaining at **0.00 mm** throughout the period.
-
-**Safety Advisory:** Due to the active AQI warning, individuals with heart or lung disease, older adults, and children should avoid prolonged outdoor activity. Use of N95 masks is advised for necessary outdoor exposure.
+## Active Hazard Alerts
+- **[WARNING] aqi**: `215.7` (threshold `201.0`)
 
 ## 24-Hour Hourly Forecast (UTC)
 
