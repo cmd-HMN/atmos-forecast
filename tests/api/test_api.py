@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.app import create_app
+from tools.common import (
+    AgentCallRecord,
+    DriftEvent,
+    ForecastRecord,
+    WeatherReportRecord,
+    append_forecasts,
+    log_agent_call,
+    log_drift_event,
+    save_alert_record,
+    save_report_record,
+)
+
+
+def _seed_workspace(root: Path) -> None:
+    ledger = root / "dataset" / "ledger"
+    append_forecasts(
+        [
+            ForecastRecord(
+                issue_time_utc="2026-12-18T12:00:00Z",
+                forecast_time_utc="2026-12-19T12:00:00Z",
+                metric="y_aqi",
+                forecast=185.5,
+                model_key="linear_v4_tab_scaled",
+            ),
+            ForecastRecord(
+                issue_time_utc="2026-12-18T12:00:00Z",
+                forecast_time_utc="2026-12-19T12:00:00Z",
+                metric="y_temp",
+                forecast=16.2,
+                model_key="linear_v4_tab_scaled",
+            ),
+        ],
+        base_dir=ledger,
+    )
+    save_alert_record(
+        {"metric": "aqi", "severity": "ADVISORY", "value": 185.5},
+        base_dir=ledger,
+    )
+    log_drift_event(
+        DriftEvent(
+            time_utc="2026-12-18T12:00:00Z",
+            metric="y_aqi",
+            drift_type="model_drift",
+            score=1.45,
+            threshold=1.35,
+            action_taken="trigger_retrain",
+        ),
+        base_dir=ledger,
+    )
+    log_agent_call(
+        AgentCallRecord(
+            time_utc="2026-12-18T12:00:00Z",
+            agent_name="report",
+            provider="groq:fallback",
+            prompt="p",
+            response="fallback",
+            latency_ms=42.0,
+            status="fallback",
+            error="timeout",
+        ),
+        base_dir=ledger,
+    )
+    save_report_record(
+        WeatherReportRecord(
+            time_utc="2026-12-18T12:00:00Z",
+            trigger="daily",
+            headline="Lahore Outlook",
+            markdown_body="# Lahore Outlook\nClear.",
+            alert_count=1,
+            metrics_included=["aqi", "temp"],
+        ),
+        base_dir=ledger,
+    )
+
+    (root / "reports").mkdir(parents=True, exist_ok=True)
+    (root / "reports" / "README.md").write_text(
+        "# Lahore Outlook\nClear.\n", encoding="utf-8"
+    )
+    (root / "reports" / "latest_forecast.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+
+    (root / "models" / "baseline").mkdir(parents=True, exist_ok=True)
+    (root / "models" / "baseline" / "champion.json").write_text(
+        json.dumps(
+            {
+                "registry_key": "linear_v4_tab_scaled",
+                "mean_rmse_gain_pct": 14.05,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "models" / "explain").mkdir(parents=True, exist_ok=True)
+    (root / "models" / "explain" / "shap_linear_v4_tab_scaled.json").write_text(
+        json.dumps({"model_key": "linear_v4_tab_scaled", "targets": {}}),
+        encoding="utf-8",
+    )
+    (root / "assets" / "model").mkdir(parents=True, exist_ok=True)
+    (root / "assets" / "model" / "shap_global_importance.png").write_bytes(b"png")
+
+
+def test_read_endpoints_serve_seeded_data(tmp_path: Path) -> None:
+    _seed_workspace(tmp_path)
+    app = create_app(root=tmp_path, bootstrap=False)
+    client = TestClient(app)
+
+    assert client.get("/").status_code == 200
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["champion"] == "linear_v4_tab_scaled"
+
+    fc = client.get("/api/forecast")
+    assert fc.status_code == 200
+    assert fc.json()["count"] == 1
+    assert fc.json()["latest"]["predictions"]["y_aqi"] == 185.5
+
+    rep = client.get("/api/report")
+    assert rep.status_code == 200
+    assert "Lahore Outlook" in rep.json()["markdown"]
+    assert rep.json()["has_chart"] is True
+
+    chart = client.get("/api/report/chart")
+    assert chart.status_code == 200
+    assert chart.headers["content-type"] == "image/png"
+
+    alerts = client.get("/api/alerts")
+    assert alerts.status_code == 200
+    assert alerts.json()["count"] == 1
+
+    drift = client.get("/api/drift")
+    assert drift.status_code == 200
+    assert drift.json()["drift_count"] == 1
+    assert drift.json()["failed_agent_call_count"] == 1
+
+    insights = client.get("/api/insights")
+    assert insights.status_code == 200
+    assert insights.json()["shap"]["model_key"] == "linear_v4_tab_scaled"
+    assert "/assets/model/shap_global_importance.png" in insights.json()["model_charts"]
+
+
+def test_trigger_endpoints_auth_and_background_execution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_workspace(tmp_path)
+    app = create_app(root=tmp_path, bootstrap=False)
+    client = TestClient(app)
+
+    monkeypatch.delenv("CRON_SECRET", raising=False)
+    assert client.post("/api/trigger/hourly").status_code == 503
+
+    monkeypatch.setenv("CRON_SECRET", "top-secret-token")
+    assert client.post("/api/trigger/hourly").status_code == 401
+    assert (
+        client.post("/api/trigger/hourly", headers={"X-API-Key": "wrong"}).status_code
+        == 401
+    )
+
+    called: list[tuple[str, bool]] = []
+    monkeypatch.setattr(
+        "api.routes.trigger._execute_pipeline",
+        lambda _state, trig, retrain: called.append((trig, retrain)),
+    )
+
+    r1 = client.post("/api/trigger/hourly", headers={"X-API-Key": "top-secret-token"})
+    assert r1.status_code == 202
+    assert r1.json()["retrain_on_drift"] is False
+
+    r2 = client.post("/api/trigger/daily", headers={"X-API-Key": "top-secret-token"})
+    assert r2.status_code == 202
+    assert r2.json()["retrain_on_drift"] is True
+    assert called == [("hourly", False), ("daily", True)]
