@@ -49,4 +49,4 @@ jobs:
             exit 1
           fi
           chmod +x ./scripts/sync_hf_space.sh
-          bash ./scripts/sync_hf_space.sh "https://cmd-HMN:${HF_TOKEN}@huggingface.co/spaces/cmd-HMN/atmos"
+          bash ./scripts/sync_hf_space.sh "cmd-HMN/atmos"

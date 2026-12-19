@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SPACE_URL="${1:-git@hf.co:spaces/cmd-HMN/atmos}"
+SPACE_REPO="${1:-cmd-HMN/atmos}"
 STAGE_DIR="$(mktemp -d /tmp/atmos-hf-space.XXXXXX)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
@@ -61,17 +61,26 @@ echo "Staged bundle size:"
 du -sh "$STAGE_DIR"
 
 if [ "${DRY_RUN:-0}" = "1" ]; then
-  echo "DRY_RUN=1 set — skipping git push"
+  echo "DRY_RUN=1 set — skipping upload to $SPACE_REPO"
   ls -la "$STAGE_DIR"
   exit 0
 fi
 
-cd "$STAGE_DIR"
-git init -b main
-git config user.name "${GIT_AUTHOR_NAME:-cmd-HMN}"
-git config user.email "${GIT_AUTHOR_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
-git add .
-git commit -m "deploy: sync minimal atmos runtime to HuggingFace Space"
-git remote add space "$SPACE_URL"
-git push --force space main
-echo "Deployed minimal bundle to HuggingFace Space."
+uvx --from huggingface_hub python - "$STAGE_DIR" "$SPACE_REPO" <<'PY'
+import os
+import sys
+from huggingface_hub import HfApi
+
+stage_dir, repo_id = sys.argv[1], sys.argv[2]
+token = (os.getenv("HF_TOKEN") or "").strip() or None
+api = HfApi(token=token)
+api.upload_folder(
+    folder_path=stage_dir,
+    repo_id=repo_id,
+    repo_type="space",
+    commit_message="deploy: sync minimal atmos runtime to HuggingFace Space",
+    delete_patterns=["*"],
+    ignore_patterns=[".git", ".git/*", ".gitattributes"],
+)
+print(f"Deployed minimal bundle to https://huggingface.co/spaces/{repo_id}")
+PY

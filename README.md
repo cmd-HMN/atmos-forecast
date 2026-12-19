@@ -10,7 +10,7 @@
 [![Polars](https://img.shields.io/badge/polars-2.1%2B-CD792C?logo=polars&logoColor=white)](https://pola.rs)
 [![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F)](https://github.com/langchain-ai/langgraph)
 [![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699)](https://www.hopsworks.ai)
-[![Tests](https://img.shields.io/badge/tests-123%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/tests-130%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 </div>
@@ -59,6 +59,7 @@ Contents
 - [`model/`](model/README.md)
 - [`tools/`](tools/README.md)
 - [`agents/`](agents/README.md)
+- [`api/`](api/README.md)
 
 ---
 
@@ -161,7 +162,7 @@ Full leaderboard tables, sanity gates, and charts are in [model/README.md](model
 ## Testing & Linting
 
 ```bash
-# Run unit test suite (123 tests, including tools/ isolation check)
+# Run unit test suite (130 tests, including tools/ isolation & FastAPI tests)
 uv run pytest
 
 # Lint & format Python files
@@ -169,7 +170,7 @@ ruff check --exclude "*.ipynb" .
 ruff format --check --exclude "*.ipynb" .
 
 # Static type checking
-uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocessing tools agents tests
+uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocessing tools agents api tests
 ```
 
 ---
