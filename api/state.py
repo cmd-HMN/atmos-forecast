@@ -140,8 +140,25 @@ class ApiState:
             "pulled_model_files": pulled_models,
         }
 
-    def champion_info(self, family: str = "baseline") -> dict[str, Any] | None:
-        return _read_json_safe(self.models_dir / family / "champion.json")
+    def champion_info(self, family: str = "auto") -> dict[str, Any] | None:
+        if family != "auto":
+            return _read_json_safe(self.models_dir / family / "champion.json")
+        best: dict[str, Any] | None = None
+        best_gain = float("-inf")
+        for fam in MODEL_FAMILIES:
+            info = _read_json_safe(self.models_dir / fam / "champion.json")
+            if info is None:
+                continue
+            gain = float(
+                info.get(
+                    "val_rmse_gain_pct",
+                    info.get("mean_rmse_gain_pct", float("-inf")),
+                )
+            )
+            if gain > best_gain:
+                best_gain = gain
+                best = info
+        return best
 
     def models_payload(self) -> dict[str, Any]:
         families: dict[str, Any] = {}
@@ -154,14 +171,16 @@ class ApiState:
                     "champion": champ,
                     "leaderboard": lb,
                 }
+        best = self.champion_info("auto") or {}
         return {
-            "active_family": "baseline",
+            "active_family": best.get("family", "baseline"),
+            "active_champion": best.get("registry_key"),
             "available_families": sorted(families.keys()),
             "families": families,
         }
 
     def health_payload(self) -> dict[str, Any]:
-        champ = self.champion_info("baseline") or {}
+        champ = self.champion_info("auto") or {}
         family_champions = {
             fam: info.get("registry_key")
             for fam in MODEL_FAMILIES
