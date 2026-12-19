@@ -38,24 +38,61 @@ def run_split_drift_audit(
     return list(atmos_eda.split_drift_summary(df, target_cols))
 
 
+RETRAIN_FAMILIES: tuple[str, ...] = ("baseline", "statistical")
+
+
 def trigger_extra_training(
-    family: str = "baseline",
+    family: str = "all",
     model_keys: list[str] | None = None,
     config_path: Path | None = None,
     push: bool = True,
     use_rich: bool = False,
 ) -> dict[str, Any]:
-    return dict(
-        atmos_model.run_models(
-            family=family,
-            model_keys=model_keys,
-            config_path=config_path,
-            push=push,
-            skip_plots=True,
-            write_readme=False,
-            use_rich=use_rich,
+    if family != "all":
+        return dict(
+            atmos_model.run_models(
+                family=family,
+                model_keys=model_keys,
+                config_path=config_path,
+                push=push,
+                skip_plots=True,
+                write_readme=False,
+                use_rich=use_rich,
+            )
         )
-    )
+
+    families: dict[str, Any] = {}
+    best_champ: dict[str, Any] | None = None
+    best_gain = float("-inf")
+    for fam in RETRAIN_FAMILIES:
+        res = dict(
+            atmos_model.run_models(
+                family=fam,
+                model_keys=model_keys,
+                config_path=config_path,
+                push=push,
+                skip_plots=True,
+                write_readme=False,
+                use_rich=use_rich,
+            )
+        )
+        families[fam] = res
+        champ = res.get("champion") or {}
+        gain = float(
+            champ.get(
+                "val_rmse_gain_pct",
+                champ.get("mean_rmse_gain_pct", float("-inf")),
+            )
+        )
+        if gain > best_gain:
+            best_gain = gain
+            best_champ = champ
+
+    return {
+        "family": "all",
+        "champion": best_champ,
+        "families": families,
+    }
 
 
 def _extract_baseline_rmse(champion: dict[str, Any]) -> dict[str, float]:
