@@ -59,6 +59,10 @@ def _execute_pipeline(
     retrain_on_drift: bool,
 ) -> None:
     try:
+        try:
+            atmos_data.pull_dataset(subdirs=["live"], use_rich=False)
+        except _RECOVERABLE_ERRORS as pull_exc:
+            logger.warning("Pre-fetch live pull skipped: %s", pull_exc)
         atmos_data.live(use_rich=False)
         try:
             atmos_data.push_dataset(subdirs=["live"], use_rich=False)
