@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SPACE_URL="${1:-https://huggingface.co/spaces/cmd-HMN/atmos-api}"
+SPACE_URL="${1:-git@hf.co:spaces/cmd-HMN/atmos}"
 STAGE_DIR="$(mktemp -d /tmp/atmos-hf-space.XXXXXX)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
@@ -17,7 +17,7 @@ emoji: 🌤️
 colorFrom: blue
 colorTo: green
 sdk: gradio
-sdk_version: "6.34.0"
+sdk_version: "5.25.0"
 app_file: app.py
 pinned: false
 license: mit
@@ -28,7 +28,7 @@ license: mit
 Minimal runtime deployment for the AgentWeather FastAPI + LangGraph forecasting service.
 EOF
 
-uv export --frozen --no-dev --no-hashes --no-emit-project --extra hf -q -o "$STAGE_DIR/requirements.txt"
+uv export --frozen --no-dev --no-hashes --no-emit-project -q -o "$STAGE_DIR/requirements.txt"
 
 python3 - "$STAGE_DIR" <<'PY'
 import shutil
@@ -61,15 +61,17 @@ echo "Staged bundle size:"
 du -sh "$STAGE_DIR"
 
 if [ "${DRY_RUN:-0}" = "1" ]; then
-  echo "DRY_RUN=1 set — skipping git push to $SPACE_URL"
+  echo "DRY_RUN=1 set — skipping git push"
   ls -la "$STAGE_DIR"
   exit 0
 fi
 
 cd "$STAGE_DIR"
 git init -b main
+git config user.name "${GIT_AUTHOR_NAME:-cmd-HMN}"
+git config user.email "${GIT_AUTHOR_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
 git add .
 git commit -m "deploy: sync minimal atmos runtime to HuggingFace Space"
 git remote add space "$SPACE_URL"
 git push --force space main
-echo "Deployed to $SPACE_URL"
+echo "Deployed minimal bundle to HuggingFace Space."
