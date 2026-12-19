@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse
+
+from api.state import ApiState
+
+router = APIRouter(prefix="/api", tags=["dashboard"])
+
+
+def _get_state(request: Request) -> ApiState:
+    return request.app.state.api_state
+
+
+@router.get("/health")
+def get_health(request: Request) -> dict[str, Any]:
+    return _get_state(request).health_payload()
+
+
+@router.get("/forecast")
+def get_forecast(
+    request: Request,
+    limit: int = Query(default=216, ge=1, le=2000),
+) -> dict[str, Any]:
+    return _get_state(request).forecast_payload(limit=limit)
+
+
+@router.get("/report")
+def get_report(request: Request) -> dict[str, Any]:
+    return _get_state(request).report_payload()
+
+
+@router.get("/report/chart")
+def get_report_chart(request: Request) -> FileResponse:
+    chart_path = _get_state(request).reports_dir / "latest_forecast.png"
+    if not chart_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Forecast chart not generated yet.",
+        )
+    return FileResponse(chart_path, media_type="image/png")
+
+
+@router.get("/alerts")
+def get_alerts(
+    request: Request,
+    hours: int = Query(default=24, ge=1, le=168),
+) -> dict[str, Any]:
+    return _get_state(request).alerts_payload(hours=hours)
+
+
+@router.get("/drift")
+def get_drift(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict[str, Any]:
+    return _get_state(request).drift_payload(limit=limit)
+
+
+@router.get("/insights")
+def get_insights(request: Request) -> dict[str, Any]:
+    return _get_state(request).insights_payload()

@@ -29,6 +29,11 @@ dependencies = [
 license = "MIT"
 license-files = ["LICENSE"]
 
+[project.optional-dependencies]
+hf = [
+    "gradio>=5.0.0",
+]
+
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
@@ -48,7 +53,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["agents", "atmos", "common", "data", "eda", "model", "preprocessing", "tools"]
+packages = ["agents", "api", "atmos", "common", "data", "eda", "model", "preprocessing", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
