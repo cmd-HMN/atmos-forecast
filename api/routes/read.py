@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
 
 from api.state import ApiState
+from common.exceptions import DataMissingError
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
@@ -19,12 +20,24 @@ def get_health(request: Request) -> dict[str, Any]:
     return _get_state(request).health_payload()
 
 
+@router.get("/models")
+def get_models(request: Request) -> dict[str, Any]:
+    return _get_state(request).models_payload()
+
+
 @router.get("/forecast")
 def get_forecast(
     request: Request,
     limit: int = Query(default=216, ge=1, le=2000),
+    family: str | None = Query(default=None),
 ) -> dict[str, Any]:
-    return _get_state(request).forecast_payload(limit=limit)
+    try:
+        return _get_state(request).forecast_payload(limit=limit, family=family)
+    except DataMissingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get("/report")

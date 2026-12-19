@@ -30,8 +30,9 @@ Contents
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/health` | Service status, active champion, and background job lock status |
-| `GET /api/forecast` | Live 24h hourly forecast curve (`t+1h..t+24h`) for all 6 metrics |
+| `GET /api/health` | Service status, active champions by family (`baseline`, `statistical`), and background job lock status |
+| `GET /api/models` | Registered model families, champions, and leaderboards (`baseline`, `statistical`, `deep`) |
+| `GET /api/forecast` | Live 24h hourly forecast curve (`t+1h..t+24h`) for all 6 metrics; supports `?family=baseline` (default) or `?family=statistical` |
 | `GET /api/report` | Latest news-style weather report (`reports/README.md` + `reports.jsonl`) |
 | `GET /api/report/chart` | 2×3 24-hour forecast PNG chart (`reports/latest_forecast.png`) |
 | `GET /api/alerts` | Active hazard alerts (`general_public`, `sensitive_groups`, `outdoor_workers`) |

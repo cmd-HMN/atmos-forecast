@@ -95,9 +95,12 @@ def _load_inference_frames(
     import polars as pl
 
     proc_dir = resolve_processed_dir(cfg, root=base_root)
-    infer_file = proc_dir / (
-        "inference_raw.parquet" if variant == "tab_raw" else "inference_scaled.parquet"
-    )
+    infer_map = {
+        "tab_raw": "inference_raw.parquet",
+        "tab_scaled": "inference_scaled.parquet",
+        "series": "inference_series.parquet",
+    }
+    infer_file = proc_dir / infer_map.get(variant, "inference_scaled.parquet")
     infer_raw_file = proc_dir / "inference_raw.parquet"
     if split in ("live", "test") and infer_file.is_file():
         df = pl.read_parquet(infer_file)
