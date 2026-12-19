@@ -1,23 +1,12 @@
-**Headline:** Lahore Faces Elevated Air Quality Index, Advisory Issued for the Next 24 Hours  
+**Lahore Faces Unhealthy Air Quality Warning as Temperatures Drop Below 17°C**
 
-**Hazard Alert:** An AQI advisory is active with a current value of **198.68** (threshold 151.0). Residents are urged to limit outdoor activities, wear masks, and keep windows closed to reduce exposure.
+Residents in Lahore should prioritize respiratory health over the next 24 hours, as a **WARNING** has been issued for air quality exceeding the 201.0 threshold. The current US Air Quality Index (AQI) stands at **207.52**, with levels expected to remain in the "Unhealthy" category, ranging from a minimum of **152.33** to a maximum of **207.52**. Sensitive groups, including those with heart or lung conditions, should avoid prolonged outdoor exertion.
 
-**24‑Hour Forecast Summary**  
-- **AQI:** 198.6797 US AQI (min 152.33, max 198.68, latest 198.68)  
-- **Temperature:** 10.7117 °C (min 7.40 °C, max 16.77 °C, latest 10.71 °C)  
-- **Humidity:** 84.8068 % (min 56.04 %, max 85.90 %, latest 84.81 %)  
-- **UV Index:** 0.0 UV (min 0.00, max 3.13, latest 0.00)  
-- **Wind Speed:** 1.8359 m/s (min 1.26 m/s, max 1.98 m/s, latest 1.84 m/s)  
-- **Rainfall:** 0.0 mm (min 0.00 mm, max 0.00 mm, latest 0.00 mm)  
+Meteorological conditions remain cold and dry. Temperatures will fluctuate between a low of **8.44°C** and a high of **16.77°C**, with the current reading at **10.74°C**. Humidity is high, ranging from **56.04%** to **87.09%**, currently sitting at **84.75%**. No precipitation is forecast, with rain accumulation at **0.00 mm** throughout the period.
 
-**Key Takeaways**  
-- The high AQI remains the dominant concern; indoor air purifiers and masks are recommended.  
-- Temperatures will stay mild, ranging from 7.40 °C to 16.77 °C, with a slight cooling trend toward the evening.  
-- Humidity will stay high, peaking near 85.90 %, which may increase discomfort.  
-- UV exposure will be minimal, with a maximum of 3.13.  
-- Winds will be light, between 1.26 m/s and 1.98 m/s, and no precipitation is expected.  
+Wind speeds are light, varying between **1.26 m/s** and **1.98 m/s** (approximately 4.5 to 7.1 km/h), with the current speed at **1.65 m/s**. The UV index will peak at **3.13** but remains low overall, currently at **0.00**, indicating minimal sunburn risk.
 
-Stay informed and take precautions to protect your health during this period.
+**Public Safety Takeaway:** Due to the active AQI warning, limit outdoor activities and keep windows closed to prevent indoor air pollution. Monitor air quality updates regularly.
 
 ## 24-Hour Hourly Forecast (UTC)
 
@@ -25,14 +14,6 @@ Stay informed and take precautions to protect your health during this period.
 
 | Forecast Time (UTC) | AQI | Temp (°C) | Humidity (%) | UV | Wind (m/s) | Rain (mm) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-12-18T19:00:00+00:00` | 172.3 | 9.4 | 78.7 | 0.00 | 1.85 | 0.00 |
-| `2026-12-18T20:00:00+00:00` | 171.6 | 9.1 | 77.8 | 0.00 | 1.73 | 0.00 |
-| `2026-12-18T21:00:00+00:00` | 169.2 | 8.4 | 80.7 | 0.00 | 1.80 | 0.00 |
-| `2026-12-18T22:00:00+00:00` | 155.1 | 8.0 | 82.6 | 0.00 | 1.78 | 0.00 |
-| `2026-12-18T23:00:00+00:00` | 156.9 | 7.7 | 83.5 | 0.00 | 1.71 | 0.00 |
-| `2026-12-19T00:00:00+00:00` | 157.2 | 7.9 | 81.7 | 0.00 | 1.65 | 0.00 |
-| `2026-12-19T01:00:00+00:00` | 158.4 | 7.9 | 83.3 | 0.00 | 1.55 | 0.00 |
-| `2026-12-19T02:00:00+00:00` | 160.0 | 7.4 | 85.9 | 0.00 | 1.47 | 0.00 |
 | `2026-12-19T03:00:00+00:00` | 160.0 | 8.4 | 82.5 | 0.28 | 1.51 | 0.00 |
 | `2026-12-19T04:00:00+00:00` | 160.2 | 10.2 | 79.5 | 1.11 | 1.26 | 0.00 |
 | `2026-12-19T05:00:00+00:00` | 156.5 | 12.1 | 73.4 | 1.95 | 1.29 | 0.00 |
@@ -49,3 +30,11 @@ Stay informed and take precautions to protect your health during this period.
 | `2026-12-19T16:00:00+00:00` | 187.6 | 12.1 | 80.9 | 0.00 | 1.92 | 0.00 |
 | `2026-12-19T17:00:00+00:00` | 194.7 | 11.2 | 82.8 | 0.00 | 1.90 | 0.00 |
 | `2026-12-19T18:00:00+00:00` | 198.7 | 10.7 | 84.8 | 0.00 | 1.84 | 0.00 |
+| `2026-12-19T19:00:00+00:00` | 194.9 | 10.4 | 86.3 | 0.00 | 1.85 | 0.00 |
+| `2026-12-19T20:00:00+00:00` | 195.2 | 10.3 | 86.9 | 0.00 | 1.81 | 0.00 |
+| `2026-12-19T21:00:00+00:00` | 195.1 | 10.3 | 86.7 | 0.00 | 1.78 | 0.00 |
+| `2026-12-19T22:00:00+00:00` | 197.6 | 10.2 | 86.7 | 0.00 | 1.72 | 0.00 |
+| `2026-12-19T23:00:00+00:00` | 198.2 | 10.2 | 86.9 | 0.00 | 1.66 | 0.00 |
+| `2026-12-20T00:00:00+00:00` | 199.0 | 10.3 | 87.1 | 0.00 | 1.64 | 0.00 |
+| `2026-12-20T01:00:00+00:00` | 198.4 | 10.3 | 87.0 | 0.00 | 1.63 | 0.00 |
+| `2026-12-20T02:00:00+00:00` | 207.5 | 10.7 | 84.8 | 0.00 | 1.65 | 0.00 |
