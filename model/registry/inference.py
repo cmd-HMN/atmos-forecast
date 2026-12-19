@@ -38,15 +38,33 @@ def _format_utc(value: Any) -> datetime:
     return dt.astimezone(UTC)
 
 
+def _resolve_champion_family(models_dir: Path, family: str) -> str:
+    if family != "auto":
+        return family
+    best_family = "baseline"
+    best_gain = float("-inf")
+    for cand in ("baseline", "statistical", "deep"):
+        champ_path = models_dir / cand / "champion.json"
+        if not champ_path.is_file():
+            continue
+        meta = json.loads(champ_path.read_text(encoding="utf-8"))
+        gain = float(meta.get("val_rmse_gain_pct", meta.get("mean_rmse_gain_pct", float("-inf"))))
+        if gain > best_gain:
+            best_gain = gain
+            best_family = cand
+    return best_family
+
+
 def load_champion(
     cfg: dict[str, Any] | Path | None = None,
-    family: str = "baseline",
+    family: str = "auto",
     root: Path | None = None,
 ) -> dict[str, Any]:
     resolved_cfg = _resolve_config(cfg)
     base_root = root or PROJECT_ROOT
     models_dir = resolve_models_dir(resolved_cfg, root=base_root)
-    champion_path = models_dir / family / "champion.json"
+    resolved_family = _resolve_champion_family(models_dir, family)
+    champion_path = models_dir / resolved_family / "champion.json"
     if not champion_path.is_file():
         raise DataMissingError(
             f"Missing champion manifest: {champion_path}; run `uv run atmos model` first."
@@ -70,10 +88,13 @@ def load_champion(
     inst.clip_bounds = bool(bundle.get("clip_bounds", True))
     inst.cv_summary = list(bundle.get("cv_summary", []))
     inst.metrics = dict(bundle.get("metrics", {}))
+    for extra_attr in ("delta_targets", "target_regressors", "top_k"):
+        if extra_attr in bundle and hasattr(inst, extra_attr):
+            setattr(inst, extra_attr, bundle[extra_attr])
 
     return {
         "registry_key": registry_key,
-        "family": str(champion_meta.get("family", family)),
+        "family": str(champion_meta.get("family", resolved_family)),
         "dataset_variant": str(
             champion_meta.get("dataset_variant", inst.dataset_variant)
         ),
@@ -95,9 +116,12 @@ def _load_inference_frames(
     import polars as pl
 
     proc_dir = resolve_processed_dir(cfg, root=base_root)
-    infer_file = proc_dir / (
-        "inference_raw.parquet" if variant == "tab_raw" else "inference_scaled.parquet"
-    )
+    infer_map = {
+        "tab_raw": "inference_raw.parquet",
+        "tab_scaled": "inference_scaled.parquet",
+        "series": "inference_series.parquet",
+    }
+    infer_file = proc_dir / infer_map.get(variant, "inference_scaled.parquet")
     infer_raw_file = proc_dir / "inference_raw.parquet"
     if split in ("live", "test") and infer_file.is_file():
         df = pl.read_parquet(infer_file)
@@ -128,7 +152,7 @@ def _load_inference_frames(
 
 def predict_latest(
     cfg: dict[str, Any] | Path | None = None,
-    family: str = "baseline",
+    family: str = "auto",
     root: Path | None = None,
     split: str = "test",
     horizon_steps: int = 24,

@@ -349,8 +349,10 @@ def run_p4(
     if live_ready.height > 0:
         infer_raw = live_ready.select(["time", *feature_cols])
         infer_scaled = apply_standard_scaler(infer_raw, feature_scaler)
+        infer_series = build_series_variant(live_ready)
         infer_raw.write_parquet(proc_dir / "inference_raw.parquet")
         infer_scaled.write_parquet(proc_dir / "inference_scaled.parquet")
+        infer_series.write_parquet(proc_dir / "inference_series.parquet")
 
     window = int(cfg["time"]["seq_window_hours"])
     tab_cols = ["time", *feature_cols, *TARGET_COLS, "wind_recency_weight"]

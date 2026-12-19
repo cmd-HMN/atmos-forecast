@@ -58,7 +58,7 @@ def get_persistence_baseline(
 
 def load_champion_model(
     config_path: Path | dict[str, Any] | None = None,
-    family: str = "baseline",
+    family: str = "auto",
     root: Path | None = None,
 ) -> dict[str, Any]:
     return dict(
@@ -72,7 +72,7 @@ def load_champion_model(
 
 def predict_24h_forecast(
     config_path: Path | dict[str, Any] | None = None,
-    family: str = "baseline",
+    family: str = "auto",
     root: Path | None = None,
     split: str = "test",
 ) -> dict[str, Any]:

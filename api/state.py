@@ -9,6 +9,7 @@ from typing import Any
 
 from atmos import data as atmos_data
 from atmos import load_yaml_config
+from atmos import model as atmos_model
 from common.config import PROJECT_ROOT
 from common.exceptions import PipelineError
 from data.core.exceptions import DataFetchError, DataValidationError
@@ -21,6 +22,9 @@ from tools.common import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+MODEL_FAMILIES = ("baseline", "statistical", "deep")
 
 
 def _read_json_safe(path: Path) -> Any:
@@ -100,14 +104,27 @@ class ApiState:
             remote_root = str(
                 cfg.get("models", {}).get("remote_root", "Resources/models")
             )
-            pulled_models = len(
-                atmos_data.pull_dataset(
-                    subdirs=["baseline"],
-                    local_dir=self.models_dir,
-                    remote_root=remote_root,
-                    use_rich=False,
-                )
-            )
+            for subdir in ("baseline", "statistical", "explain"):
+                try:
+                    pulled_models += len(
+                        atmos_data.pull_dataset(
+                            subdirs=[subdir],
+                            local_dir=self.models_dir,
+                            remote_root=remote_root,
+                            use_rich=False,
+                        )
+                    )
+                except (
+                    RuntimeError,
+                    ValueError,
+                    OSError,
+                    PipelineError,
+                    DataValidationError,
+                    DataFetchError,
+                ) as sub_exc:
+                    logger.warning(
+                        "Bootstrap pull skipped for models/%s: %s", subdir, sub_exc
+                    )
         except (
             RuntimeError,
             ValueError,
@@ -123,16 +140,58 @@ class ApiState:
             "pulled_model_files": pulled_models,
         }
 
-    def champion_info(self) -> dict[str, Any] | None:
-        return _read_json_safe(self.models_dir / "baseline" / "champion.json")
+    def champion_info(self, family: str = "auto") -> dict[str, Any] | None:
+        if family != "auto":
+            return _read_json_safe(self.models_dir / family / "champion.json")
+        best: dict[str, Any] | None = None
+        best_gain = float("-inf")
+        for fam in MODEL_FAMILIES:
+            info = _read_json_safe(self.models_dir / fam / "champion.json")
+            if info is None:
+                continue
+            gain = float(
+                info.get(
+                    "val_rmse_gain_pct",
+                    info.get("mean_rmse_gain_pct", float("-inf")),
+                )
+            )
+            if gain > best_gain:
+                best_gain = gain
+                best = info
+        return best
+
+    def models_payload(self) -> dict[str, Any]:
+        families: dict[str, Any] = {}
+        for fam in MODEL_FAMILIES:
+            fam_dir = self.models_dir / fam
+            champ = _read_json_safe(fam_dir / "champion.json")
+            lb = _read_json_safe(fam_dir / "leaderboard.json")
+            if champ is not None or lb is not None:
+                families[fam] = {
+                    "champion": champ,
+                    "leaderboard": lb,
+                }
+        best = self.champion_info("auto") or {}
+        return {
+            "active_family": best.get("family", "baseline"),
+            "active_champion": best.get("registry_key"),
+            "available_families": sorted(families.keys()),
+            "families": families,
+        }
 
     def health_payload(self) -> dict[str, Any]:
-        champ = self.champion_info() or {}
+        champ = self.champion_info("auto") or {}
+        family_champions = {
+            fam: info.get("registry_key")
+            for fam in MODEL_FAMILIES
+            if (info := self.champion_info(fam)) is not None
+        }
         return {
             "status": "ok",
             "time_utc": datetime.now(UTC).isoformat(),
             "champion": champ.get("registry_key"),
             "champion_gain_pct": champ.get("mean_rmse_gain_pct"),
+            "families": family_champions,
             "job": {
                 "running": self.running_job is not None,
                 "current_job": self.running_job,
@@ -143,7 +202,29 @@ class ApiState:
             },
         }
 
-    def forecast_payload(self, limit: int = 216) -> dict[str, Any]:
+    def forecast_payload(
+        self, limit: int = 216, family: str | None = None
+    ) -> dict[str, Any]:
+        if family is not None and family != "baseline":
+            res = atmos_model.predict_latest(family=family, root=self.root)
+            hourly = [
+                {
+                    "issue_time_utc": item.get("issue_time_utc"),
+                    "forecast_time_utc": item.get("forecast_time_utc"),
+                    "model_key": res.get("registry_key"),
+                    "predictions": dict(item.get("predictions", {})),
+                }
+                for item in list(res.get("hourly", []))
+            ]
+            latest = hourly[-1] if hourly else None
+            return {
+                "family": family,
+                "champion": self.champion_info(family),
+                "count": len(hourly),
+                "latest": latest,
+                "hourly": hourly,
+            }
+
         rows = get_latest_forecasts(limit=limit, base_dir=self.ledger_dir)
         by_time: dict[str, dict[str, Any]] = {}
         for row in rows:
@@ -163,7 +244,8 @@ class ApiState:
         hourly = [by_time[k] for k in sorted(by_time.keys())[-24:]]
         latest = hourly[-1] if hourly else None
         return {
-            "champion": self.champion_info(),
+            "family": "baseline",
+            "champion": self.champion_info("baseline"),
             "count": len(hourly),
             "latest": latest,
             "hourly": hourly,

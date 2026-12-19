@@ -97,6 +97,16 @@ def _seed_workspace(root: Path) -> None:
         ),
         encoding="utf-8",
     )
+    (root / "models" / "statistical").mkdir(parents=True, exist_ok=True)
+    (root / "models" / "statistical" / "champion.json").write_text(
+        json.dumps(
+            {
+                "registry_key": "fourier_ols_v1_series",
+                "mean_rmse_gain_pct": 12.63,
+            }
+        ),
+        encoding="utf-8",
+    )
     (root / "models" / "explain").mkdir(parents=True, exist_ok=True)
     (root / "models" / "explain" / "shap_linear_v4_tab_scaled.json").write_text(
         json.dumps({"model_key": "linear_v4_tab_scaled", "targets": {}}),
@@ -116,6 +126,11 @@ def test_read_endpoints_serve_seeded_data(tmp_path: Path) -> None:
     health = client.get("/api/health")
     assert health.status_code == 200
     assert health.json()["champion"] == "linear_v4_tab_scaled"
+    assert health.json()["families"]["statistical"] == "fourier_ols_v1_series"
+
+    models_res = client.get("/api/models")
+    assert models_res.status_code == 200
+    assert set(models_res.json()["available_families"]) == {"baseline", "statistical"}
 
     fc = client.get("/api/forecast")
     assert fc.status_code == 200

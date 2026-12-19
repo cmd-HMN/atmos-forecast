@@ -85,7 +85,7 @@ def _execute_pipeline(
         else:
             logger.warning("Preprocess step skipped during %s trigger: %s", trigger, exc)
 
-    state = atmos_agents.run_agents(
+    atmos_agents.run_agents(
         trigger=trigger,
         root=api_state.root,
         ledger_dir=api_state.ledger_dir,
@@ -97,7 +97,7 @@ def _execute_pipeline(
         use_rich=False,
     )
 
-    if state.get("report_path") or trigger == "daily":
+    if trigger == "daily":
         try:
             sync_reports_to_github(api_state.reports_dir)
         except (OSError, ValueError, RuntimeError) as exc:

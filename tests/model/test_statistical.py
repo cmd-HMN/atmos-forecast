@@ -12,6 +12,7 @@ from common.config import PROJECT_ROOT, load_yaml_config
 from model.core.data import KPI_TARGETS
 from model.registry import ModelRegistry
 from model.statistical.fourier_ols import FourierOLSModel
+from model.statistical.fourier_ridge import FourierRidgeDeltaModel
 from model.statistical.prophet_model import _to_prophet_frame
 
 
@@ -64,6 +65,8 @@ def test_statistical_models_registered() -> None:
     keys = ModelRegistry.list_keys(family="statistical")
     assert "fourier_ols_v1_series" in keys
     assert "prophet_v1_series" in keys
+    assert "fourier_ridge_v2_tab_scaled" in keys
+    assert "prophet_exog_v2_tab_scaled" in keys
 
 
 def test_fourier_ols_fit_predict_save_and_sanity(tmp_path: Path) -> None:
@@ -94,3 +97,50 @@ def test_prophet_frame_shifts_horizon_by_24h() -> None:
     pdf = _to_prophet_frame(df, ["aqi", "temp"], target="y_aqi", horizon_hours=24)
     assert list(pdf.columns) == ["aqi", "temp", "y", "ds"]
     assert str(pdf["ds"].iloc[0]) == "2026-01-02 00:00:00"
+
+
+def test_fourier_ridge_delta_fit_predict_save_and_sanity(tmp_path: Path) -> None:
+    cfg = load_yaml_config(PROJECT_ROOT / "sample.config.yaml")
+    train_df = _synthetic_series(n=400, seed=11).with_columns(
+        (pl.col("y_aqi") - pl.col("aqi")).alias("yd_aqi"),
+        (pl.col("y_temp") - pl.col("temp")).alias("yd_temp"),
+        pl.lit(1.0).alias("wind_recency_weight"),
+    )
+    val_df = _synthetic_series(n=60, seed=12).with_columns(
+        (pl.col("y_aqi") - pl.col("aqi")).alias("yd_aqi"),
+        (pl.col("y_temp") - pl.col("temp")).alias("yd_temp"),
+        pl.lit(1.0).alias("wind_recency_weight"),
+    )
+    test_df = _synthetic_series(n=60, seed=13).with_columns(
+        (pl.col("y_aqi") - pl.col("aqi")).alias("yd_aqi"),
+        (pl.col("y_temp") - pl.col("temp")).alias("yd_temp"),
+        pl.lit(1.0).alias("wind_recency_weight"),
+    )
+    fcols = [
+        "aqi",
+        "pm25",
+        "temp",
+        "humidity",
+        "pressure",
+        "wind_speed",
+        "wind_u",
+        "wind_v",
+        "rain_mm",
+        "cloud_cover",
+        "uv_index",
+    ]
+    inst = FourierRidgeDeltaModel()
+    inst.fit(train_df, val_df, fcols, cfg, raw_train_df=train_df, raw_val_df=val_df)
+    preds = inst.predict(test_df, fcols, cfg, raw_df=test_df)
+    for tgt in KPI_TARGETS:
+        assert tgt in preds
+        assert len(preds[tgt]) == test_df.height
+    saved = inst.save(tmp_path / "models")
+    sanity = inst.run_sanity_tests(
+        test_df, fcols, cfg, saved_path=saved, raw_test_df=test_df
+    )
+    assert sanity == {
+        "finite_predictions": True,
+        "physical_bounds": True,
+        "pickle_reload_parity": True,
+    }
