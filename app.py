@@ -9,7 +9,16 @@ import uvicorn
 from api.app import app as fastapi_app
 
 
+def _optional_gpu_decorator() -> Any:
+    try:
+        spaces: Any = importlib.import_module("spaces")
+        return spaces.GPU
+    except ImportError:
+        return lambda fn: fn
+
+
 def build_hf_app() -> Any:
+    os.environ["GRADIO_SSR_MODE"] = "false"
     try:
         gr: Any = importlib.import_module("gradio")
     except ImportError:
@@ -20,6 +29,12 @@ def build_hf_app() -> Any:
         for route in fastapi_app.router.routes
         if getattr(route, "path", None) != "/"
     ]
+
+    gpu_dec = _optional_gpu_decorator()
+
+    @gpu_dec
+    def check_runtime() -> str:
+        return "AgentWeather (atmos) API is running."
 
     with gr.Blocks(title="AgentWeather (atmos) API") as demo:
         gr.Markdown(
@@ -34,13 +49,20 @@ def build_hf_app() -> Any:
             "- **Drift & Failure Log:** `/api/drift`\n"
             "- **EDA & SHAP/LIME Insights:** `/api/insights`\n"
         )
-    return gr.mount_gradio_app(fastapi_app, demo, path="/")
+        status_btn = gr.Button("Check Runtime Status")
+        status_out = gr.Textbox(label="Status", interactive=False)
+        status_btn.click(fn=check_runtime, inputs=[], outputs=[status_out])
+
+    return gr.mount_gradio_app(fastapi_app, demo, path="/", ssr_mode=False)
+
+
+app = build_hf_app()
 
 
 def main() -> None:
     port = int(os.getenv("PORT", "7860"))
     host = os.getenv("HOST", "0.0.0.0")
-    uvicorn.run(build_hf_app(), host=host, port=port)
+    uvicorn.run(app, host=host, port=port)
 
 
 if __name__ == "__main__":

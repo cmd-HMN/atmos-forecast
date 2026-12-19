@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -30,9 +31,14 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.api_state = api_state
+        bootstrap_task: asyncio.Task[None] | None = None
         if bootstrap:
-            api_state.bootstrap_from_store()
+            bootstrap_task = asyncio.create_task(
+                asyncio.to_thread(api_state.bootstrap_from_store)
+            )
         yield
+        if bootstrap_task is not None and not bootstrap_task.done():
+            bootstrap_task.cancel()
 
     app = FastAPI(
         title="AgentWeather (atmos) API",
