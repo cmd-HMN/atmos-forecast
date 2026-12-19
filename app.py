@@ -15,6 +15,12 @@ def build_hf_app() -> Any:
     except ImportError:
         return fastapi_app
 
+    fastapi_app.router.routes = [
+        route
+        for route in fastapi_app.router.routes
+        if getattr(route, "path", None) != "/"
+    ]
+
     with gr.Blocks(title="AgentWeather (atmos) API") as demo:
         gr.Markdown(
             "# AgentWeather (atmos) API\n\n"
@@ -28,7 +34,7 @@ def build_hf_app() -> Any:
             "- **Drift & Failure Log:** `/api/drift`\n"
             "- **EDA & SHAP/LIME Insights:** `/api/insights`\n"
         )
-    return gr.mount_gradio_app(fastapi_app, demo, path="/ui")
+    return gr.mount_gradio_app(fastapi_app, demo, path="/")
 
 
 def main() -> None:
