@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 
 from api.auth import verify_cron_key
+from api.github_sync import sync_reports_to_github
 from api.state import ApiState
 from atmos import agents as atmos_agents
 from atmos import data as atmos_data
@@ -84,7 +85,7 @@ def _execute_pipeline(
         else:
             logger.warning("Preprocess step skipped during %s trigger: %s", trigger, exc)
 
-    atmos_agents.run_agents(
+    state = atmos_agents.run_agents(
         trigger=trigger,
         root=api_state.root,
         ledger_dir=api_state.ledger_dir,
@@ -95,6 +96,12 @@ def _execute_pipeline(
         use_llm=True,
         use_rich=False,
     )
+
+    if state.get("report_path") or trigger == "daily":
+        try:
+            sync_reports_to_github(api_state.reports_dir)
+        except (OSError, ValueError, RuntimeError) as exc:
+            logger.warning("GitHub report sync failed after %s trigger: %s", trigger, exc)
 
 
 async def _run_guarded_job(

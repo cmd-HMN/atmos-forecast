@@ -177,3 +177,55 @@ def test_trigger_endpoints_auth_and_background_execution(
     assert r2.status_code == 202
     assert r2.json()["retrain_on_drift"] is True
     assert called == [("hourly", False), ("daily", True)]
+
+
+def test_sync_reports_to_github(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api.github_sync import sync_reports_to_github
+
+    reports_dir = tmp_path / "reports"
+    reports_dir.mkdir()
+    (reports_dir / "README.md").write_text("# Daily Report\n", encoding="utf-8")
+    (reports_dir / "latest_forecast.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    assert sync_reports_to_github(reports_dir) is False
+
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test_token")
+    calls: list[tuple[str, str]] = []
+
+    class _FakeResp:
+        def __init__(self, payload: dict[str, object]) -> None:
+            self._payload = payload
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, object]:
+            return self._payload
+
+    def _fake_get(url: str, **_kwargs: object) -> _FakeResp:
+        calls.append(("GET", url))
+        if "/git/ref/" in url:
+            return _FakeResp({"object": {"sha": "head123"}})
+        return _FakeResp({"tree": {"sha": "tree123"}})
+
+    def _fake_post(url: str, **_kwargs: object) -> _FakeResp:
+        calls.append(("POST", url))
+        if "/git/blobs" in url:
+            return _FakeResp({"sha": "blob123"})
+        if "/git/trees" in url:
+            return _FakeResp({"sha": "newtree123"})
+        return _FakeResp({"sha": "newcommit123"})
+
+    def _fake_patch(url: str, **_kwargs: object) -> _FakeResp:
+        calls.append(("PATCH", url))
+        return _FakeResp({"object": {"sha": "newcommit123"}})
+
+    monkeypatch.setattr("api.github_sync.requests.get", _fake_get)
+    monkeypatch.setattr("api.github_sync.requests.post", _fake_post)
+    monkeypatch.setattr("api.github_sync.requests.patch", _fake_patch)
+
+    assert sync_reports_to_github(reports_dir) is True
+    assert [m for m, _ in calls] == ["GET", "GET", "POST", "POST", "POST", "POST", "PATCH"]

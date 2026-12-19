@@ -2,11 +2,11 @@
 
 # AgentWeather FastAPI Backend (HuggingFace Spaces)
 
-Containerized FastAPI service powering the external React/Next.js dashboard and `cron-job.org` ping triggers, with LangGraph drift-gated retraining and Hopsworks cache fallback.
+Gradio + FastAPI service on HuggingFace Spaces powering the external React/Next.js dashboard and `cron-job.org` ping triggers, with LangGraph drift-gated retraining, Hopsworks cache sync, and automatic GitHub report publishing.
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.163+-009688?logo=fastapi&logoColor=white)
-![Docker](https://img.shields.io/badge/deploy-HF%20Spaces%20Docker-FFD21E)
+![HuggingFace](https://img.shields.io/badge/deploy-HF%20Spaces%20Gradio%20%2B%20FastAPI-FFD21E)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 </div>
@@ -42,13 +42,21 @@ Contents
 
 | Endpoint | Behavior |
 | --- | --- |
-| `POST /api/trigger/hourly` | Returns `202 Accepted` immediately; runs live fetch, preprocess, and hourly LangGraph agents in background |
-| `POST /api/trigger/daily` | Returns `202 Accepted` immediately; runs daily report + LangGraph Drift Agent (retrains only when model drift crosses threshold) |
+| `POST /api/trigger/hourly` | Returns `202 Accepted` immediately; runs live fetch (pushed to Hopsworks), causal gap-bridged preprocess, and hourly LangGraph agents in background. Syncs `reports/README.md` + `reports/latest_forecast.png` to GitHub if a hazard alert triggers a new briefing. |
+| `POST /api/trigger/daily` | Returns `202 Accepted` immediately; runs full daily LangGraph pipeline (retrains only when model drift crosses threshold) and commits fresh `reports/README.md` + `reports/latest_forecast.png` to GitHub `main` (`[skip ci]`). |
+
+## GitHub Report Sync & Status Monitoring
+
+- **Automatic report publishing (`api/github_sync.py`):** When `GITHUB_TOKEN` is set in HF Space Secrets, every generated daily or alert briefing (`reports/README.md` + `reports/latest_forecast.png`) is committed atomically to `cmd-HMN/atmos-forecast` (`main`) with `[skip ci]` so it does not re-trigger `deploy_hf.yml`.
+- **How to check completion:**
+  - `GET /api/health` reports `running_job`, `last_job`, `last_status`, and `last_run_utc`.
+  - `GET /api/report` returns the latest briefing markdown and `latest_record.time_utc`.
+  - GitHub `main` shows a fresh `docs(report): update daily weather report [skip ci]` commit immediately after the daily HF run completes.
 
 ## Environment Secrets & Variables
 
-- **Secrets:** `HOPS`, `GROQ_API_KEY`, `CRON_SECRET`, `OMT` *(optional)*
-- **Variables:** `GROQ_MODEL=openai/gpt-oss-20b`, `ALLOWED_ORIGINS=https://hafiz-muhammad-noor.site,http://localhost:3000`
+- **Secrets:** `HOPS`, `GROQ_API_KEY`, `CRON_SECRET`, `GITHUB_TOKEN` *(optional, fine-grained PAT with `Contents: Read and write` for auto-syncing `reports/`)*, `OMT` *(optional)*
+- **Variables:** `GROQ_MODEL=openai/gpt-oss-20b`, `ALLOWED_ORIGINS=https://hafiz-muhammad-noor.site,http://localhost:3000`, `GITHUB_REPO=cmd-HMN/atmos-forecast`, `GITHUB_BRANCH=main`
 
 ## Local Run
 
