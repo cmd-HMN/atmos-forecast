@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import importlib.util
 import logging
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -39,6 +41,18 @@ def run_split_drift_audit(
 
 
 RETRAIN_FAMILIES: tuple[str, ...] = ("baseline", "statistical")
+DEEP_RETRAIN_KEYS: list[str] = ["deep_ensemble_v6_seq"]
+
+
+def deep_available() -> bool:
+    return importlib.util.find_spec("torch") is not None
+
+
+def _deep_retrain_enabled() -> bool:
+    flag = os.getenv("ATMOS_RETRAIN_DEEP", "").strip().lower()
+    if flag in ("0", "false", "no", "off"):
+        return False
+    return deep_available()
 
 
 def trigger_extra_training(
@@ -78,6 +92,30 @@ def trigger_extra_training(
         )
         families[fam] = res
         champ = res.get("champion") or {}
+        gain = float(
+            champ.get(
+                "val_rmse_gain_pct",
+                champ.get("mean_rmse_gain_pct", float("-inf")),
+            )
+        )
+        if gain > best_gain:
+            best_gain = gain
+            best_champ = champ
+
+    if _deep_retrain_enabled():
+        deep_res = dict(
+            atmos_model.run_models(
+                family="deep",
+                model_keys=DEEP_RETRAIN_KEYS,
+                config_path=config_path,
+                push=push,
+                skip_plots=True,
+                write_readme=False,
+                use_rich=use_rich,
+            )
+        )
+        families["deep"] = deep_res
+        champ = deep_res.get("champion") or {}
         gain = float(
             champ.get(
                 "val_rmse_gain_pct",

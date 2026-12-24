@@ -31,22 +31,22 @@ jobs:
       - name: Prepare config and pull dataset & models from Hopsworks
         run: |
           cp sample.config.yaml config.yaml
-          uv run --no-dev python -m data pull --subdir raw --subdir live
-          uv run --no-dev python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline', 'statistical'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
+          uv run --no-dev --extra deep python -m data pull --subdir raw --subdir live
+          uv run --no-dev --extra deep python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline', 'statistical', 'deep'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
 
       - name: Refresh processed features
         run: |
-          uv run --no-dev atmos preprocess --stage all --skip-plots --no-readme --norich
+          uv run --no-dev --extra deep atmos preprocess --stage all --skip-plots --no-readme --norich
 
       - name: Bootstrap champion if missing in Hopsworks
         run: |
           if [ ! -f models/baseline/champion.json ]; then
-            uv run --no-dev atmos model --skip-plots --no-readme --push --norich
+            uv run --no-dev --extra deep atmos model --skip-plots --no-readme --push --norich
           fi
 
       - name: Run daily LangGraph agents (report + drift-gated retrain)
         run: |
-          uv run --no-dev atmos agents --trigger daily --pull-ledger --push --retrain-on-drift --norich
+          uv run --no-dev --extra deep atmos agents --trigger daily --pull-ledger --push --retrain-on-drift --norich
 
       - name: Publish daily report to job summary
         if: always()

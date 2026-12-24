@@ -13,6 +13,7 @@ from atmos import model as atmos_model
 from common.config import PROJECT_ROOT
 from common.exceptions import PipelineError
 from data.core.exceptions import DataFetchError, DataValidationError
+from model.registry.inference import deep_available
 from tools.common import (
     get_active_alerts,
     get_failed_agent_calls,
@@ -104,7 +105,7 @@ class ApiState:
             remote_root = str(
                 cfg.get("models", {}).get("remote_root", "Resources/models")
             )
-            for subdir in ("baseline", "statistical", "explain"):
+            for subdir in ("baseline", "statistical", "deep", "explain"):
                 try:
                     pulled_models += len(
                         atmos_data.pull_dataset(
@@ -146,6 +147,8 @@ class ApiState:
         best: dict[str, Any] | None = None
         best_gain = float("-inf")
         for fam in MODEL_FAMILIES:
+            if fam == "deep" and not deep_available():
+                continue
             info = _read_json_safe(self.models_dir / fam / "champion.json")
             if info is None:
                 continue
