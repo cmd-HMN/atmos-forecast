@@ -331,8 +331,10 @@ def assert_hourly_continuity(
 def assert_parity(
     raw: pl.DataFrame, live: pl.DataFrame, required_units: dict[str, str]
 ) -> None:
+    # Live is an append-only observation log that may contain old sparse rows
+    # from before the archive cutoff. Only the archive and the merged frame
+    # need strict hourly continuity; live parity checks schema/dtypes/units.
     assert_hourly_continuity(raw, "Archive frame")
-    assert_hourly_continuity(live, "Live frame")
     if raw.columns != live.columns:
         raise ParityError(
             f"Column order mismatch between archive and live: {raw.columns} vs {live.columns}"
