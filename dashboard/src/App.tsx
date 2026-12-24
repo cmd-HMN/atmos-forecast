@@ -224,10 +224,46 @@ export default function App() {
     snapshot.health?.champion ??
     null;
 
+  const lastPointerMoveRef = useRef(0);
+  const lastMetricChangeRef = useRef(Date.now());
+  const userPickedMetricRef = useRef(false);
+
+  useEffect(() => {
+    const handlePointerMove = () => {
+      lastPointerMoveRef.current = Date.now();
+    };
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    return () => window.removeEventListener("pointermove", handlePointerMove);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (userPickedMetricRef.current) return;
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastPointerMoveRef.current < 2500) return;
+      if (now - lastMetricChangeRef.current < 5000) return;
+      lastMetricChangeRef.current = now;
+      setSelectedMetric((current) => {
+        const index = METRIC_IDS.indexOf(current);
+        return METRIC_IDS[(index + 1) % METRIC_IDS.length];
+      });
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const cycleMetric = (direction: -1 | 1) => {
     const index = METRIC_IDS.indexOf(selectedMetric);
     const next = (index + direction + METRIC_IDS.length) % METRIC_IDS.length;
+    userPickedMetricRef.current = true;
+    lastMetricChangeRef.current = Date.now();
     setSelectedMetric(METRIC_IDS[next]);
+  };
+
+  const handleSelectMetric = (metric: MetricId) => {
+    userPickedMetricRef.current = true;
+    lastMetricChangeRef.current = Date.now();
+    setSelectedMetric(metric);
   };
 
   const handleTabKeyDown = (
@@ -428,7 +464,7 @@ export default function App() {
               familyLoading={familyLoading}
               familyError={familyError}
               selectedMetric={selectedMetric}
-              onSelectMetric={setSelectedMetric}
+              onSelectMetric={handleSelectMetric}
               tempUnit={tempUnit}
               loading={initialLoading}
             />

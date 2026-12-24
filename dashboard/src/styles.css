@@ -94,7 +94,8 @@ a:focus-visible,
 /* ------------------------------------------------------------------ */
 
 .app-shell {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
   background: #0b1220;
@@ -103,14 +104,24 @@ a:focus-visible,
 .sidebar {
   position: sticky;
   top: 0;
+  height: 100vh;
   max-height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 24px 22px 0;
+  background: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 48%, #e2e8f0 100%);
+  border-right: 1px solid var(--border);
+}
+
+.sidebar__scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 24px 22px 0;
-  background: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 48%, #e2e8f0 100%);
-  border-right: 1px solid var(--border);
 }
 
 .sidebar__top {
@@ -556,7 +567,8 @@ a:focus-visible,
 }
 
 .skyline {
-  margin-top: auto;
+  flex: 0 0 auto;
+  margin-top: 0;
   margin-left: -22px;
   margin-right: -22px;
   padding-top: 4px;
@@ -725,9 +737,12 @@ a:focus-visible,
   gap: 18px;
   padding: 28px 32px 44px;
   background: var(--canvas);
-  border-top-left-radius: 28px;
-  border-bottom-left-radius: 28px;
-  margin: 10px 0;
+  border-radius: 28px;
+  margin: 10px 10px 10px 0;
+  height: calc(100vh - 20px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
 }
 
 .topbar {
@@ -2076,16 +2091,24 @@ a:focus-visible,
 
 @media (max-width: 960px) {
   .app-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
     grid-template-columns: minmax(0, 1fr);
   }
 
   .sidebar {
     position: static;
+    height: auto;
     max-height: none;
     overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--border);
     padding: 20px 20px 0;
+  }
+
+  .sidebar__scroll {
+    overflow: visible;
   }
 
   .sidebar__status {
@@ -2101,6 +2124,8 @@ a:focus-visible,
     margin: 0;
     border-radius: 0;
     padding: 22px 20px 36px;
+    height: auto;
+    overflow: visible;
   }
 }
 

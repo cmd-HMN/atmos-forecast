@@ -228,6 +228,7 @@ export function Sidebar({
 
   return (
     <aside className="sidebar" aria-label="Forecast and system status">
+      <div className="sidebar__scroll">
       <div className="sidebar__top">
         <div className="unit-toggle" role="group" aria-label="Temperature unit">
           <button
@@ -423,9 +424,10 @@ export function Sidebar({
           </div>
         </section>
       </div>
+      </div>
 
       <div className="skyline" aria-hidden="true">
-        <svg viewBox="0 0 320 270" preserveAspectRatio="xMidYMax meet">
+        <svg viewBox="0 0 320 300" preserveAspectRatio="xMidYMax meet">
           <defs>
             <pattern
               id="aw-sky-windows"
@@ -474,20 +476,20 @@ export function Sidebar({
             </pattern>
           </defs>
 
-          <g transform="translate(-30 0) scale(1.4)">
-          <circle cx="205" cy="78" r="40" fill="#cbd5e1" opacity="0.28" />
+          <g transform="translate(-40 0) scale(1.55)">
+          <circle cx="190" cy="78" r="40" fill="#cbd5e1" opacity="0.28" />
 
           {/* back skyline */}
-          <rect x="0" y="134" width="44" height="56" fill="#334155" />
-          <rect x="26" y="118" width="22" height="72" fill="#475569" />
-          <rect x="26" y="118" width="22" height="72" fill="url(#aw-sky-bars)" />
-          <rect x="206" y="110" width="26" height="80" fill="#475569" />
-          <rect x="206" y="110" width="26" height="80" fill="url(#aw-sky-bars)" />
-          <rect x="230" y="124" width="34" height="66" fill="#334155" />
-          <rect x="230" y="124" width="34" height="66" fill="url(#aw-sky-windows)" />
+          <rect x="0" y="128" width="44" height="62" fill="#334155" />
+          <rect x="26" y="98" width="22" height="92" fill="#475569" />
+          <rect x="26" y="98" width="22" height="92" fill="url(#aw-sky-bars)" />
+          <rect x="206" y="116" width="26" height="74" fill="#475569" />
+          <rect x="206" y="116" width="26" height="74" fill="url(#aw-sky-bars)" />
+          <rect x="230" y="132" width="34" height="58" fill="#334155" />
+          <rect x="230" y="132" width="34" height="58" fill="url(#aw-sky-windows)" />
 
           {/* tall art-deco tower */}
-          <rect x="72" y="4" width="3" height="28" fill="#94a3b8" />
+          <rect x="72" y="0" width="3" height="32" fill="#94a3b8" />
           <rect x="68" y="30" width="12" height="12" fill="#94a3b8" />
           <rect x="63" y="42" width="22" height="14" fill="#94a3b8" />
           <polygon points="57,56 85,56 91,72 57,72" fill="#94a3b8" />
@@ -504,30 +506,30 @@ export function Sidebar({
           <rect x="62" y="60" width="24" height="2" fill="#475569" opacity="0.5" />
 
           {/* mid-rise with sloped roof and banded windows */}
-          <polygon points="101,128 118,114 160,114 160,128" fill="#cbd5e1" opacity="0.6" />
-          <rect x="101" y="128" width="59" height="54" fill="#cbd5e1" opacity="0.82" />
-          <rect x="101" y="128" width="59" height="54" fill="url(#aw-sky-stripes)" />
-          <rect x="101" y="128" width="11" height="54" fill="#64748b" />
-          <rect x="126" y="114" width="3" height="14" fill="#64748b" />
-          <rect x="142" y="114" width="3" height="14" fill="#64748b" />
-          <rect x="160" y="120" width="18" height="62" fill="#64748b" />
-          <rect x="160" y="120" width="18" height="62" fill="url(#aw-sky-bars)" />
+          <polygon points="101,120 118,108 160,108 160,120" fill="#cbd5e1" opacity="0.6" />
+          <rect x="101" y="120" width="59" height="62" fill="#cbd5e1" opacity="0.82" />
+          <rect x="101" y="120" width="59" height="62" fill="url(#aw-sky-stripes)" />
+          <rect x="101" y="120" width="11" height="62" fill="#64748b" />
+          <rect x="126" y="108" width="3" height="12" fill="#64748b" />
+          <rect x="142" y="108" width="3" height="12" fill="#64748b" />
+          <rect x="160" y="96" width="18" height="86" fill="#64748b" />
+          <rect x="160" y="96" width="18" height="86" fill="url(#aw-sky-bars)" />
 
           {/* right blocks */}
-          <polygon points="180,128 192,118 208,118 208,128" fill="#94a3b8" />
-          <rect x="180" y="128" width="28" height="54" fill="#94a3b8" />
-          <rect x="180" y="128" width="28" height="54" fill="url(#aw-sky-windows)" />
+          <polygon points="180,96 192,84 208,84 208,96" fill="#94a3b8" />
+          <rect x="180" y="96" width="28" height="86" fill="#94a3b8" />
+          <rect x="180" y="96" width="28" height="86" fill="url(#aw-sky-windows)" />
           <rect x="208" y="140" width="26" height="42" fill="#64748b" />
           <rect x="208" y="140" width="26" height="42" fill="url(#aw-sky-windows)" />
-          <rect x="234" y="152" width="32" height="30" fill="#475569" />
-          <rect x="234" y="152" width="32" height="30" fill="url(#aw-sky-bars)" />
+          <rect x="234" y="158" width="32" height="24" fill="#475569" />
+          <rect x="234" y="158" width="32" height="24" fill="url(#aw-sky-bars)" />
 
           {/* foreground base */}
-          <rect x="0" y="160" width="58" height="30" fill="#475569" />
-          <rect x="0" y="160" width="58" height="30" fill="url(#aw-sky-windows)" />
-          <rect x="58" y="176" width="88" height="14" fill="#1e293b" opacity="0.45" />
-          <rect x="252" y="168" width="68" height="22" fill="#334155" />
-          <rect x="252" y="168" width="68" height="22" fill="url(#aw-sky-bars)" />
+          <rect x="0" y="156" width="58" height="34" fill="#475569" />
+          <rect x="0" y="156" width="58" height="34" fill="url(#aw-sky-windows)" />
+          <rect x="58" y="174" width="88" height="16" fill="#1e293b" opacity="0.45" />
+          <rect x="252" y="160" width="68" height="30" fill="#334155" />
+          <rect x="252" y="160" width="68" height="30" fill="url(#aw-sky-bars)" />
           <rect x="0" y="184" width="320" height="6" fill="#0f172a" opacity="0.55" />
           </g>
         </svg>
