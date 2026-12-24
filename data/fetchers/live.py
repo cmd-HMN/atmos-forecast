@@ -11,7 +11,7 @@ from common.eta import ETATracker
 from common.logging import log_exception
 from data.core.config import get_api_key, load_config
 from data.core.exceptions import DataValidationError
-from data.core.http import _common_params, _get, _reverse_name
+from data.core.http import _common_params, _get, _reverse_name, resolve_location_name
 from data.scheme.schema import (
     expected_columns,
     live_fields,
@@ -101,13 +101,14 @@ def fetch_live(
     aq_base: str = "https://air-quality-api.open-meteo.com/v1",
     key: str = "",
     out_path: Path | None = None,
+    name: str | None = None,
 ) -> pd.DataFrame:
     logger.info(f"Fetching live data for ({lat}, {lon})")
     w_params, a_params = _live_params(lat, lon, tz, key)
     with ThreadPoolExecutor(max_workers=3) as ex:
         fw = ex.submit(_get, f"{api_base}/forecast", w_params)
         fa = ex.submit(_get, f"{aq_base}/air-quality", a_params)
-        fn = ex.submit(_reverse_name, lat, lon)
+        fn = ex.submit(lambda: name or _reverse_name(lat, lon))
         w_res, a_res, name = fw.result(), fa.result(), fn.result()
     _validate_live_payload(w_res, a_res)
     import pandas as pd
@@ -135,7 +136,7 @@ def live(
     try:
         with eta:
             with eta.step("Resolving location & live output path..."):
-                name = _reverse_name(u_lat, u_lon)
+                name = resolve_location_name(cfg["location"], u_lat, u_lon)
                 today = datetime.now(ZoneInfo(u_tz)).strftime("%Y-%m-%d")
                 path = get_live_path(name, date_str=today)
             with eta.step("Fetching & appending live observation..."):
@@ -147,6 +148,7 @@ def live(
                     aq_base=cfg["api"]["aq_base"],
                     key=get_api_key(),
                     out_path=path,
+                    name=name,
                 )
         logger.info(
             f"Live fetch completed in {eta.format_duration(eta.elapsed_seconds())}"

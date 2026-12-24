@@ -8,7 +8,7 @@ from urllib3.util import Retry
 
 from data.core.exceptions import DataFetchError
 
-__all__ = ["_common_params", "_get", "_reverse_name"]
+__all__ = ["_common_params", "_get", "_reverse_name", "resolve_location_name"]
 
 
 def _build_session() -> requests.Session:
@@ -102,3 +102,24 @@ def _reverse_name(lat: float, lon: float) -> str:
         return _extract_name(data.get("address", {}), data)
     except (requests.RequestException, ValueError, KeyError, TypeError):
         return "unknown"
+
+
+_COORD_TOL = 1e-4
+
+
+def resolve_location_name(
+    cfg_location: dict[str, object] | None,
+    lat: float,
+    lon: float,
+) -> str:
+    loc = cfg_location or {}
+    cfg_name = str(loc.get("name") or "").strip()
+    if cfg_name and cfg_name.lower() != "unknown":
+        try:
+            same_lat = abs(float(loc["lat"]) - float(lat)) <= _COORD_TOL  # type: ignore[arg-type]
+            same_lon = abs(float(loc["lon"]) - float(lon)) <= _COORD_TOL  # type: ignore[arg-type]
+        except (KeyError, TypeError, ValueError):
+            same_lat = same_lon = False
+        if same_lat and same_lon:
+            return cfg_name
+    return _reverse_name(lat, lon)

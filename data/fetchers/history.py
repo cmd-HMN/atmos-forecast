@@ -11,7 +11,7 @@ from common.eta import ETATracker
 from common.logging import log_exception
 from data.core.config import get_api_key, load_config, resolve_history_dates
 from data.core.exceptions import DataValidationError
-from data.core.http import _common_params, _get, _reverse_name
+from data.core.http import _common_params, _get, _reverse_name, resolve_location_name
 from data.scheme.schema import expected_columns, hist_fields, hist_rename
 from data.storage.paths import get_history_path, save_csv
 
@@ -96,13 +96,14 @@ def fetch_history(
     aq_base: str = "https://air-quality-api.open-meteo.com/v1",
     key: str = "",
     out_path: Path | None = None,
+    name: str | None = None,
 ) -> pd.DataFrame:
     logger.info(f"Fetching history ({lat}, {lon}): {start_date} to {end_date}")
     w_p, a_p = _history_params(lat, lon, tz, start_date, end_date, key)
     with ThreadPoolExecutor(max_workers=3) as ex:
         fw = ex.submit(_get, f"{api_base}/archive", w_p)
         fa = ex.submit(_get, f"{aq_base}/air-quality", a_p)
-        fn = ex.submit(_reverse_name, lat, lon)
+        fn = ex.submit(lambda: name or _reverse_name(lat, lon))
         w_res, a_res, name = fw.result(), fa.result(), fn.result()
     _validate_history_payload(w_res, a_res)
     df = _build_history_df(w_res, a_res, lat, lon, name, tz=tz)
@@ -148,7 +149,7 @@ def history(
     try:
         with eta:
             with eta.step("Resolving location & history output path..."):
-                name = _reverse_name(u_lat, u_lon)
+                name = resolve_location_name(cfg["location"], u_lat, u_lon)
                 path = get_history_path(name, f_s, f_e)
             with eta.step(f"Fetching & saving history ({f_s} to {f_e})..."):
                 df = fetch_history(
@@ -161,6 +162,7 @@ def history(
                     aq_base=cfg["api"]["aq_base"],
                     key=get_api_key(),
                     out_path=path,
+                    name=name,
                 )
         logger.info(
             f"History fetch completed in {eta.format_duration(eta.elapsed_seconds())}"
