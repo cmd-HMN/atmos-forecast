@@ -130,3 +130,5 @@ models:
   cv_splits: 5
   ridge_alpha: 100.0
   remote_root: Resources/models
+  deep:
+    device: cpu

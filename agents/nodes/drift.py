@@ -54,6 +54,7 @@ def drift_node(state: AgentState) -> dict[str, Any]:
                 config_path=cfg_path,
                 push=bool(state.get("push", False)),
                 use_rich=bool(state.get("use_rich", True)),
+                device=state.get("device"),
             )
 
     return {

@@ -50,7 +50,7 @@ jobs:
         run: |
           uv run --no-dev --extra deep python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline', 'statistical', 'deep'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
           if [ ! -f models/baseline/champion.json ]; then
-            uv run --no-dev --extra deep atmos model --skip-plots --no-readme --push --norich
+            uv run --no-dev --extra deep atmos model --skip-plots --no-readme --push --norich --cpu
           fi
 
       - name: Run hourly LangGraph agents (forecast, alert, drift)

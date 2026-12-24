@@ -43,6 +43,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="Push saved models/<family>/ artifacts to Hopsworks.",
     )
     parser.add_argument(
+        "--device",
+        type=str,
+        choices=("auto", "cpu", "cuda"),
+        default=None,
+        help="Torch device for deep models (overrides models.deep.device; default: cpu).",
+    )
+    parser.add_argument(
+        "--cpu",
+        dest="device",
+        action="store_const",
+        const="cpu",
+        help="Force deep models onto CPU (overrides models.deep.device).",
+    )
+    parser.add_argument(
         "--skip-plots",
         action="store_true",
         help="Skip rendering PNG charts into assets/model/.",
@@ -76,6 +90,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
             skip_plots=args.skip_plots,
             write_readme=not args.no_readme,
             use_rich=not args.norich,
+            device=args.device,
         )
     except KeyboardInterrupt:
         sys.stderr.write("\nInterrupted by user.\n")

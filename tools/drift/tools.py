@@ -61,6 +61,7 @@ def trigger_extra_training(
     config_path: Path | None = None,
     push: bool = True,
     use_rich: bool = False,
+    device: str | None = None,
 ) -> dict[str, Any]:
     if family != "all" or model_keys is not None:
         return dict(
@@ -72,6 +73,7 @@ def trigger_extra_training(
                 skip_plots=True,
                 write_readme=False,
                 use_rich=use_rich,
+                device=device,
             )
         )
 
@@ -88,6 +90,7 @@ def trigger_extra_training(
                 skip_plots=True,
                 write_readme=False,
                 use_rich=use_rich,
+                device=device,
             )
         )
         families[fam] = res
@@ -112,6 +115,7 @@ def trigger_extra_training(
                 skip_plots=True,
                 write_readme=False,
                 use_rich=use_rich,
+                device=device,
             )
         )
         families["deep"] = deep_res
