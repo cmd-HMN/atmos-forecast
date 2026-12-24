@@ -186,10 +186,13 @@ class ModelRunner:
         skip_plots: bool = False,
         write_readme: bool = True,
         use_rich: bool = True,
+        device: str | None = None,
     ) -> None:
         self.logger = setup_logging("model", use_rich=use_rich)
         self.root = PROJECT_ROOT
         self.cfg = load_yaml_config(config_path)
+        if device is not None:
+            self.cfg.setdefault("models", {}).setdefault("deep", {})["device"] = device
         self.assets_dir = assets_dir or (ASSETS_DIR / "model")
         self.readme_path = readme_path or (self.root / "model" / "README.md")
         self.skip_plots = skip_plots
@@ -537,12 +540,14 @@ def run_models(
     skip_plots: bool = False,
     write_readme: bool = True,
     use_rich: bool = True,
+    device: str | None = None,
 ) -> dict[str, Any]:
     runner = ModelRunner(
         config_path=config_path,
         skip_plots=skip_plots,
         write_readme=write_readme,
         use_rich=use_rich,
+        device=device,
     )
     return runner.run(
         family=family,

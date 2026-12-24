@@ -40,10 +40,13 @@ def test_retrain_all_includes_deep_when_forced(
     monkeypatch.setattr(drift_tools, "deep_available", lambda: True)
     monkeypatch.setenv("ATMOS_RETRAIN_DEEP", "1")
 
-    out = drift_tools.trigger_extra_training(family="all", push=False, use_rich=False)
+    out = drift_tools.trigger_extra_training(
+        family="all", push=False, use_rich=False, device="cpu"
+    )
 
     assert [c["family"] for c in calls] == ["baseline", "statistical", "deep"]
     assert calls[-1]["model_keys"] == drift_tools.DEEP_RETRAIN_KEYS
+    assert all(c["device"] == "cpu" for c in calls)
     assert out["champion"]["registry_key"] == "deep_champ"
 
 

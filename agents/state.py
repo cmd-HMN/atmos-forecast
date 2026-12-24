@@ -29,6 +29,7 @@ class AgentState(TypedDict, total=False):
     reports_dir: Path | None
     push: bool
     retrain_on_drift: bool
+    device: str | None
     use_llm: bool
     use_rich: bool
     write_report: bool

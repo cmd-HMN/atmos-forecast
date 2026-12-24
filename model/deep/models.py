@@ -233,6 +233,7 @@ class DeepEnsembleSeqModel(BaseSeqModel):
                 t_mean=t_mean,
                 t_std=t_std,
                 target_cols=target_cols,
+                cfg=cfg,
             )
             for m in self.models["members"]
         ]

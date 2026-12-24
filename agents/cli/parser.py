@@ -46,6 +46,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="Trigger extra model training when live drift crosses threshold.",
     )
     parser.add_argument(
+        "--device",
+        type=str,
+        choices=("auto", "cpu", "cuda"),
+        default=None,
+        help="Torch device for deep model retraining (overrides models.deep.device).",
+    )
+    parser.add_argument(
+        "--cpu",
+        dest="device",
+        action="store_const",
+        const="cpu",
+        help="Force deep model retraining onto CPU (overrides models.deep.device).",
+    )
+    parser.add_argument(
         "--norich",
         action="store_true",
         help="Disable Rich progress bar and formatted summary output.",
@@ -67,6 +81,7 @@ def cli(argv: Sequence[str] | None = None) -> None:
         push=args.push,
         pull_ledger=args.pull_ledger,
         retrain_on_drift=args.retrain_on_drift,
+        device=args.device,
         use_llm=not args.no_llm,
         use_rich=use_rich,
         write_report=not args.noreport,

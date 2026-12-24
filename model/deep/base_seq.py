@@ -97,6 +97,24 @@ def _truth_from_seq(seq: dict[str, Any], target_cols: list[str]) -> dict[str, np
     return out
 
 
+def resolve_device(cfg: dict[str, Any], torch: Any) -> Any:
+    """Resolve the torch device from ``models.deep.device`` (default: cpu).
+
+    ``auto`` picks CUDA when available; explicit ``cpu``/``cuda`` pins it.
+    CPU is the safe default for HuggingFace ZeroGPU Spaces where CUDA calls
+    outside ``@spaces.GPU`` contexts fail.
+    """
+    deep_cfg = cfg.get("models", {}).get("deep", {})
+    choice = str(deep_cfg.get("device", "cpu")).strip().lower()
+    if choice == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if choice in ("cpu", "cuda"):
+        return torch.device(choice)
+    raise ValueError(
+        f"Unsupported models.deep.device '{choice}'; expected one of auto, cpu, cuda."
+    )
+
+
 def _state_to_numpy(state_dict: dict[str, Any]) -> dict[str, np.ndarray]:
     return {k: v.detach().cpu().numpy() for k, v in state_dict.items()}
 
@@ -115,9 +133,10 @@ def _predict_single_net(
     t_std: np.ndarray,
     target_cols: list[str],
     batch_size: int = 256,
+    cfg: dict[str, Any] | None = None,
 ) -> dict[str, np.ndarray]:
     torch, _, _ = require_torch()
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = resolve_device(cfg or {}, torch)
     net = build_sequence_net(
         arch=arch,
         n_feat=int(x_arr.shape[2]),
@@ -238,7 +257,7 @@ def train_single_arch(
 
     torch.manual_seed(seed)
     np.random.seed(seed)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = resolve_device(cfg, torch)
 
     x_tr = np.asarray(train_seq["X"], dtype=np.float32)
     x_va = np.asarray(val_seq["X"], dtype=np.float32)
@@ -344,7 +363,7 @@ def train_single_arch(
         eval_net = ema_net if ema_net is not None else net
         cur_state = _state_to_numpy(eval_net.state_dict())
         va_preds = _predict_single_net(
-            arch, cur_state, x_va, p_va, t_mean, t_std, target_cols
+            arch, cur_state, x_va, p_va, t_mean, t_std, target_cols, cfg=cfg
         )
         gains: list[float] = []
         for k in KPI_TARGETS:
@@ -368,7 +387,7 @@ def train_single_arch(
                 break
 
     best_va_preds = _predict_single_net(
-        arch, best_state, x_va, p_va, t_mean, t_std, target_cols
+        arch, best_state, x_va, p_va, t_mean, t_std, target_cols, cfg=cfg
     )
     return best_state, best_va_preds, best_gain
 
@@ -467,6 +486,7 @@ class BaseSeqModel(BaseModel):
             t_mean=np.asarray(self.models["t_mean"], dtype=np.float32),
             t_std=np.asarray(self.models["t_std"], dtype=np.float32),
             target_cols=list(self.models["target_cols"]),
+            cfg=cfg,
         )
         if self.clip_bounds:
             bounds = bounds_from_config(cfg)
