@@ -194,6 +194,7 @@ uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocess
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/447d1ea9b0450ef5e1a2eaac4c8019dd35455d73) - **Feat:** add monochrome AgentWeather dashboard and HF CORS support
 - [2026-12-24](https://github.com/cmd-HMN/atmos-forecast/commit/bfc0e127a2bc8fd271696b51181bc457a6e30ef5) - **Feat:** log per-model and per-member training durations
 - [2026-12-24](https://github.com/cmd-HMN/atmos-forecast/commit/5a961acf517e241d9bce5ef7636ddadbf4dabb44) - **Feat:** wire deep model family into API/agents, CI/drift retraining, and fix Lahore location config
 - [2026-12-24](https://github.com/cmd-HMN/atmos-forecast/commit/fd9e5cf6c41df3b68c116c4b615e49b1a99c62c0) - **Feat:** add HuggingFace Space wake-and-trigger script and watchdog workflow
