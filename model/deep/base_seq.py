@@ -119,6 +119,26 @@ def _state_to_numpy(state_dict: dict[str, Any]) -> dict[str, np.ndarray]:
     return {k: v.detach().cpu().numpy() for k, v in state_dict.items()}
 
 
+def _make_cpu_adamw(torch: Any) -> type[Any]:
+    """AdamW that never probes the accelerator during step().
+
+    PyTorch's optimizer.step() unconditionally calls
+    ``_accelerator_graph_capture_health_check()``, which asks
+    ``torch.accelerator.current_stream()`` and initializes CUDA even when
+    parameters are on CPU. On HuggingFace ZeroGPU Spaces that init is gated
+    outside ``@spaces.GPU`` and raises, so deep training must skip the probe.
+    """
+
+    class _CPUAdamW(torch.optim.AdamW):
+        def _accelerator_graph_capture_health_check(self) -> None:
+            return None
+
+        def _cuda_graph_capture_health_check(self) -> None:
+            return None
+
+    return _CPUAdamW
+
+
 def _numpy_to_state(np_state: dict[str, np.ndarray], device: Any) -> dict[str, Any]:
     torch, _, _ = require_torch()
     return {k: torch.from_numpy(v).to(device) for k, v in np_state.items()}
@@ -312,7 +332,9 @@ def train_single_arch(
         n_cont=len(target_cols),
     ).to(device)
     ema_net = copy.deepcopy(net) if use_ema else None
-    opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=weight_decay)
+    opt = _make_cpu_adamw(torch)(
+        net.parameters(), lr=lr, weight_decay=weight_decay
+    )
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(
         opt, T_max=max(1, epochs), eta_min=1e-5
     )

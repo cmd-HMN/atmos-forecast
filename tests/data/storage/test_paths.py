@@ -1,7 +1,13 @@
 import pandas as pd
 import pytest
 
-from data.storage.paths import _format_name, append_live_csv, get_live_path, save_csv
+from data.storage.paths import (
+    _format_name,
+    append_live_csv,
+    get_live_path,
+    purge_stale_location_files,
+    save_csv,
+)
 
 
 @pytest.mark.parametrize(
@@ -58,3 +64,16 @@ def test_append_live_csv__duplicate_timestamp__keeps_latest_row(tmp_path):
 def test_get_live_path__with_date__uses_hourly_live_date_format(tmp_path):
     path = get_live_path("Lahore", date_str="2026-11-23", base_dir=tmp_path)
     assert path == tmp_path / "live" / "lahore_hourly_live_2026-11-23.csv"
+
+
+def test_purge_stale_location_files__removes_other_locations(tmp_path):
+    keep = tmp_path / "lahore_hourly_live_2026-12-24.csv"
+    stale = tmp_path / "punjab_hourly_live_2026-12-24.csv"
+    keep.write_text("time\n", encoding="utf-8")
+    stale.write_text("time\n", encoding="utf-8")
+
+    removed = purge_stale_location_files(tmp_path, "Lahore")
+
+    assert removed == [stale]
+    assert keep.exists()
+    assert not stale.exists()

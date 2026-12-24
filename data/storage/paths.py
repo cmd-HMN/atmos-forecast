@@ -19,6 +19,20 @@ def _format_name(name: str) -> str:
     return "".join(chars) or "unknown"
 
 
+def purge_stale_location_files(directory: Path, location: str) -> list[Path]:
+    """Remove CSV files in a raw/live directory that belong to another location."""
+    if not directory.is_dir():
+        return []
+    prefix = f"{_format_name(location)}_"
+    removed: list[Path] = []
+    for path in sorted(directory.glob("*.csv")):
+        if not path.name.startswith(prefix):
+            path.unlink(missing_ok=True)
+            removed.append(path)
+            logger.info(f"Removed stale location file: {path}")
+    return removed
+
+
 def get_history_path(
     name: str, start: str, end: str, base_dir: Path | None = None
 ) -> Path:

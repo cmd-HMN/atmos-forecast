@@ -121,6 +121,24 @@ def test_single_seq_models_fit_predict_save_and_sanity(
     assert all(sanity.values())
 
 
+def test_cpu_adamw_skips_accelerator_health_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from model.deep.base_seq import _make_cpu_adamw
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        torch.accelerator,
+        "current_accelerator",
+        lambda **_kw: calls.append("probed"),
+    )
+    adamw_cls = _make_cpu_adamw(torch)
+    opt = adamw_cls([torch.nn.Parameter(torch.tensor([1.0]))], lr=1e-3)
+    opt._accelerator_graph_capture_health_check()
+    opt._cuda_graph_capture_health_check()
+    assert calls == []
+
+
 def test_deep_ensemble_and_predict_latest(tmp_path: Path) -> None:
     tr = _synthetic_seq(64, seed=10)
     va = _synthetic_seq(32, seed=11)
