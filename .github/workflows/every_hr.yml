@@ -48,7 +48,7 @@ jobs:
 
       - name: Pull champion model from Hopsworks
         run: |
-          uv run --no-dev python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
+          uv run --no-dev python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline', 'statistical'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
           if [ ! -f models/baseline/champion.json ]; then
             uv run --no-dev atmos model --skip-plots --no-readme --push --norich
           fi

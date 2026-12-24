@@ -16,6 +16,7 @@ from model.registry.registry import ModelRegistry
 def _register_builtin_families() -> None:
     importlib.import_module("model.baseline")
     importlib.import_module("model.statistical")
+    importlib.import_module("model.deep")
 
 
 def _resolve_config(
@@ -113,9 +114,40 @@ def _load_inference_frames(
     split: str,
     horizon_steps: int,
 ) -> tuple[Any, Any]:
+    import numpy as np
     import polars as pl
 
     proc_dir = resolve_processed_dir(cfg, root=base_root)
+    if variant == "seq":
+        infer_seq_file = proc_dir / "inference_seq.npz"
+        if split in ("live", "test") and infer_seq_file.is_file():
+            seq_obj = dict(np.load(infer_seq_file, allow_pickle=True))
+            if len(seq_obj["X"]) > 0:
+                steps = max(1, min(int(horizon_steps), len(seq_obj["X"])))
+                window_seq = {
+                    k: (v[-steps:] if k in ("X", "times") else v)
+                    for k, v in seq_obj.items()
+                }
+                return window_seq, None
+        splits, _, _ = load_splits("seq", cfg, root=base_root)
+        if split not in splits:
+            raise DataMissingError(
+                f"Unknown split '{split}'; expected train, val, or test"
+            )
+        seq_obj = splits[split]
+        if len(seq_obj["X"]) == 0:
+            raise DataMissingError(f"Split '{split}' is empty for variant 'seq'")
+        steps = max(1, min(int(horizon_steps), len(seq_obj["X"])))
+        window_seq = {
+            k: (
+                v[-steps:]
+                if k in ("X", "times", "y_scaled", "y_raw", "y_raining", "y_rain_wet")
+                else v
+            )
+            for k, v in seq_obj.items()
+        }
+        return window_seq, None
+
     infer_map = {
         "tab_raw": "inference_raw.parquet",
         "tab_scaled": "inference_scaled.parquet",
@@ -171,7 +203,11 @@ def predict_latest(
         split=split,
         horizon_steps=horizon_steps,
     )
-    steps = window_df.height
+    steps = (
+        len(window_df["X"])
+        if isinstance(window_df, dict)
+        else window_df.height
+    )
 
     raw_preds = inst.predict(
         window_df,
@@ -180,16 +216,25 @@ def predict_latest(
         raw_df=raw_window_df,
     )
     horizon_hours = int(resolved_cfg.get("time", {}).get("horizon_hours", 24))
-    has_time = "time" in window_df.columns
+    if isinstance(window_df, dict):
+        times_seq = window_df.get("times")
+        has_time = times_seq is not None and len(times_seq) == steps
+    else:
+        times_seq = None
+        has_time = "time" in window_df.columns
     base_now = datetime.now(UTC)
 
     hourly: list[dict[str, Any]] = []
     for idx in range(steps):
-        issue_dt = (
-            _format_utc(window_df["time"][idx])
-            if has_time
-            else base_now - timedelta(hours=steps - 1 - idx)
-        )
+        if has_time:
+            raw_t = (
+                times_seq[idx]
+                if times_seq is not None
+                else window_df["time"][idx]
+            )
+            issue_dt = _format_utc(raw_t)
+        else:
+            issue_dt = base_now - timedelta(hours=steps - 1 - idx)
         forecast_dt = issue_dt + timedelta(hours=horizon_hours)
         row_preds = {
             target: round(float(arr[idx]), 4) for target, arr in raw_preds.items()

@@ -59,15 +59,22 @@ def _execute_pipeline(
     retrain_on_drift: bool,
 ) -> None:
     try:
+        live_pull_ok = True
         try:
             atmos_data.pull_dataset(subdirs=["live"], use_rich=False)
         except _RECOVERABLE_ERRORS as pull_exc:
+            live_pull_ok = False
             logger.warning("Pre-fetch live pull skipped: %s", pull_exc)
         atmos_data.live(use_rich=False)
-        try:
-            atmos_data.push_dataset(subdirs=["live"], use_rich=False)
-        except _RECOVERABLE_ERRORS as push_exc:
-            logger.warning("Failed to push live data to Hopsworks: %s", push_exc)
+        if live_pull_ok:
+            try:
+                atmos_data.push_dataset(subdirs=["live"], use_rich=False)
+            except _RECOVERABLE_ERRORS as push_exc:
+                logger.warning("Failed to push live data to Hopsworks: %s", push_exc)
+        else:
+            logger.warning(
+                "Skipping live push to Hopsworks because pre-fetch live pull failed."
+            )
     except _RECOVERABLE_ERRORS as exc:
         logger.warning("Live fetch step skipped during %s trigger: %s", trigger, exc)
 
@@ -80,12 +87,19 @@ def _execute_pipeline(
         )
     except _RECOVERABLE_ERRORS as exc:
         if _auto_backfill_if_needed(exc):
-            atmos_preprocess.run_preprocessing(
-                stage="all",
-                skip_plots=True,
-                write_readme=False,
-                use_rich=False,
-            )
+            try:
+                atmos_preprocess.run_preprocessing(
+                    stage="all",
+                    skip_plots=True,
+                    write_readme=False,
+                    use_rich=False,
+                )
+            except _RECOVERABLE_ERRORS as retry_exc:
+                logger.warning(
+                    "Preprocess retry skipped during %s trigger: %s",
+                    trigger,
+                    retry_exc,
+                )
         else:
             logger.warning("Preprocess step skipped during %s trigger: %s", trigger, exc)
 
@@ -104,7 +118,7 @@ def _execute_pipeline(
     if trigger == "daily":
         try:
             sync_reports_to_github(api_state.reports_dir)
-        except (OSError, ValueError, RuntimeError) as exc:
+        except (OSError, ValueError, RuntimeError, KeyError) as exc:
             logger.warning("GitHub report sync failed after %s trigger: %s", trigger, exc)
 
 

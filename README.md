@@ -10,7 +10,7 @@
 [![Polars](https://img.shields.io/badge/polars-2.1%2B-CD792C?logo=polars&logoColor=white)](https://pola.rs)
 [![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F)](https://github.com/langchain-ai/langgraph)
 [![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699)](https://www.hopsworks.ai)
-[![Tests](https://img.shields.io/badge/tests-133%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/tests-140%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 </div>
@@ -142,19 +142,19 @@ print(state.get("report_path"))
 
 ## Benchmarks
 
-Every registered model is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Current baseline champion: **`linear_v4_tab_scaled`** (Delta `RidgeCV` + 48h-gap `TimeSeriesSplit` + wind recency weights + physical bounds clipping), beating persistence on **9/9 KPI targets** with **+14.05%** mean Test RMSE reduction.
+Every registered model is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Active global champion (`family="auto"`): **`fourier_ridge_v2_tab_scaled`** (`statistical` family — `+16.02%` Test / `+16.15%` Val, 9/9 KPIs), matched on Test by the Deep Learning champion **`deep_ensemble_v5_seq`** (`deep` family — `+16.02%` Test / `+15.77%` Val, 9/9 KPIs, new records on `y_wind_speed`, `y_uv_index`, `y_raining`), ahead of `prophet_exog_v2_tab_scaled` (`+14.39%`) and baseline champion `linear_v4_tab_scaled` (`+14.05%`).
 
-| Target | 24h Persistence RMSE | Best Baseline Model | Best Test RMSE | Reduction |
+| Target | 24h Persistence RMSE | Best Registered Model | Best Test RMSE | Reduction |
 | --- | ---: | --- | ---: | ---: |
-| `y_aqi` | 28.455 | `linear_v2_tab_scaled` | **22.514** | **-20.9%** |
-| `y_temp` | 1.972 | `linear_v4_tab_scaled` | **1.804** | **-8.5%** |
+| `y_aqi` | 28.455 | `linear_v2_tab_scaled` (`prophet_exog_v2`: 23.026) | **22.514** | **-20.9%** |
+| `y_temp` | 1.972 | `fourier_ridge_v2_tab_scaled` | **1.796** | **-8.9%** |
 | `y_humidity` | 9.978 | `linear_v3_tab_scaled` | **8.605** | **-13.8%** |
-| `y_uv_index` | 0.515 | `linear_v4_tab_scaled` | **0.457** | **-11.3%** |
+| `y_uv_index` | 0.515 | `prophet_exog_v2_tab_scaled` | **0.453** | **-12.0%** |
 | `y_wind_speed` | 1.079 | `linear_v4_tab_scaled` | **0.943** | **-12.6%** |
-| `y_wind_u` | 1.549 | `linear_v3_tab_scaled` / `v4` | **1.283** | **-17.1%** |
-| `y_wind_v` | 1.309 | `linear_v3_tab_scaled` / `v4` | **1.027** | **-21.5%** |
-| `y_raining` | 0.322 | `linear_v3_tab_scaled` / `v4` | **0.304** | **-5.6%** |
-| `y_rain_wet_mm` | 2.077 | `linear_v3_tab_scaled` / `v4` | **1.683** | **-18.9%** |
+| `y_wind_u` | 1.549 | `fourier_ols_v1_series` | **1.266** | **-18.3%** |
+| `y_wind_v` | 1.309 | `fourier_ridge_v2_tab_scaled` | **1.026** | **-21.6%** |
+| `y_raining` | 0.322 | `fourier_ridge_v2_tab_scaled` / `prophet_exog_v2` | **0.244** | **-24.3%** |
+| `y_rain_wet_mm` | 2.077 | `fourier_ols_v1_series` / `prophet_v1_series` | **1.667** | **-19.7%** |
 
 Full leaderboard tables, sanity gates, and charts are in [model/README.md](model/README.md).
 
@@ -163,7 +163,7 @@ Full leaderboard tables, sanity gates, and charts are in [model/README.md](model
 ## Testing & Linting
 
 ```bash
-# Run unit test suite (133 tests, including tools/ isolation & FastAPI tests)
+# Run unit test suite (140 tests, including tools/ isolation, deep sequence & FastAPI tests)
 uv run pytest
 
 # Lint & format Python files

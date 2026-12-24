@@ -48,10 +48,10 @@ def trigger_extra_training(
     push: bool = True,
     use_rich: bool = False,
 ) -> dict[str, Any]:
-    if family != "all":
+    if family != "all" or model_keys is not None:
         return dict(
             atmos_model.run_models(
-                family=family,
+                family=None if family == "all" else family,
                 model_keys=model_keys,
                 config_path=config_path,
                 push=push,

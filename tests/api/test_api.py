@@ -244,3 +244,19 @@ def test_sync_reports_to_github(
 
     assert sync_reports_to_github(reports_dir) is True
     assert [m for m, _ in calls] == ["GET", "GET", "POST", "POST", "POST", "POST", "PATCH"]
+
+
+def test_forecast_family_validation_blocks_path_traversal(tmp_path: Path) -> None:
+    _seed_workspace(tmp_path)
+    app = create_app(root=tmp_path, bootstrap=False)
+    client = TestClient(app)
+
+    r_bad = client.get("/api/forecast", params={"family": "../../etc"})
+    assert r_bad.status_code == 422
+
+    r_invalid = client.get("/api/forecast", params={"family": "unknown_family"})
+    assert r_invalid.status_code == 422
+
+    r_missing = client.get("/api/forecast", params={"family": "deep"})
+    assert r_missing.status_code == 404
+    assert str(tmp_path) not in r_missing.json()["detail"]

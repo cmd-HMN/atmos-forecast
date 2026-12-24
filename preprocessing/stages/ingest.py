@@ -324,7 +324,7 @@ def assert_hourly_continuity(
         end_gap = first[time_col].strftime("%Y-%m-%d")
         raise ParityError(
             f"{label} is not strictly hourly ({diffs.height} gap(s), first between {first['prev_time']} and {first[time_col]}). "
-            f"Backfill with: uv run data history --start {start_gap} --end {end_gap}"
+            f"Backfill with: uv run atmos data history --start {start_gap} --end {end_gap}"
         )
 
 
