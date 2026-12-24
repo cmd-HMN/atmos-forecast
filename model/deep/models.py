@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import time
 from typing import Any
 
 import numpy as np
@@ -21,6 +23,8 @@ from model.deep.base_seq import (
     train_single_arch,
 )
 from model.registry.registry import ModelRegistry
+
+logger = logging.getLogger("model")
 
 
 @ModelRegistry.register
@@ -131,6 +135,7 @@ class DeepEnsembleSeqModel(BaseSeqModel):
         va_preds_list: list[dict[str, np.ndarray]] = []
         bounds = bounds_from_config(cfg)
         for idx, (arch, lr, wd) in enumerate(self.MEMBER_SPECS):
+            started = time.monotonic()
             state, va_preds, val_gain = train_single_arch(
                 arch=arch,
                 train_seq=train_df,
@@ -148,6 +153,11 @@ class DeepEnsembleSeqModel(BaseSeqModel):
                 patience=patience,
                 batch_size=batch_size,
                 seed=42 + idx,
+            )
+            member_seconds = time.monotonic() - started
+            logger.info(
+                f"{self.registry_key()} member {arch} trained in "
+                f"{member_seconds:.1f}s"
             )
             members.append(
                 {"arch": arch, "state_dict": state, "val_gain_pct": round(val_gain, 4)}

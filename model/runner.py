@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -322,15 +323,20 @@ class ModelRunner:
                 action = "Evaluating" if eval_only else "Training & evaluating"
                 for key in keys:
                     with eta.step(f"{action} {key}..."):
-                        candidates.append(
-                            self._run_single_model(
-                                key,
-                                splits_cache,
-                                feature_cols,
-                                models_dir,
-                                eval_only=eval_only,
-                            )
+                        started = time.monotonic()
+                        candidate = self._run_single_model(
+                            key,
+                            splits_cache,
+                            feature_cols,
+                            models_dir,
+                            eval_only=eval_only,
                         )
+                        duration = time.monotonic() - started
+                        candidate["duration_seconds"] = round(duration, 2)
+                        candidates.append(candidate)
+                    self.logger.info(
+                        f"{action} {key} completed in {eta.format_duration(duration)}"
+                    )
 
                 with eta.step("Selecting champion & writing leaderboard..."):
                     selector = ChampionSelector(baseline_metrics)
