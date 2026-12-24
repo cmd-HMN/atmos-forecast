@@ -117,3 +117,6 @@ tensorboard/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local agent workspace
+.opencode/

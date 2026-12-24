@@ -14,7 +14,12 @@ from api.routes.read import router as read_router
 from api.routes.trigger import router as trigger_router
 from api.state import ApiState
 
-DEFAULT_ORIGINS = "https://hafiz-muhammad-noor.site,http://localhost:3000"
+DEFAULT_ORIGINS = (
+    "https://hafiz-muhammad-noor.site,"
+    "https://weather.hafiz0muhmmadnoro.site,"
+    "http://localhost:3000,"
+    "http://localhost:5173"
+)
 
 
 def _parse_origins() -> list[str]:
