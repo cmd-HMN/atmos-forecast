@@ -21,6 +21,7 @@ from preprocessing.stages.ingest import (
     _bridge_short_gaps,
     apply_physical_bounds,
     assert_hourly_continuity,
+    assert_parity,
     causal_ffill_and_drop,
     derive_raining,
     schema_diff,
@@ -98,6 +99,23 @@ def test_assert_hourly_continuity__raises_parity_error_on_gap() -> None:
     )
     with pytest.raises(ParityError, match="not strictly hourly"):
         assert_hourly_continuity(df, "Test frame")
+
+
+def test_assert_parity__ignores_sparse_historical_live_rows() -> None:
+    base = datetime(2026, 1, 1, 0, tzinfo=UTC)
+    raw = pl.DataFrame(
+        {
+            "time": [base + timedelta(hours=i) for i in range(3)],
+            "temp": [10.0, 11.0, 12.0],
+        }
+    )
+    live = pl.DataFrame(
+        {
+            "time": [base, base + timedelta(hours=5)],
+            "temp": [10.0, 12.0],
+        }
+    )
+    assert_parity(raw, live, {})
 
 
 def test_bridge_short_gaps__ffills_up_to_24h_and_keeps_long_gaps() -> None:
