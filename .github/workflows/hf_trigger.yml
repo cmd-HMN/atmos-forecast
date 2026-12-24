@@ -1,0 +1,36 @@
+name: Trigger & Watchdog HuggingFace Space
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Trigger mode: hourly, daily, or watchdog (1 AM check for missing daily run)"
+        required: false
+        default: "watchdog"
+        type: choice
+        options:
+          - hourly
+          - daily
+          - watchdog
+
+concurrency:
+  group: hf-space-trigger
+  cancel-in-progress: false
+
+jobs:
+  trigger-hf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wake HuggingFace Space & trigger job
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          HF_SPACE_ID: cmd-HMN/atmos
+          HF_SPACE_URL: https://cmd-hmn-atmos.hf.space
+        run: |
+          chmod +x scripts/trigger_hf_space.sh
+          bash scripts/trigger_hf_space.sh "${{ inputs.mode || 'watchdog' }}"
