@@ -14,6 +14,8 @@ from model.deep import (
     ResidualDLinearGRNSeqModel,
     ResidualITransformerSeqModel,
     ResidualPatchTSTSeqModel,
+    ResidualTimeMixerSeqModel,
+    ResidualTSMixerSeqModel,
 )
 from model.registry import ModelRegistry
 from model.registry.inference import predict_latest
@@ -81,6 +83,9 @@ def test_deep_family_registered() -> None:
         "itransformer_res_v3_seq",
         "dlinear_grn_v4_seq",
         "deep_ensemble_v5_seq",
+        "tsmixer_res_v6_seq",
+        "timemixer_res_v7_seq",
+        "deep_ensemble_v6_seq",
     ):
         assert expected in keys
 
@@ -92,6 +97,8 @@ def test_deep_family_registered() -> None:
         ResidualPatchTSTSeqModel,
         ResidualITransformerSeqModel,
         ResidualDLinearGRNSeqModel,
+        ResidualTSMixerSeqModel,
+        ResidualTimeMixerSeqModel,
     ],
 )
 def test_single_seq_models_fit_predict_save_and_sanity(

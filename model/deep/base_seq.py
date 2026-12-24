@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -32,12 +33,16 @@ def _resolve_scalers(
         proc_dir = PROJECT_ROOT / proc_dir
     scaler_path = proc_dir / "scalers.json"
 
-    skip_idx = [
-        feature_cols.index(c.removeprefix("y_"))
-        if c.removeprefix("y_") in feature_cols
-        else 0
+    missing_bases = [
+        c.removeprefix("y_")
         for c in target_cols
+        if c.removeprefix("y_") not in feature_cols
     ]
+    if missing_bases:
+        raise ValueError(
+            f"Missing base persistence feature(s) in seq feature_cols: {missing_bases}"
+        )
+    skip_idx = [feature_cols.index(c.removeprefix("y_")) for c in target_cols]
 
     if scaler_path.is_file():
         scalers = json.loads(scaler_path.read_text(encoding="utf-8"))
@@ -146,6 +151,67 @@ def _predict_single_net(
     return preds
 
 
+def _seq_persistence_rmse(
+    seq: dict[str, Any],
+    skip_idx: list[int],
+    f_mean: np.ndarray,
+    f_std: np.ndarray,
+    target_cols: list[str],
+    feature_cols: list[str],
+    cfg: dict[str, Any],
+) -> dict[str, float]:
+    x_arr = np.asarray(seq["X"], dtype=np.float32)
+    truth = _truth_from_seq(seq, target_cols)
+    p_raw = x_arr[:, -1, skip_idx] * f_std + f_mean
+    wet = truth["y_raining"] > 0.5
+    base: dict[str, float] = {}
+    for i, c in enumerate(target_cols):
+        base[c] = max(float(root_mean_squared_error(truth[c], p_raw[:, i])), 1e-4)
+
+    proc_rel = str(cfg.get("paths", {}).get("processed_dir", "dataset/processed"))
+    proc_dir = Path(proc_rel)
+    if not proc_dir.is_absolute():
+        proc_dir = PROJECT_ROOT / proc_dir
+    scaler_path = proc_dir / "scalers.json"
+    feat_map: dict[str, dict[str, float]] = {}
+    if scaler_path.is_file():
+        feat_map = json.loads(scaler_path.read_text(encoding="utf-8")).get("features", {})
+
+    if "raining" in feature_cols and "raining" in feat_map:
+        r_idx = feature_cols.index("raining")
+        p_rain = np.clip(
+            x_arr[:, -1, r_idx] * float(feat_map["raining"]["std"])
+            + float(feat_map["raining"]["mean"]),
+            0.0,
+            1.0,
+        )
+        base["y_raining"] = max(
+            float(root_mean_squared_error(truth["y_raining"], p_rain)), 1e-4
+        )
+    else:
+        base["y_raining"] = max(float(np.std(truth["y_raining"])), 1e-4)
+
+    if "rain_mm" in feature_cols and "rain_mm" in feat_map and np.any(wet):
+        w_idx = feature_cols.index("rain_mm")
+        p_mm = np.clip(
+            x_arr[:, -1, w_idx] * float(feat_map["rain_mm"]["std"])
+            + float(feat_map["rain_mm"]["mean"]),
+            0.0,
+            None,
+        )
+        base["y_rain_wet_mm"] = max(
+            float(root_mean_squared_error(truth["y_rain_wet_mm"][wet], p_mm[wet])),
+            1e-4,
+        )
+    else:
+        base["y_rain_wet_mm"] = (
+            max(float(np.std(truth["y_rain_wet_mm"][wet])), 1e-4)
+            if np.any(wet)
+            else 1.0
+        )
+    return base
+
+
 def train_single_arch(
     arch: str,
     train_seq: dict[str, Any],
@@ -163,6 +229,9 @@ def train_single_arch(
     patience: int = 6,
     batch_size: int = 128,
     seed: int = 42,
+    use_ema: bool = True,
+    ema_decay: float = 0.985,
+    noise_std: float = 0.03,
 ) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray], float]:
     torch, _, F = require_torch()
     from torch.utils.data import DataLoader, TensorDataset
@@ -182,29 +251,26 @@ def train_single_arch(
         np.asarray(train_seq["y_rain_wet"], dtype=np.float32), nan=0.0
     )
 
+    fcols = (
+        [str(c) for c in train_seq["feature_cols"]]
+        if "feature_cols" in train_seq
+        else []
+    )
+    tr_base_rmse = _seq_persistence_rmse(
+        train_seq, skip_idx, f_mean, f_std, target_cols, fcols, cfg
+    )
+    va_base_rmse = _seq_persistence_rmse(
+        val_seq, skip_idx, f_mean, f_std, target_cols, fcols, cfg
+    )
     va_truth = _truth_from_seq(val_seq, target_cols)
-    va_base_rmse: dict[str, float] = {}
     va_wet = va_truth["y_raining"] > 0.5
-    p_va_raw = p_va * t_std + t_mean
-    for i, c in enumerate(target_cols):
-        va_base_rmse[c] = max(
-            float(root_mean_squared_error(va_truth[c], p_va_raw[:, i])), 1e-4
-        )
-    va_base_rmse["y_raining"] = max(
-        float(np.std(va_truth["y_raining"])), 1e-4
-    )
-    va_base_rmse["y_rain_wet_mm"] = (
-        max(float(np.std(va_truth["y_rain_wet_mm"][va_wet])), 1e-4)
-        if np.any(va_wet)
-        else 1.0
-    )
 
-    b_val_scaled = np.array(
-        [va_base_rmse[c] / max(float(t_std[i]), 1e-6) for i, c in enumerate(target_cols)],
+    b_tr_scaled = np.array(
+        [tr_base_rmse[c] / max(float(t_std[i]), 1e-6) for i, c in enumerate(target_cols)],
         dtype=np.float32,
     )
     cont_weights = torch.tensor(
-        1.0 / (b_val_scaled**2), dtype=torch.float32, device=device
+        1.0 / (b_tr_scaled**2), dtype=torch.float32, device=device
     )
     cont_weights = cont_weights / cont_weights.mean()
 
@@ -226,6 +292,7 @@ def train_single_arch(
         seq_len=int(x_tr.shape[1]),
         n_cont=len(target_cols),
     ).to(device)
+    ema_net = copy.deepcopy(net) if use_ema else None
     opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(
         opt, T_max=max(1, epochs), eta_min=1e-5
@@ -244,6 +311,8 @@ def train_single_arch(
             ys = ys.to(device)
             yr = yr.to(device)
             yw = yw.to(device)
+            if noise_std > 0.0:
+                xb = xb + torch.randn_like(xb) * noise_std
             opt.zero_grad(set_to_none=True)
             yc, yr_logit, yw_hat = net(xb, pb)
             loss_cont = (((yc - ys) ** 2) * cont_weights).mean()
@@ -260,9 +329,20 @@ def train_single_arch(
             loss.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             opt.step()
+            if ema_net is not None:
+                with torch.no_grad():
+                    for p_ema, p in zip(
+                        ema_net.parameters(), net.parameters(), strict=True
+                    ):
+                        p_ema.data.mul_(ema_decay).add_(p.data, alpha=1.0 - ema_decay)
+                    for b_ema, b in zip(
+                        ema_net.buffers(), net.buffers(), strict=True
+                    ):
+                        b_ema.data.copy_(b.data)
         sched.step()
 
-        cur_state = _state_to_numpy(net.state_dict())
+        eval_net = ema_net if ema_net is not None else net
+        cur_state = _state_to_numpy(eval_net.state_dict())
         va_preds = _predict_single_net(
             arch, cur_state, x_va, p_va, t_mean, t_std, target_cols
         )

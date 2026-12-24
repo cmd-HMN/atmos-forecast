@@ -129,6 +129,7 @@ class DeepEnsembleSeqModel(BaseSeqModel):
 
         members: list[dict[str, Any]] = []
         va_preds_list: list[dict[str, np.ndarray]] = []
+        bounds = bounds_from_config(cfg)
         for idx, (arch, lr, wd) in enumerate(self.MEMBER_SPECS):
             state, va_preds, val_gain = train_single_arch(
                 arch=arch,
@@ -151,7 +152,12 @@ class DeepEnsembleSeqModel(BaseSeqModel):
             members.append(
                 {"arch": arch, "state_dict": state, "val_gain_pct": round(val_gain, 4)}
             )
-            va_preds_list.append(va_preds)
+            clipped_va = (
+                {k: clip_predictions(k, v, bounds) for k, v in va_preds.items()}
+                if self.clip_bounds
+                else va_preds
+            )
+            va_preds_list.append(clipped_va)
 
         va_truth = _truth_from_seq(val_df, target_cols)
         wet_mask = va_truth["y_raining"] > 0.5
@@ -240,3 +246,55 @@ class DeepEnsembleSeqModel(BaseSeqModel):
             bounds = bounds_from_config(cfg)
             preds = {k: clip_predictions(k, v, bounds) for k, v in preds.items()}
         return preds
+
+
+@ModelRegistry.register
+class ResidualTSMixerSeqModel(BaseSeqModel):
+    family = "deep"
+    name = "tsmixer_res"
+    version = "v6"
+    dataset_variant = "seq"
+    arch = "tsmixer_res"
+    lr = 8e-4
+    weight_decay = 4e-2
+    description = (
+        "TSMixer (3 alternating Time-Mix + Feature-Mix residual MLP blocks) "
+        "+ Polyak EMA + highway linear skip + exact 24h persistence skip."
+    )
+
+
+@ModelRegistry.register
+class ResidualTimeMixerSeqModel(BaseSeqModel):
+    family = "deep"
+    name = "timemixer_res"
+    version = "v7"
+    dataset_variant = "seq"
+    arch = "timemixer_res"
+    lr = 8e-4
+    weight_decay = 4e-2
+    description = (
+        "TimeMixer (multi-scale 72h/36h/18h seasonal-trend mixing) "
+        "+ Polyak EMA + highway linear skip + exact 24h persistence skip."
+    )
+
+
+@ModelRegistry.register
+class DeepEnsembleV2SeqModel(DeepEnsembleSeqModel):
+    family = "deep"
+    name = "deep_ensemble"
+    version = "v6"
+    dataset_variant = "seq"
+    description = (
+        "Validation-fitted 7-architecture diverse ensemble (BiGRU, PatchTST, "
+        "iTransformer, DLinear-GRN, TSMixer, ModernTCN, TimeMixer) with Polyak EMA, "
+        "input noise regularization, and clipped validation weight optimization."
+    )
+    MEMBER_SPECS: tuple[tuple[str, float, float], ...] = (
+        ("res_bigru", 1e-3, 3e-2),
+        ("patchtst_res", 8e-4, 3e-2),
+        ("itransformer_res", 8e-4, 3e-2),
+        ("dlinear_grn", 1e-3, 5e-2),
+        ("tsmixer_res", 8e-4, 4e-2),
+        ("moderntcn_res", 1e-3, 3e-2),
+        ("timemixer_res", 8e-4, 4e-2),
+    )

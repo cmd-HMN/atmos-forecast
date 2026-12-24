@@ -120,7 +120,7 @@ class ChampionSelector:
             c for c in scored_candidates if c["sanity_pass"]
         ] or scored_candidates
         eligible.sort(
-            key=lambda c: (c["kpis_beaten"], c["mean_rmse_gain_pct"]),
+            key=lambda c: (c["val_kpis_beaten"], c["val_rmse_gain_pct"]),
             reverse=True,
         )
         best = eligible[0]
