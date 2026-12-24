@@ -17,7 +17,11 @@ from data.scheme.schema import (
     live_fields,
     live_rename,
 )
-from data.storage.paths import append_live_csv, get_live_path
+from data.storage.paths import (
+    append_live_csv,
+    get_live_path,
+    purge_stale_location_files,
+)
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -140,6 +144,7 @@ def live(
                 today = datetime.now(ZoneInfo(u_tz)).strftime("%Y-%m-%d")
                 path = get_live_path(name, date_str=today)
             with eta.step("Fetching & appending live observation..."):
+                purge_stale_location_files(path.parent, name)
                 df = fetch_live(
                     u_lat,
                     u_lon,

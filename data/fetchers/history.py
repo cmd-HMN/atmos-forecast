@@ -13,7 +13,7 @@ from data.core.config import get_api_key, load_config, resolve_history_dates
 from data.core.exceptions import DataValidationError
 from data.core.http import _common_params, _get, _reverse_name, resolve_location_name
 from data.scheme.schema import expected_columns, hist_fields, hist_rename
-from data.storage.paths import get_history_path, save_csv
+from data.storage.paths import get_history_path, purge_stale_location_files, save_csv
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -152,6 +152,7 @@ def history(
                 name = resolve_location_name(cfg["location"], u_lat, u_lon)
                 path = get_history_path(name, f_s, f_e)
             with eta.step(f"Fetching & saving history ({f_s} to {f_e})..."):
+                purge_stale_location_files(path.parent, name)
                 df = fetch_history(
                     u_lat,
                     u_lon,

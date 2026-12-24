@@ -14,6 +14,7 @@ from common.exceptions import (
     SchemaMismatchError,
 )
 from data.storage.hopsworks import pull_dataset
+from data.storage.paths import _format_name
 
 REQUIRED_INPUT_COLS: list[str] = [
     "time",
@@ -70,7 +71,8 @@ def fetch_latest_live(root: Path) -> None:
         )
 
 
-def read_csv_dir(directory: Path) -> pl.DataFrame:
+def read_csv_dir(directory: Path, location: str | None = None) -> pl.DataFrame:
+    prefix = f"{_format_name(location)}_" if location else ""
     if not directory.is_dir() or not any(directory.glob("*.csv")):
         try:
             pull_dataset(subdirs=[directory.name], local_dir=directory.parent)
@@ -78,7 +80,7 @@ def read_csv_dir(directory: Path) -> pl.DataFrame:
             raise DataMissingError(
                 f"No CSV files in {directory} and Hopsworks pull failed: {exc}"
             ) from exc
-    files = sorted(directory.glob("*.csv"))
+    files = sorted(directory.glob(f"{prefix}*.csv" if prefix else "*.csv"))
     if not files:
         raise DataMissingError(f"No CSV files found in {directory}")
     frames: list[pl.DataFrame] = []
@@ -456,8 +458,13 @@ def run_p1(
     proc_dir = root / cfg["paths"]["processed_dir"]
     proc_dir.mkdir(parents=True, exist_ok=True)
 
-    raw_snapped, raw_stats, raw_snapped_h = snap_to_hour(read_csv_dir(raw_dir))
-    live_snapped, live_stats, live_snapped_h = snap_to_hour(read_csv_dir(live_dir))
+    location = str(cfg["location"]["name"])
+    raw_snapped, raw_stats, raw_snapped_h = snap_to_hour(
+        read_csv_dir(raw_dir, location)
+    )
+    live_snapped, live_stats, live_snapped_h = snap_to_hour(
+        read_csv_dir(live_dir, location)
+    )
     live_only = set(cfg["parity"]["live_only_cols"])
     live_snapped = live_snapped.drop(
         [c for c in live_only if c in live_snapped.columns]
