@@ -48,6 +48,7 @@ scipy
 seaborn
 shap
 statsmodels
+torch>=2.16.0
 EOF
 
 python3 - "$STAGE_DIR" <<'PY'

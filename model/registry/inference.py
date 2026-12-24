@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -39,12 +40,18 @@ def _format_utc(value: Any) -> datetime:
     return dt.astimezone(UTC)
 
 
+def deep_available() -> bool:
+    return importlib.util.find_spec("torch") is not None
+
+
 def _resolve_champion_family(models_dir: Path, family: str) -> str:
     if family != "auto":
         return family
     best_family = "baseline"
     best_gain = float("-inf")
     for cand in ("baseline", "statistical", "deep"):
+        if cand == "deep" and not deep_available():
+            continue
         champ_path = models_dir / cand / "champion.json"
         if not champ_path.is_file():
             continue
