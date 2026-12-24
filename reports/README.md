@@ -1,12 +1,10 @@
-**Lahore Faces Hazardous Air Quality Levels as Temperatures Remain Mild**
+**Lahore faces hazardous air quality and high humidity, with temperatures dropping to 10.28 °C overnight.**
 
-Residents of Lahore are advised to take immediate precautions due to an active emergency alert for hazardous air quality, with the US Air Quality Index (AQI) reaching a peak of 353.75. This level significantly exceeds the safety threshold of 301.0, posing serious health risks, particularly for sensitive groups such as children, the elderly, and those with respiratory conditions.
+Residents should prioritize respiratory safety as the US Air Quality Index (AQI) remains in the hazardous range, peaking at 350.32. Current readings stand at 338.19, well above the 301.0 emergency threshold. An active emergency alert is in effect; sensitive groups and the general public should avoid outdoor exertion and keep windows closed. Additionally, a humidity advisory is active, with relative humidity currently at 91.83% and reaching a maximum of 94.88%. This high moisture level may exacerbate respiratory discomfort and increase the perception of dampness, particularly for those with asthma or allergies.
 
-Over the next 24 hours, the AQI is expected to fluctuate between a minimum of 187.36 and a maximum of 353.75, remaining in the "Unhealthy" to "Hazardous" categories. Public health officials recommend minimizing outdoor activities, keeping windows closed, and using air purifiers indoors to mitigate exposure.
+Meteorological conditions remain stable but cold. Temperatures will fluctuate between a low of 10.28 °C and a high of 19.37 °C, with the current temperature at 12.32 °C. No precipitation is expected, with rain accumulation at 0.00 mm for the next 24 hours. Wind speeds are light, ranging from 1.08 m/s to 1.53 m/s, which may limit natural air dispersion, contributing to the persistent high AQI levels.
 
-Meteorological conditions will remain relatively stable with no precipitation expected. Rainfall is forecast to stay at 0.00 mm throughout the period. Temperatures will range from a low of 11.81 °C to a high of 18.65 °C, with the current reading at 18.61 °C. Humidity levels will vary between 61.14% and 90.05%, currently sitting at 77.01%.
-
-Wind speeds will be light, ranging from 0.96 m/s to 1.84 m/s, with the current speed at 0.96 m/s (approximately 3.4 km/h). The UV index is low, peaking at 2.73 with a minimum of 0.00, indicating minimal risk from solar radiation. Despite the mild weather, the primary concern remains the severe air pollution, which requires strict adherence to safety guidelines to protect public health.
+UV exposure is minimal, with the index ranging from 0.00 to 1.86, currently at 0.00. While sun protection is less critical due to low UV, the combination of cold temperatures and high humidity requires appropriate layering. Public safety officials recommend limiting outdoor activities, especially during peak pollution hours, and monitoring air quality updates closely. The lack of wind and rain means pollutants are likely to remain trapped near the ground, maintaining hazardous conditions throughout the period.
 
 ## 24-Hour Hourly Forecast (UTC)
 
@@ -14,27 +12,27 @@ Wind speeds will be light, ranging from 0.96 m/s to 1.84 m/s, with the current s
 
 | Forecast Time (UTC) | AQI | Temp (°C) | Humidity (%) | UV | Wind (m/s) | Rain (mm) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-12-24T07:00:00+00:00` | 224.7 | 17.8 | 66.3 | 2.17 | 1.10 | 0.00 |
-| `2026-12-24T08:00:00+00:00` | 229.4 | 18.4 | 63.1 | 1.76 | 1.19 | 0.00 |
-| `2026-12-24T09:00:00+00:00` | 232.3 | 18.6 | 61.2 | 1.07 | 1.29 | 0.00 |
-| `2026-12-24T10:00:00+00:00` | 234.4 | 18.6 | 61.1 | 0.45 | 1.29 | 0.00 |
-| `2026-12-24T11:00:00+00:00` | 237.2 | 18.3 | 68.6 | 0.04 | 1.27 | 0.00 |
-| `2026-12-24T12:00:00+00:00` | 245.4 | 16.7 | 73.9 | 0.00 | 1.39 | 0.00 |
-| `2026-12-24T13:00:00+00:00` | 244.4 | 15.5 | 76.9 | 0.00 | 1.48 | 0.00 |
-| `2026-12-24T14:00:00+00:00` | 255.8 | 14.3 | 79.2 | 0.00 | 1.52 | 0.00 |
-| `2026-12-24T15:00:00+00:00` | 263.6 | 13.3 | 83.0 | 0.00 | 1.54 | 0.00 |
-| `2026-12-24T16:00:00+00:00` | 269.1 | 12.7 | 87.0 | 0.00 | 1.55 | 0.00 |
-| `2026-12-24T17:00:00+00:00` | 276.2 | 12.1 | 88.7 | 0.00 | 1.59 | 0.00 |
-| `2026-12-24T18:00:00+00:00` | 281.7 | 11.8 | 90.1 | 0.00 | 1.51 | 0.00 |
-| `2026-12-24T19:00:00+00:00` | 187.4 | 15.8 | 71.7 | 0.05 | 1.84 | 0.00 |
-| `2026-12-24T20:00:00+00:00` | 221.3 | 15.9 | 69.6 | 0.34 | 1.52 | 0.00 |
-| `2026-12-24T21:00:00+00:00` | 223.1 | 15.6 | 71.5 | 0.33 | 1.52 | 0.00 |
-| `2026-12-24T22:00:00+00:00` | 225.0 | 15.7 | 71.9 | 0.39 | 1.44 | 0.00 |
-| `2026-12-24T23:00:00+00:00` | 226.0 | 15.6 | 72.5 | 0.36 | 1.39 | 0.00 |
-| `2026-12-25T00:00:00+00:00` | 227.0 | 15.6 | 73.4 | 0.29 | 1.38 | 0.00 |
-| `2026-12-25T01:00:00+00:00` | 227.0 | 15.8 | 73.2 | 0.20 | 1.46 | 0.00 |
-| `2026-12-25T02:00:00+00:00` | 225.9 | 15.9 | 73.0 | 0.15 | 1.42 | 0.00 |
-| `2026-12-25T03:00:00+00:00` | 225.6 | 16.3 | 72.0 | 0.32 | 1.31 | 0.00 |
-| `2026-12-25T04:00:00+00:00` | 226.0 | 16.9 | 70.8 | 0.68 | 1.21 | 0.00 |
-| `2026-12-25T05:00:00+00:00` | 226.5 | 17.5 | 68.8 | 1.11 | 1.29 | 0.00 |
-| `2026-12-25T06:00:00+00:00` | 353.8 | 18.6 | 77.0 | 2.73 | 0.96 | 0.00 |
+| `2026-12-24T19:00:00+00:00` | 285.7 | 11.3 | 92.5 | 0.00 | 1.50 | 0.00 |
+| `2026-12-24T20:00:00+00:00` | 287.4 | 11.1 | 94.1 | 0.00 | 1.44 | 0.00 |
+| `2026-12-24T21:00:00+00:00` | 288.8 | 10.9 | 94.9 | 0.00 | 1.41 | 0.00 |
+| `2026-12-24T22:00:00+00:00` | 291.1 | 10.9 | 94.0 | 0.03 | 1.36 | 0.00 |
+| `2026-12-24T23:00:00+00:00` | 296.2 | 10.9 | 93.2 | 0.05 | 1.28 | 0.00 |
+| `2026-12-25T00:00:00+00:00` | 288.8 | 10.8 | 94.1 | 0.00 | 1.40 | 0.00 |
+| `2026-12-25T01:00:00+00:00` | 310.8 | 10.3 | 94.8 | 0.00 | 1.45 | 0.00 |
+| `2026-12-25T02:00:00+00:00` | 307.7 | 10.5 | 94.0 | 0.00 | 1.44 | 0.00 |
+| `2026-12-25T03:00:00+00:00` | 310.5 | 11.7 | 92.5 | 0.08 | 1.43 | 0.00 |
+| `2026-12-25T04:00:00+00:00` | 310.2 | 13.7 | 87.8 | 0.56 | 1.29 | 0.00 |
+| `2026-12-25T05:00:00+00:00` | 313.5 | 15.8 | 80.4 | 1.23 | 1.20 | 0.00 |
+| `2026-12-25T06:00:00+00:00` | 313.0 | 17.6 | 72.9 | 1.78 | 1.08 | 0.00 |
+| `2026-12-25T07:00:00+00:00` | 316.6 | 18.6 | 68.7 | 1.86 | 1.08 | 0.00 |
+| `2026-12-25T08:00:00+00:00` | 316.2 | 19.2 | 63.5 | 1.63 | 1.29 | 0.00 |
+| `2026-12-25T09:00:00+00:00` | 319.0 | 19.4 | 60.8 | 1.03 | 1.36 | 0.00 |
+| `2026-12-25T10:00:00+00:00` | 322.3 | 19.0 | 63.1 | 0.42 | 1.27 | 0.00 |
+| `2026-12-25T11:00:00+00:00` | 327.6 | 18.4 | 68.4 | 0.10 | 1.25 | 0.00 |
+| `2026-12-25T12:00:00+00:00` | 336.5 | 17.1 | 75.5 | 0.00 | 1.28 | 0.00 |
+| `2026-12-25T13:00:00+00:00` | 341.2 | 15.8 | 79.8 | 0.00 | 1.31 | 0.00 |
+| `2026-12-25T14:00:00+00:00` | 346.6 | 14.9 | 82.6 | 0.00 | 1.32 | 0.00 |
+| `2026-12-25T15:00:00+00:00` | 350.3 | 14.2 | 85.9 | 0.00 | 1.40 | 0.00 |
+| `2026-12-25T16:00:00+00:00` | 349.8 | 13.4 | 88.9 | 0.00 | 1.47 | 0.00 |
+| `2026-12-25T17:00:00+00:00` | 345.2 | 12.8 | 90.4 | 0.00 | 1.53 | 0.00 |
+| `2026-12-25T18:00:00+00:00` | 338.2 | 12.3 | 91.8 | 0.00 | 1.52 | 0.00 |
