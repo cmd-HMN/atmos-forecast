@@ -74,6 +74,7 @@ def create_app(
             "docs": "/docs",
             "health": "/api/health",
             "endpoints": [
+                "/api/models",
                 "/api/forecast",
                 "/api/report",
                 "/api/report/chart",

@@ -32,7 +32,7 @@ jobs:
         run: |
           cp sample.config.yaml config.yaml
           uv run --no-dev python -m data pull --subdir raw --subdir live
-          uv run --no-dev python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
+          uv run --no-dev python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline', 'statistical'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
 
       - name: Refresh processed features
         run: |

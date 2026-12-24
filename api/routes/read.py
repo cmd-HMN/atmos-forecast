@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
@@ -29,14 +29,16 @@ def get_models(request: Request) -> dict[str, Any]:
 def get_forecast(
     request: Request,
     limit: int = Query(default=216, ge=1, le=2000),
-    family: str | None = Query(default=None),
+    family: Literal["auto", "baseline", "statistical", "deep"] | None = Query(
+        default=None
+    ),
 ) -> dict[str, Any]:
     try:
         return _get_state(request).forecast_payload(limit=limit, family=family)
     except DataMissingError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
+            detail="Requested model family or forecast artifacts are not available.",
         ) from exc
 
 

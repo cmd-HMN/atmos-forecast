@@ -217,9 +217,10 @@ class ApiState:
                 for item in list(res.get("hourly", []))
             ]
             latest = hourly[-1] if hourly else None
+            resolved_family = str(res.get("family") or family)
             return {
-                "family": family,
-                "champion": self.champion_info(family),
+                "family": resolved_family,
+                "champion": self.champion_info(resolved_family),
                 "count": len(hourly),
                 "latest": latest,
                 "hourly": hourly,
@@ -243,9 +244,11 @@ class ApiState:
             bucket["predictions"][str(row["metric"])] = float(row["forecast"])
         hourly = [by_time[k] for k in sorted(by_time.keys())[-24:]]
         latest = hourly[-1] if hourly else None
+        active_champ = self.champion_info("auto") or self.champion_info("baseline")
+        active_family = str((active_champ or {}).get("family", "baseline"))
         return {
-            "family": "baseline",
-            "champion": self.champion_info("baseline"),
+            "family": active_family,
+            "champion": active_champ,
             "count": len(hourly),
             "latest": latest,
             "hourly": hourly,

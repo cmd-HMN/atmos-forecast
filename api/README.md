@@ -32,11 +32,11 @@ Contents
 | --- | --- |
 | `GET /api/health` | Service status, active champions by family (`baseline`, `statistical`), and background job lock status |
 | `GET /api/models` | Registered model families, champions, and leaderboards (`baseline`, `statistical`, `deep`) |
-| `GET /api/forecast` | Live 24h hourly forecast curve (`t+1h..t+24h`) for all 6 metrics; supports `?family=baseline` (default) or `?family=statistical` |
+| `GET /api/forecast` | Live 24h hourly forecast curve (`t+1h..t+24h`) for all 6 metrics; supports `?family=auto|baseline|statistical|deep` and `?limit=216` (defaults to active global champion) |
 | `GET /api/report` | Latest news-style weather report (`reports/README.md` + `reports.jsonl`) |
 | `GET /api/report/chart` | 2×3 24-hour forecast PNG chart (`reports/latest_forecast.png`) |
-| `GET /api/alerts` | Active hazard alerts (`general_public`, `sensitive_groups`, `outdoor_workers`) |
-| `GET /api/drift` | Data/model drift events and failed LLM call log |
+| `GET /api/alerts` | Active hazard alerts (`general_public`, `sensitive_groups`, `outdoor_workers`); supports `?hours=24` |
+| `GET /api/drift` | Data/model drift events and failed LLM call log; supports `?limit=50` |
 | `GET /api/insights` | SHAP/LIME JSON summaries and static EDA/model chart URLs (`/assets/...`) |
 
 ### Protected Cron-Ping Endpoints (`POST`, Header `X-API-Key: <CRON_SECRET>`)
@@ -48,10 +48,10 @@ Contents
 
 ## GitHub Report Sync & Status Monitoring
 
-- **Automatic report publishing (`api/github_sync.py`):** When `GITHUB_TOKEN` is set in HF Space Secrets, every generated daily or alert briefing (`reports/README.md` + `reports/latest_forecast.png`) is committed atomically to `cmd-HMN/atmos-forecast` (`main`) with `[skip ci]` so it does not re-trigger `deploy_hf.yml`.
+- **Automatic report publishing (`api/github_sync.py`):** When `GITHUB_TOKEN` is set in HF Space Secrets, daily briefings (`POST /api/trigger/daily` only — 0 GitHub commits on hourly runs) commit `reports/README.md` + `reports/latest_forecast.png` atomically to `cmd-HMN/atmos-forecast` (`main`) with `[skip ci]` so it does not re-trigger `deploy_hf.yml`.
 - **How to check completion:**
-  - `GET /api/health` reports `running_job`, `last_job`, `last_status`, and `last_run_utc`.
-  - `GET /api/report` returns the latest briefing markdown and `latest_record.time_utc`.
+  - `GET /api/health` reports nested `job` status (`job.running`, `job.current_job`, `job.last_job`, `job.last_status`, `job.last_run_utc`, `job.last_error`).
+  - `GET /api/report` returns the latest briefing markdown and `latest.time_utc`.
   - GitHub `main` shows a fresh `docs(report): update daily weather report [skip ci]` commit immediately after the daily HF run completes.
 
 ## Environment Secrets & Variables
