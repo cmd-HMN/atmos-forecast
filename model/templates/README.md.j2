@@ -26,6 +26,7 @@ Contents
 - [Champion vs 24h Persistence Baseline (`test` split)](#champion-vs-24h-persistence-baseline-test-split)
 - [Best Model per Target](#best-model-per-target)
 - [Statistical Family Benchmark (`model/statistical/`)](#statistical-family-benchmark-modelstatistical)
+- [Deep Learning Family Benchmark (`model/deep/`)](#deep-learning-family-benchmark-modeldeep)
 - [Explainability (SHAP & LIME)](#explainability-shap--lime)
 - [Saved Model Artifacts (`models/`)](#saved-model-artifacts-models)
 - [Quick Start (CLI)](#quick-start-cli)
@@ -101,62 +102,35 @@ Contents
 
 ---
 
-## Statistical Family Benchmark (`model/statistical/`)
+{% for bench in family_benchmarks %}
+## {{ bench.title }}
 
-Registered via `@ModelRegistry.register` across both the 20-feature `series_*.parquet` variant (`fourier_ols_v1_series`, `prophet_v1_series`) and the 154-feature `tab_scaled` variant (`fourier_ridge_v2_tab_scaled`, `prophet_exog_v2_tab_scaled`):
+{{ bench.description }}
 
-| Model | Mean Test RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_wind_speed` | `y_raining` | `y_rain_wet_mm` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `persistence_24h` | 0.00% | 0/9 | 28.455 | 1.972 | 9.978 | 1.079 | 0.322 | 2.077 |
-| **`fourier_ridge_v2_tab_scaled`** *(Global Champion)* | **+16.02%** | **9/9** | 23.383 | **1.796** | **8.701** | **0.957** | **0.244** | 1.681 |
-| **`prophet_exog_v2_tab_scaled`** | **+14.39%** | **9/9** | **23.026** | 1.862 | 9.168 | 1.020 | **0.244** | 1.681 |
-| `fourier_ols_v1_series` | +12.63% | 9/9 | 23.203 | 1.850 | 8.906 | 0.983 | 0.305 | **1.667** |
-| `prophet_v1_series` (`growth="flat"`) | +12.22% | 9/9 | 23.106 | 1.857 | 8.841 | 0.995 | 0.305 | **1.667** |
-| `SARIMAX(1,0,1)` *(diagnostic only)* | +4.38% | 7/9 | 24.124 | 2.635 | 10.808 | 0.990 | 0.305 | 1.668 |
+| Model | Mean Test RMSE Gain | KPIs Beaten | {% for label in bench.target_labels %}{{ label }} | {% endfor %}{{ "" }}
+| --- | ---: | ---: | {% for _ in bench.target_labels %}---: | {% endfor %}{{ "" }}
+{% for row in bench.rows %}
+| {% if row.is_champion %}**`{{ row.model }}`** *(Champion)*{% else %}`{{ row.model }}`{% endif %} | {{ "%+.2f"|format(row.mean_rmse_gain_pct) }}% | {{ row.kpis_beaten }} | {% for cell in row.cells %}{{ "**" ~ cell.text ~ "**" if cell.is_best else cell.text }} | {% endfor %}{{ "" }}
+{% endfor %}
 
-{% if plots.get("stat_leaderboard") %}
-![Statistical Family Benchmark](../{{ plots.get("stat_leaderboard") }})
+{% for pkey in bench.plot_keys %}
+{% if plots.get(pkey) %}
+![{{ bench.plot_captions[pkey] }}](../{{ plots.get(pkey) }})
+
 {% endif %}
-
-{% if plots.get("stat_traces") %}
-![7-Day Statistical Forecast Traces](../{{ plots.get("stat_traces") }})
+{% endfor %}
+{% if bench.champion and bench.champion.registry_key %}
+- **Champion:** `{{ bench.champion.registry_key }}` — **{{ "%.2f"|format(bench.champion.mean_rmse_gain_pct) }}%** Test RMSE gain, **{{ "%.2f"|format(bench.champion.val_rmse_gain_pct) }}%** validation gain, {{ bench.champion.kpis_beaten }}/{{ bench.champion.kpis_total }} KPIs beaten.
 {% endif %}
-
-{% if plots.get("prophet_comp") %}
-![Prophet Decomposition — Lahore AQI](../{{ plots.get("prophet_comp") }})
-{% endif %}
-
-- **Why `fourier_ridge_v2_tab_scaled` is the active global champion (`family="auto"`):** Combining 154 `tab_scaled` features + 8 Fourier harmonics with 24h delta `RidgeCV` and removing `class_weight="balanced"` from rain `LogisticRegression` lifted `y_raining` RMSE from `0.304` to `0.244` (`+24.3%`) and overall Test gain to **`+16.02%`** (`+16.15%` Val, 9/9 KPIs), beating `linear_v4_tab_scaled` (`+14.05%`) by `+1.97 pp`.
-- **Prophet v2 (`prophet_exog_v2_tab_scaled`):** Adding causal exogenous regressors to flat-growth Prophet achieved **`+14.39%`** Test gain (9/9 KPIs) and the best statistical `y_aqi` RMSE (`23.026`).
-- **Automated drift retraining:** `tools/drift/tools.py` retrains `family="all"` (`baseline` + `statistical`) when model drift crosses threshold on daily runs and promotes only if validation RMSE beats the existing champion. `SARIMAX` (`+4.38%`) remains an unregistered diagnostic benchmark.
-
----
-
-## Deep Learning Family Benchmark (`model/deep/`)
-
-Registered via `@ModelRegistry.register` on 72-hour sliding sequence windows (`seq_{train,val,test}.npz`, `(N, 72, 154)`, [deep_p1.ipynb](notebooks/deep_p1.ipynb)) with exact 24h persistence skip connections (`p_scaled + delta`), highway linear skips from `X[:, -1, :]`, and RMSE-gain-aligned multi-task loss:
-
-| Model | Mean Test RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_uv_index` | `y_wind_speed` | `y_raining` | `y_rain_wet_mm` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `persistence_24h` | 0.00% | 0/9 | 28.362 | 1.961 | 9.992 | 0.513 | 1.071 | 0.318 | 2.074 |
-| **`deep_ensemble_v5_seq`** *(Deep Champion)* | **+16.02%** | **9/9** | **23.401** | **1.823** | **8.805** | **0.448** | 0.891 | 0.239 | 1.726 |
-| `itransformer_res_v3_seq` | +13.85% | 9/9 | 24.252 | 1.883 | 8.962 | 0.484 | 0.909 | **0.237** | 1.746 |
-| `dlinear_grn_v4_seq` | +13.75% | 9/9 | 24.404 | 1.867 | 8.939 | 0.460 | 0.962 | 0.240 | **1.718** |
-| `res_bigru_v1_seq` | +12.98% | 9/9 | 24.774 | 1.941 | 9.441 | 0.475 | **0.886** | 0.242 | 1.733 |
-| `patchtst_res_v2_seq` | +12.98% | 9/9 | 23.991 | 1.929 | 9.183 | 0.478 | 0.917 | 0.244 | 1.753 |
-
-{% if plots.get("deep_leaderboard") %}
-![Deep Learning Family Benchmark](../{{ plots.get("deep_leaderboard") }})
-{% endif %}
-
-{% if plots.get("deep_traces") %}
-![7-Day Deep Learning Forecast Traces](../{{ plots.get("deep_traces") }})
-{% endif %}
-
-- **All-time records on wind, UV, and rain:** `deep_ensemble_v5_seq` (`+16.02%` Test, `+15.77%` Val, 9/9 KPIs) matches `fourier_ridge_v2_tab_scaled` (`+16.02%`) overall while setting the lowest Test RMSE across all 3 families on `y_wind_speed` (`0.886` BiGRU / `0.891` ensemble), `y_uv_index` (`0.448`), and `y_raining` (`0.237` iTransformer / `0.239` ensemble).
+{% if bench.family == "statistical" %}
+- **Automated drift retraining:** `tools/drift/tools.py` retrains `family="all"` (`baseline` + `statistical`, plus `deep` when `torch` is available) when model drift crosses threshold on daily runs and promotes only if validation RMSE beats the existing champion.
+{% else %}
+- **How the deep family runs:** `models/deep` is pulled from Hopsworks at API startup, considered by `family="auto"` when `torch` is installed, and included in drift retraining by default when `torch` is available (`ATMOS_RETRAIN_DEEP=0` disables deep retraining).
 - **CPU-safe lazy PyTorch:** Weights are stored as device-agnostic CPU NumPy arrays inside standard `.pkl` bundles and `torch` is lazily imported (`uv sync --extra deep`), keeping CPU-only CI and HuggingFace Spaces lightweight.
+{% endif %}
 
 ---
+{% endfor %}
 
 ## Explainability (SHAP & LIME)
 
@@ -204,6 +178,7 @@ Model-agnostic explainability (`model/explain/`, [analysis_p1.ipynb](notebooks/a
 ```bash
 uv run atmos model
 uv run atmos model --family baseline
+uv run --extra deep atmos model --family deep
 uv run atmos model --models linear_v2_tab_scaled linear_v4_tab_scaled
 uv run atmos model --eval-only
 uv run atmos model --push

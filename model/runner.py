@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,162 @@ from common.eta import ETATracker
 from common.exceptions import DataMissingError, PipelineError
 from common.jinja import ReadmeGenerator
 from common.logging import log_exception, setup_logging
+
+_FAMILY_TARGETS: tuple[str, ...] = (
+    "y_aqi",
+    "y_temp",
+    "y_humidity",
+    "y_uv_index",
+    "y_wind_speed",
+    "y_raining",
+    "y_rain_wet_mm",
+)
+
+_FAMILY_SECTION_META: dict[str, dict[str, Any]] = {
+    "statistical": {
+        "title": "Statistical Family Benchmark (`model/statistical/`)",
+        "description": (
+            "Registered via `@ModelRegistry.register` across both the 20-feature "
+            "`series_*.parquet` variant (`fourier_ols_v1_series`, `prophet_v1_series`) "
+            "and the 154-feature `tab_scaled` variant (`fourier_ridge_v2_tab_scaled`, "
+            "`prophet_exog_v2_tab_scaled`):"
+        ),
+        "plot_keys": ("stat_leaderboard", "stat_traces", "prophet_comp"),
+        "plot_captions": {
+            "stat_leaderboard": "Statistical Family Benchmark",
+            "stat_traces": "7-Day Statistical Forecast Traces",
+            "prophet_comp": "Prophet Decomposition — Lahore AQI",
+        },
+    },
+    "deep": {
+        "title": "Deep Learning Family Benchmark (`model/deep/`)",
+        "description": (
+            "Registered via `@ModelRegistry.register` on 72-hour sliding sequence windows "
+            "(`seq_{train,val,test}.npz`, `(N, 72, 154)`, "
+            "[deep_p1.ipynb](notebooks/deep_p1.ipynb)) with exact 24h persistence skip "
+            "connections (`p_scaled + delta`), highway linear skips from `X[:, -1, :]`, "
+            "and RMSE-gain-aligned multi-task loss:"
+        ),
+        "plot_keys": ("deep_leaderboard", "deep_traces"),
+        "plot_captions": {
+            "deep_leaderboard": "Deep Learning Family Benchmark",
+            "deep_traces": "7-Day Deep Learning Forecast Traces",
+        },
+    },
+}
+
+
+def _build_family_benchmark(
+    models_dir: Path,
+    family: str,
+    rows_override: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    meta = _FAMILY_SECTION_META.get(family)
+    leaderboard_path = models_dir / family / "leaderboard.json"
+    if meta is None:
+        return None
+    raw_rows: list[dict[str, Any]] = []
+    if rows_override:
+        raw_rows = [
+            r
+            for r in rows_override
+            if str(r.get("family")) in ("reference", family)
+        ]
+    if len(raw_rows) <= 1:
+        if not leaderboard_path.is_file():
+            return None
+        raw_rows = json.loads(leaderboard_path.read_text(encoding="utf-8"))
+    rows = [
+        r
+        for r in raw_rows
+        if str(r.get("family")) in ("reference", family)
+    ]
+    if not rows:
+        return None
+    rows.sort(
+        key=lambda r: (
+            0 if str(r.get("family")) == "reference" else 1,
+            -float(r.get("mean_rmse_gain_pct", 0.0)),
+            str(r.get("model", "")),
+        )
+    )
+    champion: dict[str, Any] = {}
+    champion_path = models_dir / family / "champion.json"
+    if champion_path.is_file():
+        champion = json.loads(champion_path.read_text(encoding="utf-8"))
+    champion_key = str(champion.get("registry_key", ""))
+
+    best_by_target: dict[str, float] = {}
+    for tgt in _FAMILY_TARGETS:
+        col = f"{tgt}_rmse"
+        vals = [float(r[col]) for r in rows if col in r]
+        if vals:
+            best_by_target[tgt] = min(vals)
+
+    table_rows: list[dict[str, Any]] = []
+    for r in rows:
+        cells: list[dict[str, Any]] = []
+        for tgt in _FAMILY_TARGETS:
+            col = f"{tgt}_rmse"
+            if col not in r:
+                cells.append({"text": "", "is_best": False})
+                continue
+            val = float(r[col])
+            is_best = (
+                tgt in best_by_target
+                and abs(val - best_by_target[tgt]) < 1e-9
+            )
+            cells.append({"text": f"{val:.3f}", "is_best": is_best})
+        table_rows.append(
+            {
+                "model": str(r["model"]),
+                "mean_rmse_gain_pct": float(r.get("mean_rmse_gain_pct", 0.0)),
+                "kpis_beaten": str(r.get("kpis_beaten", "0/0")),
+                "is_champion": str(r["model"]) == champion_key,
+                "cells": cells,
+            }
+        )
+
+    return {
+        "family": family,
+        "title": meta["title"],
+        "description": meta["description"],
+        "target_labels": [f"`{t}`" for t in _FAMILY_TARGETS],
+        "rows": table_rows,
+        "champion": champion,
+        "plot_keys": list(meta["plot_keys"]),
+        "plot_captions": meta["plot_captions"],
+    }
+
+
+def _saved_artifacts(models_dir: Path, root: Path) -> list[dict[str, Any]]:
+    from model.registry import ModelRegistry
+
+    _register_builtin_families()
+    family_order = {"baseline": 0, "statistical": 1, "deep": 2}
+    keys = sorted(
+        ModelRegistry.list_keys(),
+        key=lambda k: (family_order.get(ModelRegistry.get(k).family, 9), k),
+    )
+    artifacts: list[dict[str, Any]] = []
+    for key in keys:
+        inst = ModelRegistry.create(key)
+        path = inst.artifact_path(models_dir)
+        if not path.is_file():
+            continue
+        try:
+            rel = str(path.relative_to(root))
+        except ValueError:
+            rel = str(path)
+        artifacts.append(
+            {
+                "path": rel,
+                "family": inst.family,
+                "size_kb": round(path.stat().st_size / 1024.0, 1),
+                "description": inst.description,
+            }
+        )
+    return artifacts
 
 
 def _register_builtin_families() -> None:
@@ -292,7 +449,7 @@ class ModelRunner:
         candidates: list[dict[str, Any]],
         plots: dict[str, str],
     ) -> None:
-        from model.core.data import KPI_TARGETS
+        from model.core.data import KPI_TARGETS, resolve_models_dir
 
         test_comp = comparison_df.filter(pl.col("split") == "test")
         champ_test_rows: list[dict[str, Any]] = []
@@ -314,17 +471,30 @@ class ModelRunner:
                     "improved": by_m["rmse"]["improved"],
                 }
             )
-        artifacts = [
-            {
-                "path": c["artifact_path"],
-                "family": c["family"],
-                "size_kb": c["size_kb"],
-                "description": c["description"],
-            }
-            for c in candidates
+        models_dir = resolve_models_dir(self.cfg, root=self.root)
+        artifacts = _saved_artifacts(models_dir, self.root)
+        if not artifacts:
+            artifacts = [
+                {
+                    "path": c["artifact_path"],
+                    "family": c["family"],
+                    "size_kb": c["size_kb"],
+                    "description": c["description"],
+                }
+                for c in candidates
+            ]
+        lb_dicts = leaderboard_df.to_dicts()
+        family_benchmarks = [
+            bench
+            for family in ("statistical", "deep")
+            if (
+                bench := _build_family_benchmark(
+                    models_dir, family, rows_override=lb_dicts
+                )
+            )
+            is not None
         ]
         per_target_matrix: list[dict[str, Any]] = []
-        lb_dicts = leaderboard_df.to_dicts()
         model_names = [str(r["model"]) for r in lb_dicts]
         for tgt in KPI_TARGETS:
             col = f"{tgt}_rmse"
@@ -350,6 +520,7 @@ class ModelRunner:
             "per_target_matrix": per_target_matrix,
             "champion_test_rows": champ_test_rows,
             "artifacts": artifacts,
+            "family_benchmarks": family_benchmarks,
             "plots": plots,
         }
         self.generator.render("README.md.j2", context, self.readme_path)
