@@ -194,6 +194,7 @@ uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocess
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-24](https://github.com/cmd-HMN/atmos-forecast/commit/b1ea210391b5f6a750896d7d0a4ebeb048173307) - **Feat:** promote PyTorch deep learning sequence family, enforce val-only selection, and harden API/trigger safety
 - [2026-12-19](https://github.com/cmd-HMN/atmos-forecast/commit/14b95156e62e73a5ed14625da3d7010caecf74d2) - **Feat:** promote FourierRidge v2 (+16.02%) and ProphetExog v2 (+14.39%) with auto-champion inference and HF Space serving
 - [2026-12-19](https://github.com/cmd-HMN/atmos-forecast/commit/abaa3da2845d05be0a6c716404084642a8a6327c) - **Feat:** auto-sync generated reports to GitHub and update READMEs
 - [2026-12-19](https://github.com/cmd-HMN/atmos-forecast/commit/52acf0dfaa15cb801751010b5cbca421a3380719) - **Feat:** add HuggingFace Space FastAPI backend, Gradio entrypoint, and auto-deploy workflow
