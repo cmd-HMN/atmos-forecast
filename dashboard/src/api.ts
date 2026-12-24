@@ -1,7 +1,7 @@
-export const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ??
-  (import.meta.env.DEV ? "" : "https://cmd-hmn-atmos.hf.space")
-).replace(/\/$/, "");
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(
+  /\/$/,
+  "",
+);
 
 export type ModelFamily = "auto" | "baseline" | "statistical" | "deep";
 
@@ -274,7 +274,9 @@ export const api = {
     request<HealthPayload>("/api/health", signal, 30_000),
   forecast: (family: ModelFamily = "auto", signal?: AbortSignal) =>
     request<ForecastPayload>(
-      `/api/forecast?limit=216&family=${encodeURIComponent(family)}`,
+      family === "auto"
+        ? "/api/forecast?limit=216"
+        : `/api/forecast?limit=216&family=${encodeURIComponent(family)}`,
       signal,
       30_000,
     ),
@@ -299,6 +301,9 @@ export function assetUrl(path: string | null | undefined): string | null {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiRequestError) {
+    if (error.status === 401 || error.status === 403) {
+      return "The backend rejected authentication. Check HF_TOKEN.";
+    }
     if (error.status === 404) return "Not available from this backend yet.";
     if (error.status === 422) return "The backend rejected the request.";
     if (error.kind === "timeout") return "Request timed out.";

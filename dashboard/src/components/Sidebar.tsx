@@ -1,4 +1,12 @@
-import { ChevronLeft, ChevronRight, Clock, Layers, MapPin } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+} from "lucide-react";
+import { useState } from "react";
 
 import type {
   Champion,
@@ -8,8 +16,8 @@ import type {
 } from "../api";
 import {
   formatGain,
-  formatPktDate,
   formatPktDateTime,
+  formatPktHour,
   formatPktTime,
   parseUtc,
 } from "../lib/format";
@@ -25,7 +33,6 @@ import {
   type TempUnit,
 } from "../lib/metrics";
 import type { EngineStatus } from "../types";
-import { MetricIcon } from "./MetricIcon";
 
 interface SidebarProps {
   engine: EngineStatus;
@@ -95,8 +102,32 @@ export function Sidebar({
   const metricDefinition = METRICS[selectedMetric];
   const issueDate = parseUtc(latestPoint?.issue_time_utc ?? null);
   const issueText = issueDate
-    ? `Predicted • Issued ${formatPktDate(issueDate)} ${formatPktTime(issueDate)}`
+    ? `Predicted • Issued ${formatPktTime(issueDate)}`
     : "Predicted • Issue time unavailable";
+  const extremes = hourly
+    .map((point, index) => ({
+      point,
+      value: values[index],
+    }))
+    .filter((item) => Number.isFinite(item.value));
+  const high =
+    extremes.length > 0
+      ? extremes.reduce((best, item) => (item.value > best.value ? item : best))
+      : null;
+  const low =
+    extremes.length > 0
+      ? extremes.reduce((best, item) => (item.value < best.value ? item : best))
+      : null;
+  const extremeTime = (item: typeof high) =>
+    item
+      ? formatPktHour(
+          parseUtc(item.point.forecast_time_utc ?? item.point.issue_time_utc),
+        )
+      : "—";
+  const extremeText = (item: typeof high) =>
+    item
+      ? `${formatHeroValue(selectedMetric, item.value)} · ${extremeTime(item)}`
+      : "—";
 
   const engineTone =
     engine === "live"
@@ -178,18 +209,26 @@ export function Sidebar({
     : (champion?.mean_rmse_gain_pct ?? health?.champion_gain_pct ?? null);
   const gainLabel = hasValGain ? "Val gain" : "Test gain";
 
+  const [pinnedStatus, setPinnedStatus] = useState<
+    "engine" | "training" | "champion" | null
+  >(null);
+  const [hoveredStatus, setHoveredStatus] = useState<
+    "engine" | "training" | "champion" | null
+  >(null);
+  const statusOpen = (
+    key: "engine" | "training" | "champion",
+  ): boolean => pinnedStatus === key || hoveredStatus === key;
+  const statusHandlers = (key: "engine" | "training" | "champion") => ({
+    onMouseEnter: () => setHoveredStatus(key),
+    onMouseLeave: () =>
+      setHoveredStatus((current) => (current === key ? null : current)),
+  });
+  const toggleStatus = (key: "engine" | "training" | "champion") =>
+    setPinnedStatus((current) => (current === key ? null : key));
+
   return (
     <aside className="sidebar" aria-label="Forecast and system status">
       <div className="sidebar__top">
-        <div className="brand" aria-label="AgentWeather">
-          <span className="brand__mark" aria-hidden="true">
-            AW
-          </span>
-          <span className="brand__text">
-            <strong>AgentWeather</strong>
-            <span>Lahore forecasting</span>
-          </span>
-        </div>
         <div className="unit-toggle" role="group" aria-label="Temperature unit">
           <button
             type="button"
@@ -208,147 +247,289 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="location-card">
-        <div>
-          <div className="location-card__title">
-            <MapPin size={16} strokeWidth={2} aria-hidden="true" />
-            Lahore, PK
+      <article className="weather-card" aria-label="Focused forecast metric">
+        <div className="weather-card__head">
+          <div className="weather-card__place">
+            <div className="weather-card__city">
+              <MapPin size={16} strokeWidth={2.25} aria-hidden="true" />
+              <span>Lahore, PK</span>
+            </div>
+            <p className="weather-card__issued">{issueText}</p>
           </div>
-          <p className="location-card__sub">{issueText}</p>
+          {high && low && (
+            <div
+              className="weather-card__extremes"
+              key={`extremes-${selectedMetric}`}
+              aria-label={`24-hour ${metricDefinition.label} high and low`}
+            >
+              <span title={`High at ${extremeTime(high)} PKT`}>
+                <ArrowUp size={12} aria-hidden="true" />
+                {extremeText(high)}
+              </span>
+              <span title={`Low at ${extremeTime(low)} PKT`}>
+                <ArrowDown size={12} aria-hidden="true" />
+                {extremeText(low)}
+              </span>
+            </div>
+          )}
         </div>
-        <div className="location-card__meta">
-          <span>
-            <Clock size={13} aria-hidden="true" />
-            24h
-          </span>
-          <span>
-            <Layers size={13} aria-hidden="true" />
-            6 KPIs
-          </span>
-        </div>
-      </div>
 
-      <section className="hero-card" aria-label="Focused forecast metric">
-        <div className="hero-card__top">
-          <button
-            type="button"
-            className="hero-arrow"
-            onClick={() => onCycleMetric(-1)}
-            aria-label="Previous forecast metric"
-          >
-            <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <span className="hero-card__label">
-            {metricDefinition.label} forecast
-          </span>
-          <button
-            type="button"
-            className="hero-arrow"
-            onClick={() => onCycleMetric(1)}
-            aria-label="Next forecast metric"
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
+        <div
+          className="weather-card__metric"
+          key={`metric-${selectedMetric}-${latestValue}`}
+        >
+          <div className="weather-card__value-row">
+            <button
+              type="button"
+              className="weather-arrow"
+              onClick={() => onCycleMetric(-1)}
+              aria-label="Previous forecast metric"
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            <div className="weather-card__value" aria-live="polite">
+              {formatHeroValue(selectedMetric, latestValue)}
+            </div>
+            <button
+              type="button"
+              className="weather-arrow"
+              onClick={() => onCycleMetric(1)}
+              aria-label="Next forecast metric"
+            >
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="weather-card__unit">
+            {metricUnit(selectedMetric, tempUnit)}
+          </div>
+          <div className="weather-card__summary">
+            {summary.replace(" · ", " • ")}
+          </div>
         </div>
-        <div className="hero-card__value" aria-live="polite">
-          {formatHeroValue(selectedMetric, latestValue)}
-        </div>
-        <div className="hero-card__unit">
-          {metricUnit(selectedMetric, tempUnit)}
-        </div>
-        <div className="hero-card__pill">
-          <MetricIcon metric={selectedMetric} size={14} />
-          <span>{summary}</span>
-        </div>
-      </section>
+      </article>
 
       <div className="sidebar__status">
-        <section className="status-card" aria-label="Engine status">
-          <div className="status-card__row">
+        <section
+          className={`status-card${statusOpen("engine") ? " status-card--open" : ""}`}
+          aria-label="Engine status"
+          {...statusHandlers("engine")}
+        >
+          <button
+            type="button"
+            className="status-card__toggle"
+            aria-expanded={statusOpen("engine")}
+            onClick={() => toggleStatus("engine")}
+          >
             <span className="status-card__label">Engine status</span>
-            <span className={`chip chip--${engineTone}`}>
-              {ENGINE_BADGE[engine]}
-            </span>
+            <ChevronDown
+              className="status-card__chevron"
+              size={14}
+              aria-hidden="true"
+            />
+          </button>
+          <div className="status-card__body">
+            <div className="status-card__inner">
+              <div className="status-card__metric">
+                <span>{engineTitle}</span>
+                <span
+                  className={`status-card__badge status-card__badge--${engineTone}`}
+                >
+                  {ENGINE_BADGE[engine]}
+                </span>
+              </div>
+              <span className="status-card__hint">
+                {engine === "offline" ||
+                engine === "waking" ||
+                latencyMs === null
+                  ? "Response time unavailable"
+                  : `Response time ${Math.round(latencyMs)} ms`}
+              </span>
+              <span className="status-card__hint">{backendText}</span>
+              <span className="status-card__hint">{feedText}</span>
+            </div>
           </div>
-          <div className="status-card__metric">
-            <span>{engineTitle}</span>
-            <span className="mono">
-              {engine === "offline" || engine === "waking" || latencyMs === null
-                ? "—"
-                : `${Math.round(latencyMs)} ms`}
-            </span>
-          </div>
-          <span className="status-card__hint">{backendText}</span>
-          <span className="status-card__hint">{feedText}</span>
-        </section>
-
-        <section className="status-card" aria-label="Training and pipeline status">
-          <div className="status-card__row">
-            <span className="status-card__label">Training / pipeline</span>
-            <span className={`chip chip--${jobTone}`}>{jobBadge}</span>
-          </div>
-          <div className="status-card__metric">
-            <span>{jobPrimary}</span>
-          </div>
-          <span className="status-card__hint" title={jobHint}>
-            {jobHint}
-          </span>
         </section>
 
         <section
-          className="status-card status-card--dark"
-          aria-label="Active champion model"
+          className={`status-card${statusOpen("training") ? " status-card--open" : ""}`}
+          aria-label="Training and pipeline status"
+          {...statusHandlers("training")}
         >
-          <div className="status-card__row">
-            <span className="status-card__label">Active champion</span>
-            {championFamily && (
-              <span className="chip chip--on-dark">
-                {familyLabel(championFamily)}
+          <button
+            type="button"
+            className="status-card__toggle"
+            aria-expanded={statusOpen("training")}
+            onClick={() => toggleStatus("training")}
+          >
+            <span className="status-card__label">Training / pipeline</span>
+            <ChevronDown
+              className="status-card__chevron"
+              size={14}
+              aria-hidden="true"
+            />
+          </button>
+          <div className="status-card__body">
+            <div className="status-card__inner">
+              <div className="status-card__metric">
+                <span>{jobPrimary}</span>
+                <span
+                  className={`status-card__badge status-card__badge--${jobTone}`}
+                >
+                  {jobBadge}
+                </span>
+              </div>
+              <span className="status-card__hint" title={jobHint}>
+                {jobHint}
               </span>
-            )}
+            </div>
           </div>
-          <strong className="status-card__champion">{championName}</strong>
-          <div className="status-card__row status-card__row--end">
-            <span className="status-card__hint status-card__hint--on-dark">
-              {gainLabel}
-            </span>
-            <span className="mono status-card__gain">{formatGain(gainValue)}</span>
+        </section>
+
+        <section
+          className={`status-card${statusOpen("champion") ? " status-card--open" : ""}`}
+          aria-label="Active champion model"
+          {...statusHandlers("champion")}
+        >
+          <button
+            type="button"
+            className="status-card__toggle"
+            aria-expanded={statusOpen("champion")}
+            onClick={() => toggleStatus("champion")}
+          >
+            <span className="status-card__label">Active champion</span>
+            <ChevronDown
+              className="status-card__chevron"
+              size={14}
+              aria-hidden="true"
+            />
+          </button>
+          <div className="status-card__body">
+            <div className="status-card__inner">
+              <div className="status-card__row">
+                <strong className="status-card__champion">{championName}</strong>
+                {championFamily && (
+                  <span className="status-card__badge status-card__badge--neutral">
+                    {familyLabel(championFamily)}
+                  </span>
+                )}
+              </div>
+              <div className="status-card__row status-card__row--end">
+                <span className="status-card__hint">{gainLabel}</span>
+                <span className="mono status-card__gain">
+                  {formatGain(gainValue)}
+                </span>
+              </div>
+            </div>
           </div>
         </section>
       </div>
 
       <div className="skyline" aria-hidden="true">
-        <svg viewBox="0 0 320 138" preserveAspectRatio="xMidYMax meet">
-          <circle cx="222" cy="78" r="35" fill="#cbd5e1" opacity="0.55" />
-          <path
-            d="M0 138V108h22V82h18v26h20V68h26v40h18V92h26v16h20V58h22v32h24V76h24v62Z"
-            fill="#cbd5e1"
-            opacity="0.65"
-          />
-          <path
-            d="M0 138v-24h38V88h22v26h24V70h34v34h24v-22h26v22h30V52h28v52h26v-18h32v52Z"
-            fill="#94a3b8"
-          />
-          <g fill="#f8fafc" opacity="0.85">
-            <rect x="46" y="96" width="5" height="7" rx="1" />
-            <rect x="55" y="96" width="5" height="7" rx="1" />
-            <rect x="94" y="78" width="5" height="7" rx="1" />
-            <rect x="103" y="78" width="5" height="7" rx="1" />
-            <rect x="94" y="90" width="5" height="7" rx="1" />
-            <rect x="103" y="90" width="5" height="7" rx="1" />
-            <rect x="194" y="62" width="5" height="7" rx="1" />
-            <rect x="203" y="62" width="5" height="7" rx="1" />
-            <rect x="194" y="75" width="5" height="7" rx="1" />
-            <rect x="203" y="75" width="5" height="7" rx="1" />
-            <rect x="252" y="88" width="5" height="7" rx="1" />
-            <rect x="261" y="88" width="5" height="7" rx="1" />
-            <rect x="252" y="101" width="5" height="7" rx="1" />
-            <rect x="261" y="101" width="5" height="7" rx="1" />
+        <svg viewBox="0 0 320 270" preserveAspectRatio="xMidYMax meet">
+          <defs>
+            <pattern
+              id="aw-sky-windows"
+              width="7"
+              height="9"
+              patternUnits="userSpaceOnUse"
+            >
+              <rect
+                x="1.5"
+                y="1.5"
+                width="3.5"
+                height="5.5"
+                fill="#1e293b"
+                opacity="0.5"
+              />
+            </pattern>
+            <pattern
+              id="aw-sky-stripes"
+              width="8"
+              height="7"
+              patternUnits="userSpaceOnUse"
+            >
+              <rect
+                x="0"
+                y="1.5"
+                width="8"
+                height="3"
+                fill="#334155"
+                opacity="0.45"
+              />
+            </pattern>
+            <pattern
+              id="aw-sky-bars"
+              width="6"
+              height="10"
+              patternUnits="userSpaceOnUse"
+            >
+              <rect
+                x="0"
+                y="2"
+                width="6"
+                height="2"
+                fill="#cbd5e1"
+                opacity="0.35"
+              />
+            </pattern>
+          </defs>
+
+          <g transform="translate(-30 0) scale(1.4)">
+          <circle cx="205" cy="78" r="40" fill="#cbd5e1" opacity="0.28" />
+
+          {/* back skyline */}
+          <rect x="0" y="134" width="44" height="56" fill="#334155" />
+          <rect x="26" y="118" width="22" height="72" fill="#475569" />
+          <rect x="26" y="118" width="22" height="72" fill="url(#aw-sky-bars)" />
+          <rect x="206" y="110" width="26" height="80" fill="#475569" />
+          <rect x="206" y="110" width="26" height="80" fill="url(#aw-sky-bars)" />
+          <rect x="230" y="124" width="34" height="66" fill="#334155" />
+          <rect x="230" y="124" width="34" height="66" fill="url(#aw-sky-windows)" />
+
+          {/* tall art-deco tower */}
+          <rect x="72" y="4" width="3" height="28" fill="#94a3b8" />
+          <rect x="68" y="30" width="12" height="12" fill="#94a3b8" />
+          <rect x="63" y="42" width="22" height="14" fill="#94a3b8" />
+          <polygon points="57,56 85,56 91,72 57,72" fill="#94a3b8" />
+          <polygon points="74,56 85,56 91,72 74,72" fill="#64748b" />
+          <rect x="50" y="72" width="27" height="110" fill="#94a3b8" />
+          <rect x="77" y="72" width="24" height="110" fill="#64748b" />
+          <rect x="56" y="76" width="3" height="98" fill="#1e293b" opacity="0.4" />
+          <rect x="63" y="76" width="3" height="98" fill="#1e293b" opacity="0.4" />
+          <rect x="70" y="76" width="3" height="98" fill="#1e293b" opacity="0.4" />
+          <rect x="77" y="72" width="2" height="110" fill="#94a3b8" />
+          <rect x="84" y="76" width="3" height="98" fill="#1e293b" opacity="0.45" />
+          <rect x="91" y="76" width="3" height="98" fill="#1e293b" opacity="0.45" />
+          <rect x="67" y="46" width="14" height="2" fill="#475569" opacity="0.7" />
+          <rect x="62" y="60" width="24" height="2" fill="#475569" opacity="0.5" />
+
+          {/* mid-rise with sloped roof and banded windows */}
+          <polygon points="101,128 118,114 160,114 160,128" fill="#cbd5e1" opacity="0.6" />
+          <rect x="101" y="128" width="59" height="54" fill="#cbd5e1" opacity="0.82" />
+          <rect x="101" y="128" width="59" height="54" fill="url(#aw-sky-stripes)" />
+          <rect x="101" y="128" width="11" height="54" fill="#64748b" />
+          <rect x="126" y="114" width="3" height="14" fill="#64748b" />
+          <rect x="142" y="114" width="3" height="14" fill="#64748b" />
+          <rect x="160" y="120" width="18" height="62" fill="#64748b" />
+          <rect x="160" y="120" width="18" height="62" fill="url(#aw-sky-bars)" />
+
+          {/* right blocks */}
+          <polygon points="180,128 192,118 208,118 208,128" fill="#94a3b8" />
+          <rect x="180" y="128" width="28" height="54" fill="#94a3b8" />
+          <rect x="180" y="128" width="28" height="54" fill="url(#aw-sky-windows)" />
+          <rect x="208" y="140" width="26" height="42" fill="#64748b" />
+          <rect x="208" y="140" width="26" height="42" fill="url(#aw-sky-windows)" />
+          <rect x="234" y="152" width="32" height="30" fill="#475569" />
+          <rect x="234" y="152" width="32" height="30" fill="url(#aw-sky-bars)" />
+
+          {/* foreground base */}
+          <rect x="0" y="160" width="58" height="30" fill="#475569" />
+          <rect x="0" y="160" width="58" height="30" fill="url(#aw-sky-windows)" />
+          <rect x="58" y="176" width="88" height="14" fill="#1e293b" opacity="0.45" />
+          <rect x="252" y="168" width="68" height="22" fill="#334155" />
+          <rect x="252" y="168" width="68" height="22" fill="url(#aw-sky-bars)" />
+          <rect x="0" y="184" width="320" height="6" fill="#0f172a" opacity="0.55" />
           </g>
-          <path
-            d="M0 138v-14h44v-9h34v10h44v-13h38v14h40v-9h42v9h38v13Z"
-            fill="#475569"
-          />
         </svg>
       </div>
     </aside>
