@@ -260,3 +260,25 @@ def test_forecast_family_validation_blocks_path_traversal(tmp_path: Path) -> Non
     r_missing = client.get("/api/forecast", params={"family": "deep"})
     assert r_missing.status_code == 404
     assert str(tmp_path) not in r_missing.json()["detail"]
+
+
+def test_default_cors_allows_dashboard_origins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    app = create_app(root=tmp_path, bootstrap=False)
+    client = TestClient(app)
+
+    for origin in (
+        "https://weather.hafiz0muhmmadnoro.site",
+        "http://localhost:5173",
+    ):
+        response = client.options(
+            "/api/health",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == origin
