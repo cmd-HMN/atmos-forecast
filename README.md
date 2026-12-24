@@ -10,7 +10,7 @@
 [![Polars](https://img.shields.io/badge/polars-2.1%2B-CD792C?logo=polars&logoColor=white)](https://pola.rs)
 [![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F)](https://github.com/langchain-ai/langgraph)
 [![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699)](https://www.hopsworks.ai)
-[![Tests](https://img.shields.io/badge/tests-134%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/tests-140%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 </div>
@@ -142,7 +142,7 @@ print(state.get("report_path"))
 
 ## Benchmarks
 
-Every registered model is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Active global champion (`family="auto"`): **`fourier_ridge_v2_tab_scaled`** (`statistical` family — Delta `RidgeCV` on 154 `tab_scaled` features + 8 Fourier harmonics + uncalibrated-free `LogisticRegression`), beating persistence on **9/9 KPI targets** with **+16.02%** mean Test RMSE reduction (**+16.15%** Val), ahead of `prophet_exog_v2_tab_scaled` (**+14.39%** Test) and baseline champion `linear_v4_tab_scaled` (**+14.05%** Test).
+Every registered model is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Active global champion (`family="auto"`): **`fourier_ridge_v2_tab_scaled`** (`statistical` family — `+16.02%` Test / `+16.15%` Val, 9/9 KPIs), matched on Test by the Deep Learning champion **`deep_ensemble_v5_seq`** (`deep` family — `+16.02%` Test / `+15.77%` Val, 9/9 KPIs, new records on `y_wind_speed`, `y_uv_index`, `y_raining`), ahead of `prophet_exog_v2_tab_scaled` (`+14.39%`) and baseline champion `linear_v4_tab_scaled` (`+14.05%`).
 
 | Target | 24h Persistence RMSE | Best Registered Model | Best Test RMSE | Reduction |
 | --- | ---: | --- | ---: | ---: |
@@ -163,7 +163,7 @@ Full leaderboard tables, sanity gates, and charts are in [model/README.md](model
 ## Testing & Linting
 
 ```bash
-# Run unit test suite (134 tests, including tools/ isolation & FastAPI tests)
+# Run unit test suite (140 tests, including tools/ isolation, deep sequence & FastAPI tests)
 uv run pytest
 
 # Lint & format Python files

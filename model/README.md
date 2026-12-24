@@ -6,7 +6,7 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.9+-F7931E?logo=scikit-learn&logoColor=white)
-![Models](https://img.shields.io/badge/registered-8%20models-11557C)
+![Models](https://img.shields.io/badge/registered-13%20models-11557C)
 ![Champion](https://img.shields.io/badge/champion-fourier__ridge__v2__tab__scaled-1b9e77)
 ![Hopsworks](https://img.shields.io/badge/storage-Hopsworks-00A699)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -15,7 +15,7 @@ Extensible model registry, leakage-free CV & training runner, automated champion
 
 ---
 
-*Generated dynamically on **2026-12-06 16:12 UTC** from the live model registry run.*
+*Generated dynamically on **2026-12-24 05:25 UTC** from the live model registry run.*
 
 Contents
 
@@ -40,11 +40,11 @@ Contents
 
 | Field | Value |
 | --- | --- |
-| **Champion (Main Model)** | `linear_v4_tab_scaled` |
-| **Family / Dataset** | `baseline` / `tab_scaled` |
-| **Saved Artifact** | `models/baseline/linear_v4_tab_scaled.pkl` |
+| **Champion (Main Model)** | `fourier_ridge_v2_tab_scaled` |
+| **Family / Dataset** | `statistical` / `tab_scaled` |
+| **Saved Artifact** | `models/statistical/fourier_ridge_v2_tab_scaled.pkl` |
 | **KPI Targets Beaten vs Persistence** | `9/9` |
-| **Mean Test RMSE Reduction** | **14.05%** |
+| **Mean Test RMSE Reduction** | **16.04%** |
 | **Sanity Gates** | `PASS` (`finite=True`, `bounds=True`, `pickle_reload=True`) |
 
 ---
@@ -56,24 +56,33 @@ Contents
 | Model | Family | Dataset | Mean RMSE Gain | KPIs Beaten | Sanity Gates |
 | --- | --- | --- | ---: | ---: | --- |
 | `persistence_24h` | `reference` | `tab_raw` | 0.00% | 0/9 | PASS |
-| `linear_v1_tab_raw` | `baseline` | `tab_raw` | 2.83% | 7/9 | PASS |
-| `linear_v2_tab_scaled` | `baseline` | `tab_scaled` | 13.10% | 9/9 | PASS |
-| `linear_v3_tab_scaled` | `baseline` | `tab_scaled` | 13.23% | 9/9 | PASS |
-| `linear_v4_tab_scaled` | `baseline` | `tab_scaled` | 14.05% | 9/9 | PASS |
+| `linear_v1_tab_raw` | `baseline` | `tab_raw` | 2.72% | 7/9 | PASS |
+| `linear_v2_tab_scaled` | `baseline` | `tab_scaled` | 13.06% | 9/9 | PASS |
+| `linear_v3_tab_scaled` | `baseline` | `tab_scaled` | 13.18% | 9/9 | PASS |
+| `linear_v4_tab_scaled` | `baseline` | `tab_scaled` | 14.01% | 9/9 | PASS |
+| `fourier_ols_v1_series` | `statistical` | `series` | 12.63% | 9/9 | PASS |
+| `fourier_ridge_v2_tab_scaled` | `statistical` | `tab_scaled` | 16.04% | 9/9 | PASS |
+| `prophet_exog_v2_tab_scaled` | `statistical` | `tab_scaled` | 14.41% | 9/9 | PASS |
+| `prophet_v1_series` | `statistical` | `series` | 12.26% | 9/9 | PASS |
+| `res_bigru_v1_seq` | `deep` | `seq` | 12.98% | 9/9 | PASS |
+| `patchtst_res_v2_seq` | `deep` | `seq` | 12.98% | 9/9 | PASS |
+| `itransformer_res_v3_seq` | `deep` | `seq` | 13.85% | 9/9 | PASS |
+| `dlinear_grn_v4_seq` | `deep` | `seq` | 13.75% | 9/9 | PASS |
+| `deep_ensemble_v5_seq` | `deep` | `seq` | 16.02% | 9/9 | PASS |
 
 ### Per-Target Test RMSE (Lower is Better; Best in Bold)
 
-| Target | `persistence_24h` | `linear_v1_tab_raw` | `linear_v2_tab_scaled` | `linear_v3_tab_scaled` | `linear_v4_tab_scaled` | 
-| --- | ---: | ---: | ---: | ---: | ---: | 
-| `y_aqi` | 28.455 | 25.195 | **22.514** | 23.142 | 23.452 | 
-| `y_temp` | 1.972 | 1.916 | 1.860 | 1.857 | **1.804** | 
-| `y_humidity` | 9.978 | 9.250 | 8.721 | **8.605** | 8.660 | 
-| `y_uv_index` | 0.515 | 0.519 | 0.458 | 0.459 | **0.457** | 
-| `y_wind_speed` | 1.079 | 0.953 | 0.947 | 1.007 | **0.943** | 
-| `y_wind_u` | 1.549 | 1.343 | 1.295 | **1.283** | **1.283** | 
-| `y_wind_v` | 1.309 | 1.103 | 1.069 | **1.027** | **1.027** | 
-| `y_raining` | 0.322 | 0.486 | 0.314 | **0.304** | **0.304** | 
-| `y_rain_wet_mm` | 2.077 | 1.771 | 1.700 | **1.683** | **1.683** | 
+| Target | `persistence_24h` | `linear_v1_tab_raw` | `linear_v2_tab_scaled` | `linear_v3_tab_scaled` | `linear_v4_tab_scaled` | `fourier_ols_v1_series` | `fourier_ridge_v2_tab_scaled` | `prophet_exog_v2_tab_scaled` | `prophet_v1_series` | `res_bigru_v1_seq` | `patchtst_res_v2_seq` | `itransformer_res_v3_seq` | `dlinear_grn_v4_seq` | `deep_ensemble_v5_seq` | 
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | 
+| `y_aqi` | 28.362 | 25.158 | **22.424** | 23.019 | 23.321 | 23.128 | 23.256 | 22.942 | 23.019 | 24.774 | 23.991 | 24.252 | 24.404 | 23.401 | 
+| `y_temp` | 1.961 | 1.906 | 1.851 | 1.847 | 1.795 | 1.840 | **1.789** | 1.851 | 1.846 | 1.941 | 1.929 | 1.883 | 1.867 | 1.823 | 
+| `y_humidity` | 9.992 | 9.245 | 8.723 | **8.611** | 8.665 | 8.902 | 8.709 | 9.158 | 8.832 | 9.441 | 9.183 | 8.962 | 8.939 | 8.805 | 
+| `y_uv_index` | 0.513 | 0.519 | 0.458 | 0.459 | 0.457 | 0.481 | 0.453 | 0.453 | 0.475 | 0.475 | 0.478 | 0.484 | 0.460 | **0.448** | 
+| `y_wind_speed` | 1.071 | 0.945 | 0.940 | 1.000 | 0.936 | 0.975 | 0.948 | 1.011 | 0.986 | **0.886** | 0.917 | 0.909 | 0.962 | 0.891 | 
+| `y_wind_u` | 1.547 | 1.337 | 1.290 | 1.278 | 1.278 | **1.264** | 1.290 | 1.302 | 1.310 | 1.306 | 1.339 | 1.288 | 1.282 | 1.273 | 
+| `y_wind_v` | 1.297 | 1.095 | 1.061 | 1.019 | 1.019 | 1.046 | **1.019** | 1.038 | 1.062 | 1.077 | 1.057 | 1.075 | 1.100 | 1.052 | 
+| `y_raining` | 0.318 | 0.482 | 0.311 | 0.301 | 0.301 | 0.300 | 0.240 | 0.240 | 0.300 | 0.242 | 0.244 | **0.237** | 0.240 | 0.239 | 
+| `y_rain_wet_mm` | 2.074 | 1.769 | 1.698 | 1.682 | 1.682 | **1.666** | 1.679 | 1.679 | **1.666** | 1.733 | 1.753 | 1.746 | 1.718 | 1.726 | 
 
 ![Test RMSE Leaderboard](../assets/model/baseline_leaderboard_rmse.png)
 
@@ -85,19 +94,19 @@ Contents
 
 | Target | Baseline RMSE | Champion RMSE | RMSE Change | Baseline MAE | Champion MAE | Baseline R² | Champion R² | Improved |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `y_aqi` | 28.4554 | 23.4524 | -17.58% | 19.5127 | 16.344 | 0.6458 | 0.7594 | PASS |
-| `y_temp` | 1.9722 | 1.804 | -8.53% | 1.3493 | 1.3138 | 0.938 | 0.9481 | PASS |
-| `y_humidity` | 9.9783 | 8.6599 | -13.21% | 7.0456 | 6.3909 | 0.7756 | 0.831 | PASS |
-| `y_uv_index` | 0.515 | 0.4567 | -11.32% | 0.1861 | 0.199 | 0.9382 | 0.9514 | PASS |
-| `y_wind_speed` | 1.0789 | 0.943 | -12.6% | 0.8017 | 0.7503 | -0.3742 | -0.0497 | PASS |
-| `y_wind_u` | 1.5486 | 1.2831 | -17.14% | 1.1655 | 0.9933 | -0.1214 | 0.2302 | PASS |
-| `y_wind_v` | 1.3091 | 1.0272 | -21.53% | 0.9477 | 0.7642 | -0.3891 | 0.1448 | PASS |
-| `y_raining` | 0.3221 | 0.304 | -5.62% | 0.1038 | 0.0924 | -0.5726 | -0.4004 | PASS |
-| `y_rain_wet_mm` | 2.0767 | 1.6834 | -18.94% | 1.0068 | 0.879 | -0.4913 | 0.0201 | PASS |
+| `y_aqi` | 28.3619 | 23.2557 | -18.0% | 19.5415 | 16.2311 | 0.6389 | 0.7572 | PASS |
+| `y_temp` | 1.9607 | 1.7889 | -8.76% | 1.3441 | 1.3023 | 0.9406 | 0.9505 | PASS |
+| `y_humidity` | 9.9916 | 8.7086 | -12.84% | 7.062 | 6.3835 | 0.7726 | 0.8272 | PASS |
+| `y_uv_index` | 0.5133 | 0.4532 | -11.71% | 0.1853 | 0.2061 | 0.9374 | 0.9512 | PASS |
+| `y_wind_speed` | 1.071 | 0.9479 | -11.49% | 0.7969 | 0.7559 | -0.3799 | -0.081 | PASS |
+| `y_wind_u` | 1.5474 | 1.2895 | -16.67% | 1.167 | 1.0033 | -0.1324 | 0.2136 | PASS |
+| `y_wind_v` | 1.2973 | 1.0188 | -21.47% | 0.9396 | 0.7622 | -0.3809 | 0.1484 | PASS |
+| `y_raining` | 0.3177 | 0.2402 | -24.39% | 0.1009 | 0.0942 | -0.5733 | 0.1004 | PASS |
+| `y_rain_wet_mm` | 2.0741 | 1.6789 | -19.05% | 1.0047 | 0.877 | -0.4906 | 0.0234 | PASS |
 
 ![Champion vs Persistence](../assets/model/champion_vs_persistence.png)
 
-*Explanation (live snapshot):* Positive bars indicate lower Test RMSE than 24-hour persistence for the winning model (`linear_v4_tab_scaled`).
+*Explanation (live snapshot):* Positive bars indicate lower Test RMSE than 24-hour persistence for the winning model (`fourier_ridge_v2_tab_scaled`).
 
 ---
 
@@ -105,15 +114,15 @@ Contents
 
 | Target | Winning Model | Model Test RMSE | Persistence RMSE |
 | --- | --- | ---: | ---: |
-| `y_aqi` | `linear_v2_tab_scaled` | 22.514 | 28.4554 |
-| `y_temp` | `linear_v4_tab_scaled` | 1.804 | 1.9722 |
-| `y_humidity` | `linear_v3_tab_scaled` | 8.6054 | 9.9783 |
-| `y_uv_index` | `linear_v4_tab_scaled` | 0.4567 | 0.515 |
-| `y_wind_speed` | `linear_v4_tab_scaled` | 0.943 | 1.0789 |
-| `y_wind_u` | `linear_v3_tab_scaled` | 1.2831 | 1.5486 |
-| `y_wind_v` | `linear_v3_tab_scaled` | 1.0272 | 1.3091 |
-| `y_raining` | `linear_v3_tab_scaled` | 0.304 | 0.3221 |
-| `y_rain_wet_mm` | `linear_v3_tab_scaled` | 1.6834 | 2.0767 |
+| `y_aqi` | `linear_v2_tab_scaled` | 22.4242 | 28.3619 |
+| `y_temp` | `fourier_ridge_v2_tab_scaled` | 1.7889 | 1.9607 |
+| `y_humidity` | `linear_v3_tab_scaled` | 8.6114 | 9.9916 |
+| `y_uv_index` | `deep_ensemble_v5_seq` | 0.4482 | 0.5133 |
+| `y_wind_speed` | `res_bigru_v1_seq` | 0.8856 | 1.071 |
+| `y_wind_u` | `fourier_ols_v1_series` | 1.2644 | 1.5474 |
+| `y_wind_v` | `fourier_ridge_v2_tab_scaled` | 1.0188 | 1.2973 |
+| `y_raining` | `itransformer_res_v3_seq` | 0.2375 | 0.3177 |
+| `y_rain_wet_mm` | `fourier_ols_v1_series` | 1.6661 | 2.0741 |
 
 ---
 
@@ -139,6 +148,28 @@ Registered via `@ModelRegistry.register` across both the 20-feature `series_*.pa
 - **Why `fourier_ridge_v2_tab_scaled` is the active global champion (`family="auto"`):** Combining 154 `tab_scaled` features + 8 Fourier harmonics with 24h delta `RidgeCV` and removing `class_weight="balanced"` from rain `LogisticRegression` lifted `y_raining` RMSE from `0.304` to `0.244` (`+24.3%`) and overall Test gain to **`+16.02%`** (`+16.15%` Val, 9/9 KPIs), beating `linear_v4_tab_scaled` (`+14.05%`) by `+1.97 pp`.
 - **Prophet v2 (`prophet_exog_v2_tab_scaled`):** Adding causal exogenous regressors to flat-growth Prophet achieved **`+14.39%`** Test gain (9/9 KPIs) and the best statistical `y_aqi` RMSE (`23.026`).
 - **Automated drift retraining:** `tools/drift/tools.py` retrains `family="all"` (`baseline` + `statistical`) when model drift crosses threshold on daily runs and promotes only if validation RMSE beats the existing champion. `SARIMAX` (`+4.38%`) remains an unregistered diagnostic benchmark.
+
+---
+
+## Deep Learning Family Benchmark (`model/deep/`)
+
+Registered via `@ModelRegistry.register` on 72-hour sliding sequence windows (`seq_{train,val,test}.npz`, `(N, 72, 154)`, [deep_p1.ipynb](notebooks/deep_p1.ipynb)) with exact 24h persistence skip connections (`p_scaled + delta`), highway linear skips from `X[:, -1, :]`, and RMSE-gain-aligned multi-task loss:
+
+| Model | Mean Test RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_uv_index` | `y_wind_speed` | `y_raining` | `y_rain_wet_mm` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `persistence_24h` | 0.00% | 0/9 | 28.362 | 1.961 | 9.992 | 0.513 | 1.071 | 0.318 | 2.074 |
+| **`deep_ensemble_v5_seq`** *(Deep Champion)* | **+16.02%** | **9/9** | **23.401** | **1.823** | **8.805** | **0.448** | 0.891 | 0.239 | 1.726 |
+| `itransformer_res_v3_seq` | +13.85% | 9/9 | 24.252 | 1.883 | 8.962 | 0.484 | 0.909 | **0.237** | 1.746 |
+| `dlinear_grn_v4_seq` | +13.75% | 9/9 | 24.404 | 1.867 | 8.939 | 0.460 | 0.962 | 0.240 | **1.718** |
+| `res_bigru_v1_seq` | +12.98% | 9/9 | 24.774 | 1.941 | 9.441 | 0.475 | **0.886** | 0.242 | 1.733 |
+| `patchtst_res_v2_seq` | +12.98% | 9/9 | 23.991 | 1.929 | 9.183 | 0.478 | 0.917 | 0.244 | 1.753 |
+
+![Deep Learning Family Benchmark](../assets/model/deep_leaderboard_rmse.png)
+
+![7-Day Deep Learning Forecast Traces](../assets/model/deep_forecast_traces.png)
+
+- **All-time records on wind, UV, and rain:** `deep_ensemble_v5_seq` (`+16.02%` Test, `+15.77%` Val, 9/9 KPIs) matches `fourier_ridge_v2_tab_scaled` (`+16.02%`) overall while setting the lowest Test RMSE across all 3 families on `y_wind_speed` (`0.886` BiGRU / `0.891` ensemble), `y_uv_index` (`0.448`), and `y_raining` (`0.237` iTransformer / `0.239` ensemble).
+- **CPU-safe lazy PyTorch:** Weights are stored as device-agnostic CPU NumPy arrays inside standard `.pkl` bundles and `torch` is lazily imported (`uv sync --extra deep`), keeping CPU-only CI and HuggingFace Spaces lightweight.
 
 ---
 
@@ -168,13 +199,18 @@ Model-agnostic explainability (`model/explain/`, [analysis_p1.ipynb](notebooks/a
 | Artifact Path | Family | Size (KB) | Description |
 | --- | --- | ---: | --- |
 | `models/baseline/linear_v1_tab_raw.pkl` | `baseline` | 41.1 | OLS + balanced LogReg + wet-only OLS on tab_raw (no bounds clipping). |
-| `models/baseline/linear_v2_tab_scaled.pkl` | `baseline` | 25.1 | Ridge(alpha=100) + val-tuned LogReg + wet-only Ridge + bounds clipping on tab_scaled. |
+| `models/baseline/linear_v2_tab_scaled.pkl` | `baseline` | 25.2 | Ridge(alpha=100) + val-tuned LogReg + wet-only Ridge + bounds clipping on tab_scaled. |
 | `models/baseline/linear_v3_tab_scaled.pkl` | `baseline` | 28.6 | Per-target RidgeCV (48h-gap TimeSeriesSplit) + wind recency weights + LogReg(C=0.2) on tab_scaled. |
 | `models/baseline/linear_v4_tab_scaled.pkl` | `baseline` | 28.6 | Delta-reconstructed RidgeCV (y_hat = x(t) + yd_hat) + wind recency weights + bounds clipping on tab_scaled. |
-| `models/statistical/fourier_ridge_v2_tab_scaled.pkl` | `statistical` | 18.6 | Global champion: Delta RidgeCV on 154 tab_scaled features + 8 Fourier harmonics + calibrated LogReg. |
-| `models/statistical/prophet_exog_v2_tab_scaled.pkl` | `statistical` | 28681.5 | Flat-growth Prophet + top causal exogenous regressors from tab_scaled (`y_aqi` 23.026 RMSE). |
-| `models/statistical/fourier_ols_v1_series.pkl` | `statistical` | 25641.1 | Unregularized Fourier OLS on 20-feature `series_*.parquet`. |
-| `models/statistical/prophet_v1_series.pkl` | `statistical` | 24563.7 | Flat-growth Prophet on 20-feature `series_*.parquet`. |
+| `models/statistical/fourier_ols_v1_series.pkl` | `statistical` | 25641.1 | Statsmodels OLS + Logit with exogenous weather/AQI and diurnal/annual Fourier harmonics on series. |
+| `models/statistical/fourier_ridge_v2_tab_scaled.pkl` | `statistical` | 18.6 |  |
+| `models/statistical/prophet_exog_v2_tab_scaled.pkl` | `statistical` | 28681.5 |  |
+| `models/statistical/prophet_v1_series.pkl` | `statistical` | 24563.7 | Meta Prophet (growth=flat, daily+yearly seasonality) with exogenous weather/AQI regressors + Logit rain model on series. |
+| `models/deep/res_bigru_v1_seq.pkl` | `deep` | 1178.6 | 2-layer Bidirectional GRU + temporal attention + highway linear skip + exact 24h persistence skip on 72h seq_*.npz windows. |
+| `models/deep/patchtst_res_v2_seq.pkl` | `deep` | 1535.8 | Cross-channel PatchTST (6h overlapping patches, 2-layer Pre-LN Transformer) + highway linear skip + exact 24h persistence skip on 72h seq_*.npz. |
+| `models/deep/itransformer_res_v3_seq.pkl` | `deep` | 386.7 | Inverted Transformer (cross-variable self-attention across 154 weather/AQI tokens) + highway linear skip + exact 24h persistence skip on 72h seq_*.npz. |
+| `models/deep/dlinear_grn_v4_seq.pkl` | `deep` | 1353.1 | DLinear moving-average trend/seasonal decomposition + Gated Residual Network + highway linear skip + exact 24h persistence skip on 72h seq_*.npz. |
+| `models/deep/deep_ensemble_v5_seq.pkl` | `deep` | 4440.4 | Validation-fitted convex ensemble of ResidualBiGRU, ResidualPatchTST, ResidualITransformer, and ResidualDLinearGRN on 72h seq_*.npz windows. |
 
 ---
 

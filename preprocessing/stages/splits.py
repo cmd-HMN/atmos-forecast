@@ -338,14 +338,12 @@ def run_p4(
         encoding="utf-8",
     )
 
+    window = int(cfg["time"]["seq_window_hours"])
     horizon_hours = int(cfg["time"].get("horizon_hours", 24))
-    live_ready = (
-        tabular.filter(
-            pl.all_horizontal([pl.col(c).is_not_null() for c in feature_cols])
-        )
-        .sort("time")
-        .tail(horizon_hours)
-    )
+    clean_live = tabular.filter(
+        pl.all_horizontal([pl.col(c).is_not_null() for c in feature_cols])
+    ).sort("time")
+    live_ready = clean_live.tail(horizon_hours)
     if live_ready.height > 0:
         infer_raw = live_ready.select(["time", *feature_cols])
         infer_scaled = apply_standard_scaler(infer_raw, feature_scaler)
@@ -354,7 +352,24 @@ def run_p4(
         infer_scaled.write_parquet(proc_dir / "inference_scaled.parquet")
         infer_series.write_parquet(proc_dir / "inference_series.parquet")
 
-    window = int(cfg["time"]["seq_window_hours"])
+    seq_live = clean_live.tail(window + horizon_hours - 1)
+    if seq_live.height >= window:
+        seq_scaled = apply_standard_scaler(
+            seq_live.select(["time", *feature_cols]), feature_scaler
+        )
+        feat_mat = seq_scaled.select(feature_cols).to_numpy().astype(np.float32)
+        times_arr = seq_scaled["time"].dt.to_string("%Y-%m-%dT%H:%M:%S%z").to_numpy()
+        n_win = seq_scaled.height - window + 1
+        x_infer = np.stack(
+            [feat_mat[i : i + window] for i in range(n_win)], axis=0
+        ).astype(np.float32)
+        t_infer = times_arr[window - 1 :]
+        cast(Any, np.savez)(
+            proc_dir / "inference_seq.npz",
+            X=x_infer,
+            times=t_infer,
+            feature_cols=np.array(feature_cols),
+        )
     tab_cols = ["time", *feature_cols, *TARGET_COLS, "wind_recency_weight"]
     scaled_splits: dict[str, pl.DataFrame] = {}
     seq_splits: dict[str, dict[str, np.ndarray]] = {}

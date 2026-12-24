@@ -132,6 +132,32 @@ Registered via `@ModelRegistry.register` across both the 20-feature `series_*.pa
 
 ---
 
+## Deep Learning Family Benchmark (`model/deep/`)
+
+Registered via `@ModelRegistry.register` on 72-hour sliding sequence windows (`seq_{train,val,test}.npz`, `(N, 72, 154)`, [deep_p1.ipynb](notebooks/deep_p1.ipynb)) with exact 24h persistence skip connections (`p_scaled + delta`), highway linear skips from `X[:, -1, :]`, and RMSE-gain-aligned multi-task loss:
+
+| Model | Mean Test RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_uv_index` | `y_wind_speed` | `y_raining` | `y_rain_wet_mm` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `persistence_24h` | 0.00% | 0/9 | 28.362 | 1.961 | 9.992 | 0.513 | 1.071 | 0.318 | 2.074 |
+| **`deep_ensemble_v5_seq`** *(Deep Champion)* | **+16.02%** | **9/9** | **23.401** | **1.823** | **8.805** | **0.448** | 0.891 | 0.239 | 1.726 |
+| `itransformer_res_v3_seq` | +13.85% | 9/9 | 24.252 | 1.883 | 8.962 | 0.484 | 0.909 | **0.237** | 1.746 |
+| `dlinear_grn_v4_seq` | +13.75% | 9/9 | 24.404 | 1.867 | 8.939 | 0.460 | 0.962 | 0.240 | **1.718** |
+| `res_bigru_v1_seq` | +12.98% | 9/9 | 24.774 | 1.941 | 9.441 | 0.475 | **0.886** | 0.242 | 1.733 |
+| `patchtst_res_v2_seq` | +12.98% | 9/9 | 23.991 | 1.929 | 9.183 | 0.478 | 0.917 | 0.244 | 1.753 |
+
+{% if plots.get("deep_leaderboard") %}
+![Deep Learning Family Benchmark](../{{ plots.get("deep_leaderboard") }})
+{% endif %}
+
+{% if plots.get("deep_traces") %}
+![7-Day Deep Learning Forecast Traces](../{{ plots.get("deep_traces") }})
+{% endif %}
+
+- **All-time records on wind, UV, and rain:** `deep_ensemble_v5_seq` (`+16.02%` Test, `+15.77%` Val, 9/9 KPIs) matches `fourier_ridge_v2_tab_scaled` (`+16.02%`) overall while setting the lowest Test RMSE across all 3 families on `y_wind_speed` (`0.886` BiGRU / `0.891` ensemble), `y_uv_index` (`0.448`), and `y_raining` (`0.237` iTransformer / `0.239` ensemble).
+- **CPU-safe lazy PyTorch:** Weights are stored as device-agnostic CPU NumPy arrays inside standard `.pkl` bundles and `torch` is lazily imported (`uv sync --extra deep`), keeping CPU-only CI and HuggingFace Spaces lightweight.
+
+---
+
 ## Explainability (SHAP & LIME)
 
 Model-agnostic explainability (`model/explain/`, [analysis_p1.ipynb](notebooks/analysis_p1.ipynb)) auto-dispatches `LinearExplainer`, `TreeExplainer`, or `KernelExplainer` alongside `LimeTabularExplainer` for any registered `ModelRegistry` model and exports JSON summaries to `models/explain/`.

@@ -17,6 +17,7 @@ from common.logging import log_exception, setup_logging
 def _register_builtin_families() -> None:
     importlib.import_module("model.baseline")
     importlib.import_module("model.statistical")
+    importlib.import_module("model.deep")
 
 
 class ModelRunner:
@@ -77,6 +78,9 @@ class ModelRunner:
             inst.rain_threshold = bundle.get("rain_threshold")
             inst.clip_bounds = bool(bundle.get("clip_bounds", True))
             inst.cv_summary = list(bundle.get("cv_summary", []))
+            for extra_attr in ("delta_targets", "target_regressors", "top_k"):
+                if extra_attr in bundle and hasattr(inst, extra_attr):
+                    setattr(inst, extra_attr, bundle[extra_attr])
             metrics = inst.evaluate(
                 splits, inst.feature_cols, self.cfg, raw_splits=raw_splits
             )
@@ -219,6 +223,8 @@ class ModelRunner:
                         ("stat_leaderboard", "statistical_leaderboard_rmse.png"),
                         ("stat_traces", "statistical_forecast_traces.png"),
                         ("prophet_comp", "prophet_components_aqi.png"),
+                        ("deep_leaderboard", "deep_leaderboard_rmse.png"),
+                        ("deep_traces", "deep_forecast_traces.png"),
                     ):
                         candidate_plot = self.assets_dir / fname
                         if candidate_plot.is_file():
