@@ -71,7 +71,7 @@ alert_team_on_drift([*data_drift["events"], *model_drift["events"]])
 | `tools.forecast` | `fetch_live_observation`, `sync_dataset_from_store`, `refresh_processed_features`, `get_persistence_baseline`, `load_champion_model`, `predict_24h_forecast`, `save_forecast_to_ledger` | **Implemented** | `atmos.data`, `atmos.preprocess`, `atmos.model` |
 | `tools.alert` | `evaluate_forecast_hazards`, `check_hazards`, `load_alert_prompt`, `draft_audience_alerts` | **Implemented** | Deterministic rules + `call_llm_with_fallback` + ledger |
 | `tools.report` | `load_report_prompt`, `build_fallback_report`, `generate_weather_report`, `plot_24h_forecast`, `save_weather_report` | **Implemented** | Deterministic fallback + `call_llm_with_fallback` + `reports/` + ledger |
-| `tools.drift` | `run_split_drift_audit`, `trigger_extra_training`, `check_live_data_drift`, `check_live_model_drift`, `alert_team_on_drift` | **Implemented** | `atmos.eda`, `atmos.model`, `atmos.data` ledger |
+| `tools.drift` | `run_split_drift_audit`, `trigger_extra_training` *(retrains `baseline`/`statistical`/`gbdt` + adaptive `hybrid` SLSQP weights; supports `ATMOS_RETRAIN_DEEP=0` and `drift_severity="high"` single-model vs hybrid selection)*, `check_live_data_drift`, `check_live_model_drift`, `alert_team_on_drift` | **Implemented** | `atmos.eda`, `atmos.model`, `atmos.data` ledger |
 
 ---
 

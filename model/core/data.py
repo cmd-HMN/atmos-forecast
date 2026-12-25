@@ -114,5 +114,5 @@ def load_splits(
         and not c.startswith("y_")
         and not c.startswith("yd_")
     ]
-    tcols = [c for c in tr_split.columns if c.startswith("y_") or c.startswith("yd_")]
+    tcols = [c for c in tr_split.columns if c.startswith(("y_", "yd_"))]
     return splits, fcols, tcols

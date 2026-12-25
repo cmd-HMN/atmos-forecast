@@ -38,7 +38,7 @@ def _resolve_xgb_device(cfg: dict[str, Any]) -> str:
         import torch
 
         return "cuda" if torch.cuda.is_available() else "cpu"
-    except Exception:
+    except (ImportError, RuntimeError):
         return "cpu"
 
 

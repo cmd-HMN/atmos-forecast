@@ -66,9 +66,7 @@ def _deep_retrain_enabled() -> bool:
 
 def _hybrid_retrain_enabled() -> bool:
     flag = os.getenv("ATMOS_RETRAIN_HYBRID", "").strip().lower()
-    if flag in ("0", "false", "no", "off"):
-        return False
-    return True
+    return flag not in ("0", "false", "no", "off")
 
 
 def trigger_extra_training(
@@ -167,7 +165,7 @@ def trigger_extra_training(
                 )
             )
             _record("hybrid", hybrid_res)
-        except Exception as exc:
+        except (RuntimeError, ValueError, FileNotFoundError, OSError) as exc:
             logger.warning("Hybrid SLSQP re-fit skipped during drift retrain: %s", exc)
 
     selected_strategy = "hybrid" if best_family == "hybrid" else "single_model"

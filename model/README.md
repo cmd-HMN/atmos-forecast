@@ -41,11 +41,11 @@ Contents
 
 | Field | Value |
 | --- | --- |
-| **Champion (Main Model)** | `fourier_ridge_v2_tab_scaled` |
-| **Family / Dataset** | `statistical` / `tab_scaled` |
-| **Saved Artifact** | `models/statistical/fourier_ridge_v2_tab_scaled.pkl` |
+| **Champion (Main Model)** | `hybrid_k4_v1_hybrid` |
+| **Family / Dataset** | `hybrid` / `hybrid` |
+| **Saved Artifact** | `models/hybrid/hybrid_k4_v1_hybrid.pkl` |
 | **KPI Targets Beaten vs Persistence** | `9/9` |
-| **Mean Test RMSE Reduction** | **16.0%** |
+| **Mean Test RMSE Reduction** | **18.58%** (`+18.74%` Val) |
 | **Sanity Gates** | `PASS` (`finite=True`, `bounds=True`, `pickle_reload=True`) |
 
 ---
@@ -73,6 +73,12 @@ Contents
 | `tsmixer_res_v6_seq` | `deep` | `seq` | 14.06% | 9/9 | PASS |
 | `timemixer_res_v7_seq` | `deep` | `seq` | 12.94% | 8/9 | PASS |
 | `deep_ensemble_v6_seq` | `deep` | `seq` | 16.03% | 9/9 | PASS |
+| `lgbm_v1_tab_raw` | `gbdt` | `tab_raw` | 16.52% | 9/9 | PASS |
+| `xgb_v1_tab_raw` | `gbdt` | `tab_raw` | 16.45% | 9/9 | PASS |
+| `gbdt_blend_v1_tab_raw` | `gbdt` | `tab_raw` | 16.61% | 9/9 | PASS |
+| `hybrid_cpu5_v1_hybrid` | `hybrid` | `hybrid` | 18.22% | 9/9 | PASS |
+| **`hybrid_k4_v1_hybrid`** *(Champion)* | `hybrid` | `hybrid` | **18.58%** | 9/9 | PASS |
+| `hybrid_top6_v1_hybrid` | `hybrid` | `hybrid` | 18.61% | 9/9 | PASS |
 
 ### Per-Target Test RMSE (Lower is Better; Best in Bold)
 
@@ -157,8 +163,39 @@ Registered via `@ModelRegistry.register` on 72-hour sliding sequence windows (`s
 | `res_bigru_v1_seq` | +12.87% | 9/9 | 25.560 | 1.933 | 9.418 | 0.472 | **0.885** | 0.243 | 1.727 | 
 
 - **Champion:** `deep_ensemble_v6_seq` — **16.11%** Test RMSE gain, **16.14%** validation gain, 9/9 KPIs beaten.
-- **How the deep family runs:** `models/deep` is pulled from Hopsworks at API startup, considered by `family="auto"` when `torch` is installed, and included in drift retraining by default when `torch` is available (`ATMOS_RETRAIN_DEEP=0` disables deep retraining).
+- **How the deep family runs:** `models/deep` is pulled from Hopsworks at API startup, considered by `family="auto"` when `torch` is installed, and included in drift retraining by default when `torch` is available (`ATMOS_RETRAIN_DEEP=0` freezes deep weights on CPU-only HF Spaces while fast tabular/GBDT models and hybrid SLSQP weights retrain).
 - **CPU-safe lazy PyTorch:** Weights are stored as device-agnostic CPU NumPy arrays inside standard `.pkl` bundles and `torch` is lazily imported (`uv sync --extra deep`), keeping CPU-only CI and HuggingFace Spaces lightweight.
+
+---
+
+## GBDT Family Benchmark (`model/gbdt/`)
+
+Registered via `@ModelRegistry.register` on unscaled `tab_raw` (154 causal lagged/rolling features + 20 Fourier diurnal/annual harmonics, [gbdt_p1.ipynb](notebooks/gbdt_p1.ipynb)) predicting 24h deltas (`yd_*`) with wind recency weights and calibrated rain heads:
+
+| Model | Mean Test RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_uv_index` | `y_wind_speed` | `y_raining` | `y_rain_wet_mm` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `persistence_24h` | +0.00% | 0/9 | 28.995 | 1.952 | 9.963 | 0.509 | 1.070 | 0.319 | 2.062 |
+| **`gbdt_blend_v1_tab_raw`** *(Champion)* | **+16.61%** | 9/9 | 25.670 | **1.805** | **8.765** | **0.428** | **0.862** | 0.238 | 1.681 |
+| `lgbm_v1_tab_raw` | +16.52% | 9/9 | **25.529** | 1.807 | 8.798 | 0.429 | 0.863 | 0.239 | 1.682 |
+| `xgb_v1_tab_raw` | +16.45% | 9/9 | 25.949 | 1.809 | 8.766 | 0.430 | 0.863 | **0.237** | **1.681** |
+
+- **Champion:** `gbdt_blend_v1_tab_raw` — **+16.61%** Test RMSE gain (`+16.04%` Val), 9/9 KPIs beaten, trains in `<30s` on CPU/GPU.
+
+---
+
+## Cross-Family Hybrid Benchmark (`model/hybrid/`)
+
+Registered via `@ModelRegistry.register` using validation-fitted per-target SLSQP convex weights across orthogonal model families ([hybrid_p1.ipynb](notebooks/hybrid_p1.ipynb)):
+
+| Model | Mean Test RMSE Gain | KPIs Beaten | `y_aqi` | `y_temp` | `y_humidity` | `y_uv_index` | `y_wind_speed` | `y_raining` | `y_rain_wet_mm` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `persistence_24h` | +0.00% | 0/9 | 28.995 | 1.952 | 9.963 | 0.509 | 1.070 | 0.319 | 2.062 |
+| **`hybrid_k4_v1_hybrid`** *(Global Champion)* | **+18.58%** | 9/9 | **23.071** | 1.772 | **8.528** | 0.425 | 0.865 | **0.236** | **1.670** |
+| `hybrid_top6_v1_hybrid` | +18.61% | 9/9 | 23.278 | 1.764 | 8.568 | **0.423** | **0.844** | 0.236 | 1.694 |
+| `hybrid_cpu5_v1_hybrid` | +18.22% | 9/9 | 23.331 | **1.762** | 8.573 | 0.430 | 0.864 | 0.238 | 1.670 |
+
+- **Global Champion (`family="auto"`):** `hybrid_k4_v1_hybrid` (Greedy `K=4` elbow: `deep_ensemble_v6_seq` + `xgb_v1_tab_raw` + `linear_v2_tab_scaled` + `fourier_ols_v1_series`) — **+18.58%** Test RMSE gain, **+18.74%** Val gain, 9/9 KPIs beaten, `4.9 KB` artifact.
+- **Two-tier HF Spaces Drift Retraining:** When `ATMOS_RETRAIN_DEEP=0`, `tools/drift/tools.py` retrains fast tabular + GBDT families on CPU and re-fits hybrid SLSQP weights (`hybrid_k4` + `hybrid_cpu5` on high drift), automatically selecting `"hybrid"` vs `"single_model"` by fresh validation gain.
 
 ---
 
