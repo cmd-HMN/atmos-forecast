@@ -27,6 +27,9 @@ Contents
 - [Best Model per Target](#best-model-per-target)
 - [Statistical Family Benchmark (`model/statistical/`)](#statistical-family-benchmark-modelstatistical)
 - [Deep Learning Family Benchmark (`model/deep/`)](#deep-learning-family-benchmark-modeldeep)
+- [GBDT Family Benchmark (`model/gbdt/`)](#gbdt-family-benchmark-modelgbdt)
+- [Cross-Family Hybrid Benchmark (`model/hybrid/`)](#cross-family-hybrid-benchmark-modelhybrid)
+- [Exploratory Models Evaluated & Why Excluded](#exploratory-models-evaluated--why-excluded)
 - [Explainability (SHAP & LIME)](#explainability-shap--lime)
 - [Saved Model Artifacts (`models/`)](#saved-model-artifacts-models)
 - [Quick Start (CLI)](#quick-start-cli)
@@ -123,14 +126,31 @@ Contents
 - **Champion:** `{{ bench.champion.registry_key }}` — **{{ "%.2f"|format(bench.champion.mean_rmse_gain_pct) }}%** Test RMSE gain, **{{ "%.2f"|format(bench.champion.val_rmse_gain_pct) }}%** validation gain, {{ bench.champion.kpis_beaten }}/{{ bench.champion.kpis_total }} KPIs beaten.
 {% endif %}
 {% if bench.family == "statistical" %}
-- **Automated drift retraining:** `tools/drift/tools.py` retrains `family="all"` (`baseline` + `statistical`, plus `deep` when `torch` is available) when model drift crosses threshold on daily runs and promotes only if validation RMSE beats the existing champion.
-{% else %}
-- **How the deep family runs:** `models/deep` is pulled from Hopsworks at API startup, considered by `family="auto"` when `torch` is installed, and included in drift retraining by default when `torch` is available (`ATMOS_RETRAIN_DEEP=0` disables deep retraining).
+- **Automated drift retraining:** `tools/drift/tools.py` retrains `family="all"` (`baseline` + `statistical` + `gbdt`, plus `deep` when `ATMOS_RETRAIN_DEEP` is enabled, and re-fits `hybrid` SLSQP weights) when model drift crosses threshold on daily runs and promotes only if validation RMSE beats the existing champion.
+{% elif bench.family == "deep" %}
+- **How the deep family runs:** `models/deep` is pulled from Hopsworks at API startup, considered by `family="auto"` when `torch` is installed, and included in drift retraining by default when `torch` is available (`ATMOS_RETRAIN_DEEP=0` freezes deep weights on CPU-only HF Spaces while fast tabular/GBDT models and hybrid SLSQP weights retrain).
 - **CPU-safe lazy PyTorch:** Weights are stored as device-agnostic CPU NumPy arrays inside standard `.pkl` bundles and `torch` is lazily imported (`uv sync --extra deep`), keeping CPU-only CI and HuggingFace Spaces lightweight.
+{% elif bench.family == "gbdt" %}
+- **Why GBDT wins wind & UV:** Predicting 24h deltas (`yd_*`) on unscaled `tab_raw` + 20 Fourier harmonics avoids tree extrapolation issues while capturing non-linear synoptic interactions, setting new single-model records on `y_wind_speed` (`0.862`) and `y_uv_index` (`0.428`) in `<30s` on CPU/GPU.
+{% elif bench.family == "hybrid" %}
+- **Greedy `K=4` Elbow Champion:** `hybrid_k4_v1_hybrid` (`deep_ensemble_v6_seq` + `xgb_v1_tab_raw` + `linear_v2_tab_scaled` + `fourier_ols_v1_series`) captures **`+18.58%` Test / `+18.74%` Val** (`4.9 KB` artifact), within `0.09 pp` of running all 18 models (`+18.67%` Test).
+- **HF Spaces Two-Tier Drift Retraining:** With `ATMOS_RETRAIN_DEEP=0`, `tools/drift/tools.py` keeps pre-trained PyTorch weights frozen (`<100ms` CPU inference) and retrains fast tabular + GBDT models + re-fits 9-target SLSQP weights (`hybrid_k4` + `hybrid_cpu5` on high drift) in `<3 min` on 2 vCPU, automatically choosing `"hybrid"` vs `"single_model"` by fresh validation gain.
 {% endif %}
 
 ---
 {% endfor %}
+
+## Exploratory Models Evaluated & Why Excluded
+
+Before locking in the production `hybrid_k4_v1_hybrid` champion, we benchmarked heavier combinations and alternative deep architectures ([hybrid_p1.ipynb](notebooks/hybrid_p1.ipynb), `unorganized/gru_21raw_jl.ipynb`):
+
+| Candidate / Experiment | Val Gain | Test Gain | Train Time (RTX 3050 / HF 2 vCPU) | Why Not Promoted to Production |
+| --- | ---: | ---: | --- | --- |
+| **All-18 Full Hybrid** (16 registered + LGBM + XGB) | **+19.11%** | **+18.67%** | ~13.5 min / >3 hrs | Greedy forward selection hits an **elbow at `K=4` (`+18.58%` Test)**. Adding models 5–18 yields only **`+0.09 pp`** Test gain while tripling training time and memory footprint—impractical for HF Spaces drift retraining. |
+| **Greedy `K=8` Hybrid** | +19.03% | +18.56% | ~7.9 min / ~2 hrs | Redundantly trains `deep_ensemble_v5`, `dlinear_grn_v4`, and `res_bigru_v1` (already inside `deep_ensemble_v6`), takes ~2x longer than `K=4`, and scores `-0.02 pp` lower on Test (`+18.56%` vs `+18.58%`). |
+| **21-Raw / 60-Epoch GRU & BiGRU** (`gru_21raw_jl.ipynb`) | +10.88% to +13.91% | +11.71% to +13.50% | ~1–7 min / >1 hr | Every variant peaked at **epochs 3–15** and overfit afterward; best wind RMSE (`0.8888`) failed to beat `res_bigru_v1_seq` (`0.885`) or LightGBM (`0.8625`). Excluded to keep the deep stack lean. |
+
+---
 
 ## Explainability (SHAP & LIME)
 
@@ -178,7 +198,10 @@ Model-agnostic explainability (`model/explain/`, [analysis_p1.ipynb](notebooks/a
 ```bash
 uv run atmos model
 uv run atmos model --family baseline
+uv run atmos model --family statistical
+uv run atmos model --family gbdt
 uv run --extra deep atmos model --family deep
+uv run --extra deep atmos model --family hybrid
 uv run atmos model --models linear_v2_tab_scaled linear_v4_tab_scaled
 uv run atmos model --eval-only
 uv run atmos model --push
@@ -210,12 +233,13 @@ Artifacts automatically save to `models/<family>/<name>_<version>_<dataset_varia
 
 ---
 
-## Resources
+## Resources & Research Literature
 
-- [Scikit-Learn Linear Models & TimeSeriesSplit](https://scikit-learn.org/stable/modules/linear_model.html)
-- [Hopsworks Feature Store](https://www.hopsworks.ai/)
-- [Open-Meteo API Documentation](https://open-meteo.com/en/docs)
-- [Polars Documentation](https://docs.pola.rs/)
+- **Platform & Libraries:** [Scikit-Learn](https://scikit-learn.org/stable/modules/linear_model.html) · [LightGBM (Ke et al., 2017)](https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html) · [XGBoost (Chen & Guestrin, 2016)](https://arxiv.org/abs/1603.02754) · [Polars](https://docs.pola.rs/) · [Hopsworks Feature Store](https://www.hopsworks.ai/)
+- **Data & Physical Reanalysis:** [Open-Meteo Historical](https://open-meteo.com/en/docs/historical-weather-api) · [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) · [Open-Meteo Terms / CC BY 4.0](https://open-meteo.com/en/terms) · [Zippenfenig (2023) Zenodo](https://doi.org/10.5281/zenodo.7970649) · [ERA5 (Hersbach et al., 2020)](https://doi.org/10.1002/qj.3803) · [CAMS (Inness et al., 2019)](https://acp.copernicus.org/articles/19/3515/2019/) ([PDF](https://acp.copernicus.org/articles/19/3515/2019/acp-19-3515-2019.pdf)) · [US EPA AQI Basics](https://www.airnow.gov/aqi/aqi-basics/)
+- **Forecasting & Statistical Models:** [FPP3 Simple Benchmarks](https://otexts.com/fpp3/toolbox.html#sec-simple-methods) · [FPP3 Time Series CV](https://otexts.com/fpp3/toolbox.html#sec-tscv) · [Prophet (Taylor & Letham, 2017)](https://peerj.com/preprints/3190.html) ([DOI](https://doi.org/10.1080/00031305.2017.1380080)) · [NeuralProphet (Triebe et al., 2021)](https://arxiv.org/abs/2111.15397) · [GBRT vs. Deep Learning (Elsayed et al., 2021)](https://arxiv.org/abs/2101.02118)
+- **Deep Sequence Architectures:** [LSTM (Hochreiter & Schmidhuber, 1997)](https://doi.org/10.1162/neco.1997.9.8.1735) · [GRU (Cho et al., 2014)](https://arxiv.org/abs/1406.1078) · [N-BEATS (Oreshkin et al., 2020)](https://arxiv.org/abs/1905.10437) · [TFT (Lim et al., 2021)](https://arxiv.org/abs/1912.09363) · [DLinear (Zeng et al., 2023)](https://arxiv.org/abs/2205.13504) · [PatchTST (Nie et al., 2023)](https://arxiv.org/abs/2211.14730) · [iTransformer (Liu et al., 2024)](https://arxiv.org/abs/2310.06625)
+- **Air-Quality Studies & Benchmarks:** [Gondal et al. (2025, arXiv:2512.09076)](https://arxiv.org/abs/2512.09076) · [Waqas et al. (2024, Lahore Prophet)](https://ijsrst.com/home/article/view/IJSRST2411598) · [CNN-LSTM PM2.5 (2025, arXiv:2508.11215)](https://arxiv.org/abs/2508.11215) · [UCI Beijing PM2.5](https://archive.ics.uci.edu/dataset/381/beijing+pm2+5+data) · [Kaggle Air Pollution LSTM](https://www.kaggle.com/datasets/rupakroy/lstm-datasets-multivariate-univariate) · [Kaggle Air Quality India](https://www.kaggle.com/datasets/rohanrao/air-quality-data-in-india) · [Kaggle Jena Climate](https://www.kaggle.com/datasets/mnassrib/jena-climate)
 
 ## Data Source and License
 
