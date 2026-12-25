@@ -56,6 +56,28 @@ _FAMILY_SECTION_META: dict[str, dict[str, Any]] = {
             "deep_traces": "7-Day Deep Learning Forecast Traces",
         },
     },
+    "gbdt": {
+        "title": "GBDT Family Benchmark (`model/gbdt/`)",
+        "description": (
+            "Registered via `@ModelRegistry.register` on unscaled `tab_raw` "
+            "(154 causal lagged/rolling features + 20 Fourier harmonics, "
+            "[gbdt_p1.ipynb](notebooks/gbdt_p1.ipynb)) predicting 24h deltas (`yd_*`) "
+            "with LightGBM, XGBoost, and a 50/50 blend:"
+        ),
+        "plot_keys": (),
+        "plot_captions": {},
+    },
+    "hybrid": {
+        "title": "Cross-Family Hybrid Benchmark (`model/hybrid/`)",
+        "description": (
+            "Registered via `@ModelRegistry.register` using validation-fitted "
+            "per-target SLSQP convex weights across orthogonal model families "
+            "([hybrid_p1.ipynb](notebooks/hybrid_p1.ipynb)), supporting two-tier "
+            "drift retraining on HF Spaces:"
+        ),
+        "plot_keys": (),
+        "plot_captions": {},
+    },
 }
 
 
@@ -146,7 +168,7 @@ def _saved_artifacts(models_dir: Path, root: Path) -> list[dict[str, Any]]:
     from model.registry import ModelRegistry
 
     _register_builtin_families()
-    family_order = {"baseline": 0, "statistical": 1, "deep": 2}
+    family_order = {"baseline": 0, "statistical": 1, "deep": 2, "gbdt": 3, "hybrid": 4}
     keys = sorted(
         ModelRegistry.list_keys(),
         key=lambda k: (family_order.get(ModelRegistry.get(k).family, 9), k),
@@ -176,6 +198,8 @@ def _register_builtin_families() -> None:
     importlib.import_module("model.baseline")
     importlib.import_module("model.statistical")
     importlib.import_module("model.deep")
+    importlib.import_module("model.gbdt")
+    importlib.import_module("model.hybrid")
 
 
 class ModelRunner:
@@ -310,14 +334,33 @@ class ModelRunner:
                     baseline_metrics = load_persistence_baseline(proc_dir)
 
                     needed_variants = {"tab_raw"}
+                    wants_hybrid = False
                     for k in keys:
-                        needed_variants.add(ModelRegistry.get(k).dataset_variant)
-                    splits_cache: dict[str, dict[str, pl.DataFrame]] = {}
+                        var = ModelRegistry.get(k).dataset_variant
+                        if var == "hybrid":
+                            wants_hybrid = True
+                            needed_variants.update({"tab_raw", "tab_scaled", "series", "seq"})
+                        else:
+                            needed_variants.add(var)
+                    splits_cache: dict[str, Any] = {}
+                    feature_cols_by_variant: dict[str, list[str]] = {}
                     feature_cols: list[str] = []
                     for var in sorted(needed_variants):
                         sp, fcols, _ = load_splits(var, self.cfg, root=self.root)
                         splits_cache[var] = sp
-                        feature_cols = fcols
+                        feature_cols_by_variant[var] = fcols
+                        if var != "series":
+                            feature_cols = fcols
+                    if wants_hybrid:
+                        splits_cache["hybrid"] = {
+                            split_name: {
+                                sub: splits_cache[sub][split_name]
+                                for sub in ("tab_raw", "tab_scaled", "series", "seq")
+                                if sub in splits_cache and split_name in splits_cache[sub]
+                            }
+                            for split_name in ("train", "val", "test")
+                        }
+                        feature_cols = feature_cols_by_variant.get("tab_raw", feature_cols)
 
                 candidates: list[dict[str, Any]] = []
                 action = "Evaluating" if eval_only else "Training & evaluating"
@@ -495,7 +538,7 @@ class ModelRunner:
         lb_dicts = leaderboard_df.to_dicts()
         family_benchmarks = [
             bench
-            for family in ("statistical", "deep")
+            for family in ("statistical", "deep", "gbdt", "hybrid")
             if (
                 bench := _build_family_benchmark(
                     models_dir, family, rows_override=lb_dicts
