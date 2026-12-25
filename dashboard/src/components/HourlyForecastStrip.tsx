@@ -242,16 +242,23 @@ export function HourlyForecastStrip({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    let frame = 0;
     const update = () => {
-      setScrollState({
-        left: el.scrollLeft > 4,
-        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const left = el.scrollLeft > 4;
+        const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+        setScrollState((prev) =>
+          prev.left === left && prev.right === right ? prev : { left, right },
+        );
       });
     };
     update();
     el.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
+    window.addEventListener("resize", update, { passive: true });
     return () => {
+      if (frame) window.cancelAnimationFrame(frame);
       el.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
@@ -376,7 +383,7 @@ export function HourlyForecastStrip({
                 }`;
               }).join(", ");
               return (
-                <article
+                <div
                   key={cell.timeMs}
                   role="listitem"
                   data-current={isNow ? "true" : undefined}
@@ -389,7 +396,7 @@ export function HourlyForecastStrip({
                   aria-label={`${formatPktDate(date, true, resolvedZone)} ${formatPktHour(date, resolvedZone)} ${modeLabel}. ${ariaParts}.`}
                   title={`${formatPktHour(date, resolvedZone)} ${resolvedZone} · ${formatUtcTime(date)}`}
                 >
-                  <header className="hour-cell__top">
+                  <div className="hour-cell__top">
                     <div className="hour-cell__when">
                       <span className="hour-cell__date">
                         {compactDateLabel(cell.timeMs, resolvedZone)}
@@ -401,7 +408,7 @@ export function HourlyForecastStrip({
                     <span className="hour-cell__glyph">
                       <HourGlyph cell={cell} timeZone={resolvedZone} />
                     </span>
-                  </header>
+                  </div>
 
                   <div className="hour-cell__meta">
                     <span
@@ -505,7 +512,7 @@ export function HourlyForecastStrip({
                     })}
                   </div>
 
-                  <footer className="hour-cell__foot">
+                  <div className="hour-cell__foot">
                     <span>
                       Rain chance{" "}
                       {rainChance !== null ? `${rainChance}%` : "—"}
@@ -515,8 +522,8 @@ export function HourlyForecastStrip({
                         live / predicted
                       </span>
                     )}
-                  </footer>
-                </article>
+                  </div>
+                </div>
               );
             })}
           </div>

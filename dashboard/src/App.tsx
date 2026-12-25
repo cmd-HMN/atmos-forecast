@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Github, Linkedin, MapPin, RefreshCw } from "lucide-react";
 
@@ -40,10 +41,26 @@ import type {
 } from "./types";
 import { AlertWarning } from "./components/AlertWarning";
 import { DashboardSkeleton } from "./components/DashboardSkeleton";
-import { DriftPanel } from "./components/DriftPanel";
-import { ModelsPanel } from "./components/ModelsPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
 import { Sidebar } from "./components/Sidebar";
+
+const ModelsPanel = dynamic(
+  () => import("./components/ModelsPanel").then((mod) => mod.ModelsPanel),
+  {
+    loading: () => (
+      <DashboardSkeleton variant="models" label="Loading model metrics…" />
+    ),
+  },
+);
+
+const DriftPanel = dynamic(
+  () => import("./components/DriftPanel").then((mod) => mod.DriftPanel),
+  {
+    loading: () => (
+      <DashboardSkeleton variant="drift" label="Loading agent telemetry…" />
+    ),
+  },
+);
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "overview", label: "Overview & Forecast" },
