@@ -7,13 +7,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from api.github_sync import fetch_github_report_text
 from atmos import data as atmos_data
 from atmos import load_yaml_config
 from atmos import model as atmos_model
 from common.config import PROJECT_ROOT
 from common.exceptions import PipelineError
 from data.core.exceptions import DataFetchError, DataValidationError
-from api.github_sync import fetch_github_report_text
 from model.registry.inference import deep_available, gbdt_available
 from tools.common import (
     get_active_alerts,

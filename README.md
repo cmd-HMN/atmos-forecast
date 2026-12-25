@@ -19,7 +19,7 @@
 
 ---
 
-**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan — served through a live **[Next.js Web Dashboard](https://weather.hafiz-muhammad-noor.site)**, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry` (baseline, statistical, and PyTorch deep sequence families), an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/`](reports/README.md).
+**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan — served through a live **[Next.js Web Dashboard](https://weather.hafiz-muhammad-noor.site)**, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry` (`baseline`, `statistical`, `deep`, `gbdt`, and `hybrid` families), an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/`](reports/README.md).
 
 > **Live App:** [weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)
 
@@ -52,7 +52,7 @@ Explore live forecasts, model benchmarks, and agent telemetry at **[weather.hafi
 https://github.com/user-attachments/assets/3292cc50-ecd6-43a5-93e4-1436d63adfb8
 
 - **Next.js 16 App Router with SSR & SEO:** Server-rendered initial hydration (`revalidate = 60`), dynamic Open Graph image, JSON-LD structured data, sitemap, robots, web manifest, and Vercel Analytics.
-- **24-Hour Forecasts & Actuals:** Interactive 12-to-12 forecast chart with observed actuals overlay, hourly forecast strip, and model family switcher (`auto`, `baseline`, `statistical`, `deep`).
+- **24-Hour Forecasts & Actuals:** Interactive 12-to-12 forecast chart with observed actuals overlay, hourly forecast strip, and model family switcher (`auto`, `baseline`, `statistical`, `deep`, `gbdt`, `hybrid`).
 - **Worldwide Location Search:** Defaults to the Lahore ML forecast and supports live Open-Meteo geocoding and weather/AQI forecasts for any location worldwide.
 - **Metric-Aware Controls & Adaptive UI:** Per-metric unit switching (AQI `US`/`EU`, temp `°C`/`°F`, wind `km/h`/`mph`, rain `mm`/`in`), time-of-day skyline lighting, skeleton loaders, and lazy-loaded **Models & Metrics** and **Agents** tabs.
 - **Private Space Proxy:** Next.js Route Handlers proxy `/api/*` and `/assets/*` to the private HuggingFace Space server-side so `HF_TOKEN` is never exposed to the browser.
@@ -80,7 +80,7 @@ See [dashboard/README.md](dashboard/README.md) for local setup and Vercel deploy
 - [`data/`](data/README.md) — Open-Meteo historical/live ingestion, schema, Hopsworks sync, and JSONL ledgers
 - [`eda/`](eda/README.md) — automated exploratory analysis, drift checks, and 19 diagnostic charts
 - [`preprocessing/`](preprocessing/README.md) — 4-stage leakage-free feature engineering and dataset exports
-- [`model/`](model/README.md) — `ModelRegistry` (`baseline`, `statistical`, `deep`), champion selector, and SHAP/LIME explainability
+- [`model/`](model/README.md) — `ModelRegistry` (`baseline`, `statistical`, `deep`, `gbdt`, `hybrid`), champion selector, and SHAP/LIME explainability
 - [`tools/`](tools/README.md) — isolated LangGraph agent tools backed strictly by `atmos`
 - [`agents/`](agents/README.md) — 4-node LangGraph orchestration (`forecast -> alert -> drift -> report`)
 - [`api/`](api/README.md) — FastAPI + Gradio service deployed on HuggingFace Spaces
@@ -177,19 +177,19 @@ Open `http://localhost:3000`. Configure `HF_SPACE_URL` and `HF_TOKEN` in `dashbo
 
 ## Benchmarks
 
-Every registered model (16 models across `baseline`, `statistical`, and `deep` families) is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Active validation-selected global champion (`family="auto"`): **`fourier_ridge_v2_tab_scaled`** (`statistical` family — `+16.00%` Test / `+16.15%` Val, 9/9 KPIs), closely matched by the Deep Learning champion **`deep_ensemble_v6_seq`** (`deep` family — `+16.03%` Test / `+16.14%` Val, 9/9 KPIs, setting best test RMSE on `y_uv_index`, `y_wind_u`, and `y_raining`), ahead of `deep_ensemble_v5_seq` (`+15.95%`), `prophet_exog_v2_tab_scaled` (`+14.44%`), `tsmixer_res_v6_seq` (`+14.06%`), and baseline champion `linear_v4_tab_scaled` (`+13.99%`).
+Every registered model (22 models across `baseline`, `statistical`, `deep`, `gbdt`, and `hybrid` families) is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Active validation-selected global champion (`family="auto"`): **`hybrid_k4_v1_hybrid`** (`hybrid` family — Greedy `K=4` SLSQP blend of `deep_ensemble_v6_seq` + `xgb_v1_tab_raw` + `linear_v2_tab_scaled` + `fourier_ols_v1_series`, **`+18.58%` Test / `+18.74%` Val**, 9/9 KPIs, `4.9 KB` artifact), alongside `hybrid_top6_v1_hybrid` (`+18.61%` Test), `hybrid_cpu5_v1_hybrid` (`+18.22%` Test, PyTorch-free), GBDT champion **`gbdt_blend_v1_tab_raw`** (`+16.61%` Test, 9/9 KPIs), Deep champion `deep_ensemble_v6_seq` (`+16.03%`), Statistical champion `fourier_ridge_v2_tab_scaled` (`+16.00%`), and Baseline champion `linear_v4_tab_scaled` (`+13.99%`).
 
 | Target | 24h Persistence RMSE | Best Registered Model | Best Test RMSE | Reduction |
 | --- | ---: | --- | ---: | ---: |
-| `y_aqi` | 28.995 | `linear_v2_tab_scaled` (`prophet_exog_v2`: 23.449) | **23.065** | **-20.5%** |
-| `y_temp` | 1.952 | `fourier_ridge_v2_tab_scaled` | **1.782** | **-8.7%** |
-| `y_humidity` | 9.963 | `linear_v3_tab_scaled` | **8.583** | **-13.8%** |
-| `y_uv_index` | 0.509 | `deep_ensemble_v6_seq` | **0.441** | **-13.4%** |
-| `y_wind_speed` | 1.070 | `res_bigru_v1_seq` | **0.885** | **-17.3%** |
-| `y_wind_u` | 1.546 | `deep_ensemble_v6_seq` (`fourier_ols_v1`: 1.262) | **1.262** | **-18.4%** |
-| `y_wind_v` | 1.298 | `fourier_ridge_v2_tab_scaled` / `linear_v4_tab_scaled` | **1.017** | **-21.6%** |
-| `y_raining` | 0.319 | `deep_ensemble_v6_seq` | **0.237** | **-25.5%** |
-| `y_rain_wet_mm` | 2.062 | `fourier_ols_v1_series` / `prophet_v1_series` | **1.657** | **-19.6%** |
+| `y_aqi` | 28.995 | `linear_v2_tab_scaled` (`hybrid_k4`: 23.071) | **23.065** | **-20.5%** |
+| `y_temp` | 1.952 | `hybrid_cpu5_v1_hybrid` (`hybrid_top6`: 1.764, `hybrid_k4`: 1.772) | **1.762** | **-9.7%** |
+| `y_humidity` | 9.963 | `hybrid_k4_v1_hybrid` | **8.528** | **-14.4%** |
+| `y_uv_index` | 0.509 | `hybrid_top6_v1_hybrid` (`hybrid_k4`: 0.425, `gbdt_blend`: 0.428) | **0.423** | **-16.9%** |
+| `y_wind_speed` | 1.070 | `hybrid_top6_v1_hybrid` (`gbdt_blend`: 0.862, `hybrid_k4`: 0.865) | **0.844** | **-21.1%** |
+| `y_wind_u` | 1.546 | `hybrid_top6_v1_hybrid` (`hybrid_k4`: 1.245) | **1.242** | **-19.7%** |
+| `y_wind_v` | 1.298 | `hybrid_cpu5_v1_hybrid` (`hybrid_k4`: 1.003) | **1.000** | **-23.0%** |
+| `y_raining` | 0.319 | `hybrid_k4_v1_hybrid` | **0.236** | **-26.1%** |
+| `y_rain_wet_mm` | 2.062 | `fourier_ols_v1_series` (`hybrid_k4`: 1.670) | **1.657** | **-19.6%** |
 
 Full leaderboard tables, sanity gates, and charts are in [model/README.md](model/README.md).
 

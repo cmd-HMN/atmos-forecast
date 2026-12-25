@@ -30,9 +30,9 @@ Contents
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/health` | Service status, active champions by family (`baseline`, `statistical`, `deep`), and background job lock status |
-| `GET /api/models` | Registered model families, champions, and leaderboards (`baseline`, `statistical`, `deep`) |
-| `GET /api/forecast` | Live 24h hourly forecast curve (`t+1h..t+24h`) for all 6 metrics; supports `?family=auto|baseline|statistical|deep`, `?hours=24` (`1..168`), and `?limit=216` (defaults to active global champion) |
+| `GET /api/health` | Service status, active champions by family (`baseline`, `statistical`, `deep`, `gbdt`, `hybrid`), and background job lock status |
+| `GET /api/models` | Registered model families, champions, and leaderboards (`baseline`, `statistical`, `deep`, `gbdt`, `hybrid`) |
+| `GET /api/forecast` | Live 24h hourly forecast curve (`t+1h..t+24h`) for all 6 metrics; supports `?family=auto|baseline|statistical|deep|gbdt|hybrid`, `?hours=24` (`1..168`), and `?limit=216` (defaults to active global champion `hybrid_k4_v1_hybrid`) |
 | `GET /api/report` | Latest news-style weather report (`reports/README.md` + `reports.jsonl`) |
 | `GET /api/github-report` | GitHub `reports/README.md` markdown fallback when local Space state is cold |
 | `GET /api/report/chart` | 2×3 24-hour forecast PNG chart (`reports/latest_forecast.png`, with GitHub fallback) |
@@ -60,7 +60,7 @@ Contents
 ## Environment Secrets & Variables
 
 - **Secrets:** `HOPS`, `GROQ_API_KEY`, `CRON_SECRET`, `GITHUB_TOKEN` *(optional, fine-grained PAT with `Contents: Read and write` for auto-syncing `reports/`)*, `OMT` *(optional)*
-- **Variables:** `GROQ_MODEL=openai/gpt-oss-20b`, `ALLOWED_ORIGINS=https://hafiz-muhammad-noor.site,http://localhost:3000`, `GITHUB_REPO=cmd-HMN/atmos-forecast`, `GITHUB_BRANCH=main`
+- **Variables:** `GROQ_MODEL=openai/gpt-oss-20b`, `ALLOWED_ORIGINS=https://hafiz-muhammad-noor.site,http://localhost:3000`, `GITHUB_REPO=cmd-HMN/atmos-forecast`, `GITHUB_BRANCH=main`, `ATMOS_RETRAIN_DEEP=0` *(recommended on 2-vCPU HF Spaces to freeze PyTorch deep weights and retrain fast tabular/GBDT + hybrid SLSQP weights on drift)*
 
 ## Local Run
 
