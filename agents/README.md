@@ -28,10 +28,7 @@ Contents
 
 ## Graph Flow
 
-```text
-START -> forecast -> alert -> drift -> [daily OR new alert?] -> weather_report -> END
-                                                             \-> END
-```
+![AgentWeather LangGraph Flow](../assets/agents-graph.png)
 
 ## Quick Start
 
