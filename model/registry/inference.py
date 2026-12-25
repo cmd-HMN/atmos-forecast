@@ -18,6 +18,8 @@ def _register_builtin_families() -> None:
     importlib.import_module("model.baseline")
     importlib.import_module("model.statistical")
     importlib.import_module("model.deep")
+    importlib.import_module("model.gbdt")
+    importlib.import_module("model.hybrid")
 
 
 def _resolve_config(
@@ -44,13 +46,22 @@ def deep_available() -> bool:
     return importlib.util.find_spec("torch") is not None
 
 
+def gbdt_available() -> bool:
+    return (
+        importlib.util.find_spec("lightgbm") is not None
+        or importlib.util.find_spec("xgboost") is not None
+    )
+
+
 def _resolve_champion_family(models_dir: Path, family: str) -> str:
     if family != "auto":
         return family
     best_family = "baseline"
     best_gain = float("-inf")
-    for cand in ("baseline", "statistical", "deep"):
+    for cand in ("baseline", "statistical", "deep", "gbdt", "hybrid"):
         if cand == "deep" and not deep_available():
+            continue
+        if cand == "gbdt" and not gbdt_available():
             continue
         champ_path = models_dir / cand / "champion.json"
         if not champ_path.is_file():
@@ -125,6 +136,26 @@ def _load_inference_frames(
     import polars as pl
 
     proc_dir = resolve_processed_dir(cfg, root=base_root)
+    if variant == "hybrid":
+        bundle: dict[str, Any] = {}
+        for sub in ("tab_raw", "tab_scaled", "series", "seq"):
+            if sub == "seq" and not deep_available():
+                continue
+            try:
+                sub_df, _ = _load_inference_frames(
+                    variant=sub,
+                    cfg=cfg,
+                    base_root=base_root,
+                    split=split,
+                    horizon_steps=horizon_steps,
+                )
+                bundle[sub] = sub_df
+            except DataMissingError:
+                continue
+        if "tab_raw" not in bundle:
+            raise DataMissingError("Hybrid inference requires tab_raw split/inference frame.")
+        return bundle, bundle["tab_raw"]
+
     if variant == "seq":
         infer_seq_file = proc_dir / "inference_seq.npz"
         if split in ("live", "test") and infer_seq_file.is_file():
@@ -210,25 +241,30 @@ def predict_latest(
         split=split,
         horizon_steps=horizon_steps,
     )
-    steps = (
-        len(window_df["X"])
-        if isinstance(window_df, dict)
-        else window_df.height
-    )
-
     raw_preds = inst.predict(
         window_df,
         feature_cols,
         resolved_cfg,
         raw_df=raw_window_df,
     )
+    first_arr = next(iter(raw_preds.values()))
+    steps = len(first_arr)
     horizon_hours = int(resolved_cfg.get("time", {}).get("horizon_hours", 24))
-    if isinstance(window_df, dict):
+    if variant == "hybrid" and isinstance(window_df, dict):
+        time_df = window_df["tab_raw"].tail(steps)
+        times_seq = None
+        has_time = "time" in time_df.columns
+        window_for_time: Any = time_df
+    elif isinstance(window_df, dict):
         times_seq = window_df.get("times")
-        has_time = times_seq is not None and len(times_seq) == steps
+        has_time = times_seq is not None and len(times_seq) >= steps
+        if has_time and times_seq is not None:
+            times_seq = times_seq[-steps:]
+        window_for_time = window_df
     else:
         times_seq = None
         has_time = "time" in window_df.columns
+        window_for_time = window_df.tail(steps)
     base_now = datetime.now(UTC)
 
     hourly: list[dict[str, Any]] = []
@@ -237,7 +273,7 @@ def predict_latest(
             raw_t = (
                 times_seq[idx]
                 if times_seq is not None
-                else window_df["time"][idx]
+                else window_for_time["time"][idx]
             )
             issue_dt = _format_utc(raw_t)
         else:

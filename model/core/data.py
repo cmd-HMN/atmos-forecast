@@ -100,4 +100,19 @@ def load_splits(
         name: _read_split_file(splits_dir, variant, name)
         for name in ("train", "val", "test")
     }
-    return splits, list(manifest["feature_cols"]), list(manifest["target_cols"])
+    if "feature_cols" in manifest and "target_cols" in manifest:
+        return splits, list(manifest["feature_cols"]), list(manifest["target_cols"])
+    tr_split = splits["train"]
+    if isinstance(tr_split, dict):
+        fcols = [str(c) for c in tr_split.get("feature_cols", [])]
+        tcols = [str(c) for c in tr_split.get("target_cols", FLOAT_LEVEL_TARGETS)]
+        return splits, fcols, tcols
+    fcols = [
+        c
+        for c in tr_split.columns
+        if c not in ("time", "wind_recency_weight")
+        and not c.startswith("y_")
+        and not c.startswith("yd_")
+    ]
+    tcols = [c for c in tr_split.columns if c.startswith("y_") or c.startswith("yd_")]
+    return splits, fcols, tcols
