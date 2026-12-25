@@ -40,12 +40,21 @@ def run_split_drift_audit(
     return list(atmos_eda.split_drift_summary(df, target_cols))
 
 
-RETRAIN_FAMILIES: tuple[str, ...] = ("baseline", "statistical")
+RETRAIN_FAMILIES: tuple[str, ...] = ("baseline", "statistical", "gbdt")
 DEEP_RETRAIN_KEYS: list[str] = ["deep_ensemble_v6_seq"]
+HYBRID_RETRAIN_KEYS: list[str] = ["hybrid_k4_v1_hybrid"]
+HYBRID_HIGH_DRIFT_KEYS: list[str] = ["hybrid_k4_v1_hybrid", "hybrid_cpu5_v1_hybrid"]
 
 
 def deep_available() -> bool:
     return importlib.util.find_spec("torch") is not None
+
+
+def gbdt_available() -> bool:
+    return (
+        importlib.util.find_spec("lightgbm") is not None
+        or importlib.util.find_spec("xgboost") is not None
+    )
 
 
 def _deep_retrain_enabled() -> bool:
@@ -55,6 +64,13 @@ def _deep_retrain_enabled() -> bool:
     return deep_available()
 
 
+def _hybrid_retrain_enabled() -> bool:
+    flag = os.getenv("ATMOS_RETRAIN_HYBRID", "").strip().lower()
+    if flag in ("0", "false", "no", "off"):
+        return False
+    return True
+
+
 def trigger_extra_training(
     family: str = "all",
     model_keys: list[str] | None = None,
@@ -62,6 +78,7 @@ def trigger_extra_training(
     push: bool = True,
     use_rich: bool = False,
     device: str | None = None,
+    drift_severity: str | None = None,
 ) -> dict[str, Any]:
     if family != "all" or model_keys is not None:
         return dict(
@@ -80,7 +97,26 @@ def trigger_extra_training(
     families: dict[str, Any] = {}
     best_champ: dict[str, Any] | None = None
     best_gain = float("-inf")
+    best_family: str | None = None
+
+    def _record(fam_name: str, res: dict[str, Any]) -> None:
+        nonlocal best_champ, best_gain, best_family
+        families[fam_name] = res
+        champ = res.get("champion") or {}
+        gain = float(
+            champ.get(
+                "val_rmse_gain_pct",
+                champ.get("mean_rmse_gain_pct", float("-inf")),
+            )
+        )
+        if gain > best_gain:
+            best_gain = gain
+            best_champ = champ
+            best_family = fam_name
+
     for fam in RETRAIN_FAMILIES:
+        if fam == "gbdt" and not gbdt_available():
+            continue
         res = dict(
             atmos_model.run_models(
                 family=fam,
@@ -93,17 +129,7 @@ def trigger_extra_training(
                 device=device,
             )
         )
-        families[fam] = res
-        champ = res.get("champion") or {}
-        gain = float(
-            champ.get(
-                "val_rmse_gain_pct",
-                champ.get("mean_rmse_gain_pct", float("-inf")),
-            )
-        )
-        if gain > best_gain:
-            best_gain = gain
-            best_champ = champ
+        _record(fam, res)
 
     if _deep_retrain_enabled():
         deep_res = dict(
@@ -118,21 +144,38 @@ def trigger_extra_training(
                 device=device,
             )
         )
-        families["deep"] = deep_res
-        champ = deep_res.get("champion") or {}
-        gain = float(
-            champ.get(
-                "val_rmse_gain_pct",
-                champ.get("mean_rmse_gain_pct", float("-inf")),
-            )
-        )
-        if gain > best_gain:
-            best_gain = gain
-            best_champ = champ
+        _record("deep", deep_res)
 
+    if _hybrid_retrain_enabled():
+        if not deep_available():
+            h_keys = ["hybrid_cpu5_v1_hybrid"]
+        elif str(drift_severity or "").lower() == "high":
+            h_keys = list(HYBRID_HIGH_DRIFT_KEYS)
+        else:
+            h_keys = list(HYBRID_RETRAIN_KEYS)
+        try:
+            hybrid_res = dict(
+                atmos_model.run_models(
+                    family="hybrid",
+                    model_keys=h_keys,
+                    config_path=config_path,
+                    push=push,
+                    skip_plots=True,
+                    write_readme=False,
+                    use_rich=use_rich,
+                    device=device,
+                )
+            )
+            _record("hybrid", hybrid_res)
+        except Exception as exc:
+            logger.warning("Hybrid SLSQP re-fit skipped during drift retrain: %s", exc)
+
+    selected_strategy = "hybrid" if best_family == "hybrid" else "single_model"
     return {
         "family": "all",
         "champion": best_champ,
+        "selected_family": best_family,
+        "selected_strategy": selected_strategy,
         "families": families,
     }
 

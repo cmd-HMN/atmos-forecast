@@ -14,7 +14,7 @@ from common.config import PROJECT_ROOT
 from common.exceptions import PipelineError
 from data.core.exceptions import DataFetchError, DataValidationError
 from api.github_sync import fetch_github_report_text
-from model.registry.inference import deep_available
+from model.registry.inference import deep_available, gbdt_available
 from tools.common import (
     get_active_alerts,
     get_failed_agent_calls,
@@ -26,7 +26,7 @@ from tools.common import (
 logger = logging.getLogger(__name__)
 
 
-MODEL_FAMILIES = ("baseline", "statistical", "deep")
+MODEL_FAMILIES = ("baseline", "statistical", "deep", "gbdt", "hybrid")
 
 
 def _read_json_safe(path: Path) -> Any:
@@ -106,7 +106,7 @@ class ApiState:
             remote_root = str(
                 cfg.get("models", {}).get("remote_root", "Resources/models")
             )
-            for subdir in ("baseline", "statistical", "deep", "explain"):
+            for subdir in ("baseline", "statistical", "deep", "gbdt", "hybrid", "explain"):
                 try:
                     pulled_models += len(
                         atmos_data.pull_dataset(
@@ -149,6 +149,8 @@ class ApiState:
         best_gain = float("-inf")
         for fam in MODEL_FAMILIES:
             if fam == "deep" and not deep_available():
+                continue
+            if fam == "gbdt" and not gbdt_available():
                 continue
             info = _read_json_safe(self.models_dir / fam / "champion.json")
             if info is None:

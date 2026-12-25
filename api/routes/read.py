@@ -31,7 +31,7 @@ def get_forecast(
     request: Request,
     limit: int = Query(default=216, ge=1, le=2000),
     hours: int = Query(default=24, ge=1, le=168),
-    family: Literal["auto", "baseline", "statistical", "deep"] | None = Query(
+    family: Literal["auto", "baseline", "statistical", "deep", "gbdt", "hybrid"] | None = Query(
         default=None
     ),
 ) -> dict[str, Any]:
