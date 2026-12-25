@@ -49,7 +49,7 @@ Contents
 
 Explore live forecasts, model benchmarks, and agent telemetry at **[weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)** (`dashboard/`):
 
-<video src="assets/atmos-demo.mp4" controls muted playsinline width="100%"></video>
+https://github.com/user-attachments/assets/3292cc50-ecd6-43a5-93e4-1436d63adfb8
 
 *[Watch Product Demo (`assets/atmos-demo.mp4`)](assets/atmos-demo.mp4)*
 
