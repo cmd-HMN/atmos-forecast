@@ -5,6 +5,7 @@
 ### Autonomous Multi-Metric Weather & AQI Forecasting System
 
 [![Live App](https://img.shields.io/badge/live%20app-weather.hafiz--muhammad--noor.site-111111?logo=vercel&logoColor=white)](https://weather.hafiz-muhammad-noor.site)
+[![Technical Report](https://img.shields.io/badge/technical%20report-PDF-B31B1B?logo=readthedocs&logoColor=white)](reports/report.pdf)
 [![Status](https://img.shields.io/badge/status-active--development-orange)](https://github.com/cmd-HMN/atmos-forecast)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Next.js](https://img.shields.io/badge/dashboard-Next.js%2016-000000?logo=nextdotjs&logoColor=white)](dashboard/README.md)
@@ -22,6 +23,8 @@
 **atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan — served through a live **[Next.js Web Dashboard](https://weather.hafiz-muhammad-noor.site)**, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry` (`baseline`, `statistical`, `deep`, `gbdt`, and `hybrid` families), an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/`](reports/README.md).
 
 > **Live App:** [weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)
+>
+> **Technical Report:** [reports/report.pdf](reports/report.pdf) — full system architecture, leakage-free feature pipeline, 22-model 5-family benchmark study, SLSQP hybrid blending, and agentic drift-retraining documentation.
 
 Contents
 
@@ -85,7 +88,7 @@ See [dashboard/README.md](dashboard/README.md) for local setup and Vercel deploy
 - [`agents/`](agents/README.md) — 4-node LangGraph orchestration (`forecast -> alert -> drift -> report`)
 - [`api/`](api/README.md) — FastAPI + Gradio service deployed on HuggingFace Spaces
 - [`dashboard/`](dashboard/README.md) — Next.js 16 App Router live web app deployed on Vercel
-- [`reports/`](reports/README.md) — latest auto-published daily weather report and 2×3 forecast chart
+- [`reports/`](reports/README.md) — latest auto-published daily weather report, 2×3 forecast chart, and full [technical report PDF](reports/report.pdf)
 
 ---
 
