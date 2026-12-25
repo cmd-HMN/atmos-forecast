@@ -10,6 +10,7 @@ import {
   formatPktTime,
   formatUtcTime,
   parseUtc,
+  zoneLabel,
 } from "../lib/format";
 import {
   familyLabel,
@@ -18,7 +19,7 @@ import {
   metricValue,
   rainChancePercent,
   type MetricId,
-  type TempUnit,
+  type UnitSettings,
 } from "../lib/metrics";
 import { ForecastChart } from "./ForecastChart";
 import { MetricCard } from "./MetricCard";
@@ -33,8 +34,11 @@ interface OverviewPanelProps {
   familyError: string | null;
   selectedMetric: MetricId;
   onSelectMetric: (metric: MetricId) => void;
-  tempUnit: TempUnit;
+  units: UnitSettings;
   loading: boolean;
+  live?: boolean;
+  timeZone?: string;
+  forecastError?: string | null;
 }
 
 const FAMILIES: ModelFamily[] = ["auto", "baseline", "statistical", "deep"];
@@ -55,40 +59,46 @@ function audienceLabel(key: string): string {
 function findPeakTime(
   hourly: ForecastPayload["hourly"],
   metric: MetricId,
-  tempUnit: TempUnit,
+  units: UnitSettings,
+  timeZone?: string,
 ): string {
   if (hourly.length === 0) return "—";
   let index = 0;
-  let value = metricValue(hourly[0].predictions, metric, tempUnit);
+  let value = metricValue(hourly[0].predictions, metric, units);
   hourly.forEach((point, idx) => {
-    const next = metricValue(point.predictions, metric, tempUnit);
+    const next = metricValue(point.predictions, metric, units);
     if (next > value) {
       value = next;
       index = idx;
     }
   });
-  return formatPktTime(parseUtc(hourly[index]?.forecast_time_utc ?? null));
+  return formatPktTime(
+    parseUtc(hourly[index]?.forecast_time_utc ?? null),
+    timeZone,
+  );
 }
 
 function AlertSummaryCard({
   alerts,
   alertsError,
   hourly,
-  tempUnit,
+  units,
+  timeZone,
 }: {
   alerts: AlertsPayload | null;
   alertsError?: string;
   hourly: ForecastPayload["hourly"];
-  tempUnit: TempUnit;
+  units: UnitSettings;
+  timeZone?: string;
 }) {
   const active = alerts?.alerts ?? [];
   const latestAlert = active[active.length - 1];
   const peakAqi = hourly.reduce(
-    (peak, point) => Math.max(peak, metricValue(point.predictions, "aqi", tempUnit)),
+    (peak, point) => Math.max(peak, metricValue(point.predictions, "aqi", units)),
     Number.NEGATIVE_INFINITY,
   );
   const peakAqiText = Number.isFinite(peakAqi) ? Math.round(peakAqi) : null;
-  const peakTime = findPeakTime(hourly, "aqi", tempUnit);
+  const peakTime = findPeakTime(hourly, "aqi", units, timeZone);
 
   if (alertsError) {
     return (
@@ -153,7 +163,9 @@ function AlertSummaryCard({
             <span className="chip chip--warn">Template fallback</span>
           )}
           <span className="chip chip--neutral">
-            {latestTime ? formatPktTime(latestTime) : "Time unavailable"}
+            {latestTime
+              ? formatPktTime(latestTime, timeZone)
+              : "Time unavailable"}
           </span>
         </div>
       </div>
@@ -176,8 +188,11 @@ export function OverviewPanel({
   familyError,
   selectedMetric,
   onSelectMetric,
-  tempUnit,
+  units,
   loading,
+  live = false,
+  timeZone,
+  forecastError,
 }: OverviewPanelProps) {
   const hourly = (forecast?.hourly ?? []).filter(
     (point) => Object.keys(point.predictions ?? {}).length > 0,
@@ -190,8 +205,12 @@ export function OverviewPanel({
         <div className="state-card state-card--loading">
           <RefreshCw size={20} className="spin" aria-hidden="true" />
           <div>
-            <strong>Loading forecast</strong>
-            <p>Requesting the latest ledger forecast and alert feed.</p>
+            <strong>{live ? "Loading live forecast" : "Loading forecast"}</strong>
+            <p>
+              {live
+                ? "Requesting live Open-Meteo weather and air-quality data for this location."
+                : "Requesting the latest ledger forecast and alert feed."}
+            </p>
           </div>
         </div>
       </div>
@@ -202,10 +221,14 @@ export function OverviewPanel({
     return (
       <div className="panel-stack">
         <div className="state-card">
-          <strong>Forecast endpoint unavailable</strong>
+          <strong>
+            {live ? "Live forecast unavailable" : "Forecast endpoint unavailable"}
+          </strong>
           <p>
-            The dashboard could not load /api/forecast. The rest of the
-            workspace will show data for whatever endpoints responded.
+            {live
+              ? (forecastError ??
+                "The live Open-Meteo forecast could not be loaded for this location.")
+              : "The dashboard could not load /api/forecast. The rest of the workspace will show data for whatever endpoints responded."}
           </p>
         </div>
       </div>
@@ -218,26 +241,31 @@ export function OverviewPanel({
         alerts={alerts}
         alertsError={alertsError}
         hourly={hourly}
-        tempUnit={tempUnit}
+        units={units}
+        timeZone={timeZone}
       />
 
       <article className="card chart-card">
         <div className="chart-card__toolbar">
-          <div className="pill-group" role="group" aria-label="Model family">
-            {FAMILIES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                className={`pill ${family === option ? "is-active" : ""}`}
-                aria-pressed={family === option}
-                onClick={() => onFamilyChange(option)}
-                disabled={familyLoading}
-              >
-                {familyLabel(option)}
-              </button>
-            ))}
-          </div>
-          {familyLoading && (
+          {live ? (
+            <span className="chip chip--neutral">Live Open-Meteo forecast</span>
+          ) : (
+            <div className="pill-group" role="group" aria-label="Model family">
+              {FAMILIES.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={`pill ${family === option ? "is-active" : ""}`}
+                  aria-pressed={family === option}
+                  onClick={() => onFamilyChange(option)}
+                  disabled={familyLoading}
+                >
+                  {familyLabel(option)}
+                </button>
+              ))}
+            </div>
+          )}
+          {!live && familyLoading && (
             <span className="inline-note">
               <RefreshCw size={13} className="spin" aria-hidden="true" />
               Loading {familyLabel(family)} forecast…
@@ -245,7 +273,7 @@ export function OverviewPanel({
           )}
         </div>
 
-        {familyError && (
+        {!live && familyError && (
           <div className="inline-error" role="status">
             {familyLabel(family)} forecast unavailable: {familyError}
           </div>
@@ -265,9 +293,15 @@ export function OverviewPanel({
             <ForecastChart
               hourly={hourly}
               metric={selectedMetric}
-              tempUnit={tempUnit}
-              modelKey={forecast.champion?.registry_key ?? hourly[hourly.length - 1]?.model_key ?? null}
+              units={units}
+              modelKey={
+                forecast.champion?.registry_key ??
+                hourly[hourly.length - 1]?.model_key ??
+                null
+              }
               family={forecast.family}
+              timeZone={timeZone}
+              live={live}
             />
 
             <div className="details-head">
@@ -282,9 +316,10 @@ export function OverviewPanel({
                   key={metric}
                   metric={metric}
                   hourly={hourly}
-                  tempUnit={tempUnit}
+                  units={units}
                   selected={selectedMetric === metric}
                   onSelect={onSelectMetric}
+                  timeZone={timeZone}
                 />
               ))}
             </div>
@@ -297,8 +332,9 @@ export function OverviewPanel({
           <div>
             <h2 className="section-title">Hourly Forecast Table (PKT &amp; UTC)</h2>
             <p className="section-sub">
-              Predicted values · not observed · {hourly.length} hour(s) ·{" "}
-              {familyLabel(forecast.family)} family
+              {live
+                ? `Live forecast · Open-Meteo · not from the Lahore-trained model · ${hourly.length} hour(s)`
+                : `Predicted values · not observed · ${hourly.length} hour(s) · ${familyLabel(forecast.family)} family`}
             </p>
           </div>
           <span className="chip chip--neutral">Predicted</span>
@@ -309,7 +345,9 @@ export function OverviewPanel({
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Time (PKT)</th>
+                  <th scope="col">
+                    Time ({live ? zoneLabel(new Date(), timeZone) : "PKT"})
+                  </th>
                   <th scope="col">Time (UTC)</th>
                   <th scope="col">AQI</th>
                   <th scope="col">Temp</th>
@@ -327,7 +365,7 @@ export function OverviewPanel({
                     <tr key={`${point.forecast_time_utc ?? "row"}-${index}`}>
                       <td className="mono">
                         {date
-                          ? `${formatPktDate(date)} ${formatPktTime(date)}`
+                          ? `${formatPktDate(date, false, timeZone)} ${formatPktTime(date, timeZone)}`
                           : "—"}
                       </td>
                       <td className="mono text-muted">
@@ -337,8 +375,8 @@ export function OverviewPanel({
                         <td key={metric} className="mono">
                           {formatMetricValue(
                             metric,
-                            metricValue(point.predictions, metric, tempUnit),
-                            tempUnit,
+                            metricValue(point.predictions, metric, units),
+                            units,
                             true,
                           )}
                         </td>

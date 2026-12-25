@@ -10,18 +10,21 @@ import {
   familyLabel,
   formatMetricValue,
   METRICS,
+  metricUnit,
   metricValues,
   peakPoint,
   type MetricId,
-  type TempUnit,
+  type UnitSettings,
 } from "../lib/metrics";
 
 interface ForecastChartProps {
   hourly: ForecastPoint[];
   metric: MetricId;
-  tempUnit: TempUnit;
+  units: UnitSettings;
   modelKey: string | null;
   family: string;
+  timeZone?: string;
+  live?: boolean;
 }
 
 const WIDTH = 720;
@@ -43,12 +46,14 @@ function tickIndexes(count: number): number[] {
 export function ForecastChart({
   hourly,
   metric,
-  tempUnit,
+  units,
   modelKey,
   family,
+  timeZone,
+  live = false,
 }: ForecastChartProps) {
   const gradientId = useId().replace(/:/g, "");
-  const values = metricValues(hourly, metric, tempUnit);
+  const values = metricValues(hourly, metric, units);
   const definition = METRICS[metric];
 
   if (hourly.length === 0 || values.length === 0) {
@@ -77,9 +82,10 @@ export function ForecastChart({
   }));
   const line = points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
   const area = `${PAD.left},${PAD.top + INNER_H} ${line} ${PAD.left + INNER_W},${PAD.top + INNER_H}`;
-  const peak = peakPoint(hourly, metric, tempUnit);
+  const peak = peakPoint(hourly, metric, units);
   const peakTime = formatPktTime(
     parseUtc(peak.point?.forecast_time_utc ?? null),
+    timeZone,
   );
   const latestPoint = hourly[hourly.length - 1];
   const latestDate = parseUtc(latestPoint?.forecast_time_utc ?? null);
@@ -91,18 +97,19 @@ export function ForecastChart({
         <div>
           <h2 className="section-title">{definition.chartTitle}</h2>
           <p className="section-sub">
-            {familyLabel(family)} champion · {modelKey ?? "model key unavailable"} ·
-            Predicted values
+            {live
+              ? `Live Open-Meteo forecast${modelKey ? ` · ${modelKey}` : ""} · Not from the Lahore-trained model`
+              : `${familyLabel(family)} champion · ${modelKey ?? "model key unavailable"} · Predicted values`}
           </p>
         </div>
-        <span className="chip chip--neutral">{definition.unit}</span>
+        <span className="chip chip--neutral">{metricUnit(metric, units)}</span>
       </div>
 
       <svg
         className="forecast-chart"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`${definition.chartTitle}. Minimum ${formatMetricValue(metric, minValue, tempUnit, true)}, maximum ${formatMetricValue(metric, maxValue, tempUnit, true)}, latest ${formatMetricValue(metric, values[values.length - 1], tempUnit, true)}.`}
+        aria-label={`${definition.chartTitle}. Minimum ${formatMetricValue(metric, minValue, units, true)}, maximum ${formatMetricValue(metric, maxValue, units, true)}, latest ${formatMetricValue(metric, values[values.length - 1], units, true)}.`}
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -130,7 +137,7 @@ export function ForecastChart({
                 textAnchor="end"
                 className="chart-axis-label"
               >
-                {formatMetricValue(metric, value, tempUnit)}
+                {formatMetricValue(metric, value, units)}
               </text>
             </g>
           );
@@ -154,7 +161,7 @@ export function ForecastChart({
                 textAnchor="middle"
                 className="chart-axis-label"
               >
-                {formatPktHour(date)}
+                {formatPktHour(date, timeZone)}
               </text>
             </g>
           );
@@ -189,7 +196,7 @@ export function ForecastChart({
               textAnchor="middle"
               className="chart-point-label"
             >
-              Peak {formatMetricValue(metric, peak.value, tempUnit, true)}
+              Peak {formatMetricValue(metric, peak.value, units, true)}
             </text>
           </g>
         )}
@@ -207,13 +214,14 @@ export function ForecastChart({
       <div className="chart-foot">
         <span className="chart-legend">
           <span className="chart-legend__line" aria-hidden="true" />
-          Latest: {formatMetricValue(metric, values[values.length - 1], tempUnit, true)}
+          Latest: {formatMetricValue(metric, values[values.length - 1], units, true)}
         </span>
         <span className="chart-legend">
-          Peak: {formatMetricValue(metric, peak.value, tempUnit, true)} at {peakTime}
+          Peak: {formatMetricValue(metric, peak.value, units, true)} at {peakTime}
         </span>
         <span className="chart-legend">
-          Last target hour: {latestDate ? formatPktTime(latestDate) : "—"}
+          Last target hour:{" "}
+          {latestDate ? formatPktTime(latestDate, timeZone) : "—"}
         </span>
       </div>
     </div>

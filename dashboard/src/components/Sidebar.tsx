@@ -20,7 +20,9 @@ import {
   formatPktHour,
   formatPktTime,
   parseUtc,
+  zoneLabel,
 } from "../lib/format";
+import type { LocationOption } from "../lib/location";
 import {
   familyLabel,
   formatHeroValue,
@@ -29,10 +31,16 @@ import {
   metricUnit,
   metricValue,
   metricValues,
+  staticMetricUnit,
+  unitOptions,
   type MetricId,
-  type TempUnit,
+  type UnitKey,
+  type UnitSettings,
+  type UnitValue,
 } from "../lib/metrics";
 import type { EngineStatus } from "../types";
+import { LocationPicker } from "./LocationPicker";
+import { Skyline } from "./Skyline";
 
 interface SidebarProps {
   engine: EngineStatus;
@@ -43,8 +51,11 @@ interface SidebarProps {
   models: ModelsPayload | null;
   selectedMetric: MetricId;
   onCycleMetric: (direction: -1 | 1) => void;
-  tempUnit: TempUnit;
-  onTempUnitChange: (unit: TempUnit) => void;
+  units: UnitSettings;
+  onUnitChange: (key: UnitKey, value: UnitValue) => void;
+  location: LocationOption;
+  onSelectLocation: (location: LocationOption) => void;
+  timeZone: string;
 }
 
 const ENGINE_BADGE: Record<EngineStatus, string> = {
@@ -81,29 +92,35 @@ export function Sidebar({
   models,
   selectedMetric,
   onCycleMetric,
-  tempUnit,
-  onTempUnitChange,
+  units,
+  onUnitChange,
+  location,
+  onSelectLocation,
+  timeZone,
 }: SidebarProps) {
   const hourly = (forecast?.hourly ?? []).filter(
     (point) => Object.keys(point.predictions ?? {}).length > 0,
   );
   const latestPoint = hourly[hourly.length - 1] ?? forecast?.latest ?? null;
-  const values = metricValues(hourly, selectedMetric, tempUnit);
+  const values = metricValues(hourly, selectedMetric, units);
   const latestValue =
     values.length > 0
       ? values[values.length - 1]
       : latestPoint
-        ? metricValue(latestPoint.predictions, selectedMetric, tempUnit)
+        ? metricValue(latestPoint.predictions, selectedMetric, units)
         : Number.NaN;
   const summary = latestPoint
-    ? heroSummary(selectedMetric, values, tempUnit, latestPoint.predictions)
+    ? heroSummary(selectedMetric, values, units, latestPoint.predictions)
     : "Waiting for forecast";
 
   const metricDefinition = METRICS[selectedMetric];
+  const unitChoices = unitOptions(selectedMetric);
   const issueDate = parseUtc(latestPoint?.issue_time_utc ?? null);
+  const isLiveForecast = forecast?.family === "open-meteo-live";
   const issueText = issueDate
-    ? `Predicted • Issued ${formatPktTime(issueDate)}`
+    ? `${isLiveForecast ? "Live forecast" : "Predicted"} • ${isLiveForecast ? "Updated" : "Issued"} ${formatPktTime(issueDate, timeZone)}`
     : "Predicted • Issue time unavailable";
+  const extremeZone = zoneLabel(issueDate ?? new Date(), timeZone);
   const extremes = hourly
     .map((point, index) => ({
       point,
@@ -122,6 +139,7 @@ export function Sidebar({
     item
       ? formatPktHour(
           parseUtc(item.point.forecast_time_utc ?? item.point.issue_time_utc),
+          timeZone,
         )
       : "—";
   const extremeText = (item: typeof high) =>
@@ -208,6 +226,28 @@ export function Sidebar({
     ? champion?.val_rmse_gain_pct
     : (champion?.mean_rmse_gain_pct ?? health?.champion_gain_pct ?? null);
   const gainLabel = hasValGain ? "Val gain" : "Test gain";
+  const hasChampion = Boolean(
+    champion?.registry_key ||
+      forecast?.champion?.registry_key ||
+      models?.active_champion ||
+      health?.champion,
+  );
+  const hasGain = typeof gainValue === "number" && Number.isFinite(gainValue);
+  const championTone: "ok" | "warn" | "error" = !hasChampion
+    ? "error"
+    : hasValGain && hasGain
+      ? "ok"
+      : "warn";
+  const championHint = !hasChampion
+    ? "No champion manifest reported"
+    : `${gainLabel} ${formatGain(gainValue)}`;
+  const jobDotTone: "ok" | "warn" | "error" = jobRunning
+    ? "ok"
+    : jobError
+      ? "error"
+      : jobOk
+        ? "ok"
+        : "warn";
 
   const [pinnedStatus, setPinnedStatus] = useState<
     "engine" | "training" | "champion" | null
@@ -217,7 +257,10 @@ export function Sidebar({
   >(null);
   const statusOpen = (
     key: "engine" | "training" | "champion",
-  ): boolean => pinnedStatus === key || hoveredStatus === key;
+  ): boolean => pinnedStatus === key;
+  const statusHovered = (
+    key: "engine" | "training" | "champion",
+  ): boolean => hoveredStatus === key && pinnedStatus !== key;
   const statusHandlers = (key: "engine" | "training" | "champion") => ({
     onMouseEnter: () => setHoveredStatus(key),
     onMouseLeave: () =>
@@ -230,22 +273,36 @@ export function Sidebar({
     <aside className="sidebar" aria-label="Forecast and system status">
       <div className="sidebar__scroll">
       <div className="sidebar__top">
-        <div className="unit-toggle" role="group" aria-label="Temperature unit">
-          <button
-            type="button"
-            aria-pressed={tempUnit === "C"}
-            onClick={() => onTempUnitChange("C")}
+        <LocationPicker location={location} onSelect={onSelectLocation} />
+        {unitChoices.length > 0 ? (
+          <div
+            className="unit-toggle"
+            role="group"
+            aria-label={`${metricDefinition.label} unit`}
           >
-            °C
-          </button>
-          <button
-            type="button"
-            aria-pressed={tempUnit === "F"}
-            onClick={() => onTempUnitChange("F")}
+            {unitChoices.map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={units[option.key] === option.value}
+                onClick={() => onUnitChange(option.key, option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div
+            className="unit-toggle unit-toggle--static"
+            aria-label={`${metricDefinition.label} unit`}
           >
-            °F
-          </button>
-        </div>
+            <span>
+              {selectedMetric === "uv"
+                ? "Index"
+                : staticMetricUnit(selectedMetric)}
+            </span>
+          </div>
+        )}
       </div>
 
       <article className="weather-card" aria-label="Focused forecast metric">
@@ -253,7 +310,10 @@ export function Sidebar({
           <div className="weather-card__place">
             <div className="weather-card__city">
               <MapPin size={16} strokeWidth={2.25} aria-hidden="true" />
-              <span>Lahore, PK</span>
+              <span>
+                {location.name}
+                {location.countryCode ? `, ${location.countryCode}` : ""}
+              </span>
             </div>
             <p className="weather-card__issued">{issueText}</p>
           </div>
@@ -263,11 +323,11 @@ export function Sidebar({
               key={`extremes-${selectedMetric}`}
               aria-label={`24-hour ${metricDefinition.label} high and low`}
             >
-              <span title={`High at ${extremeTime(high)} PKT`}>
+              <span title={`High at ${extremeTime(high)} ${extremeZone}`}>
                 <ArrowUp size={12} aria-hidden="true" />
                 {extremeText(high)}
               </span>
-              <span title={`Low at ${extremeTime(low)} PKT`}>
+              <span title={`Low at ${extremeTime(low)} ${extremeZone}`}>
                 <ArrowDown size={12} aria-hidden="true" />
                 {extremeText(low)}
               </span>
@@ -301,7 +361,7 @@ export function Sidebar({
             </button>
           </div>
           <div className="weather-card__unit">
-            {metricUnit(selectedMetric, tempUnit)}
+            {metricUnit(selectedMetric, units)}
           </div>
           <div className="weather-card__summary">
             {summary.replace(" · ", " • ")}
@@ -328,6 +388,21 @@ export function Sidebar({
               aria-hidden="true"
             />
           </button>
+          {statusHovered("engine") && (
+            <div className="status-card__hintbox" role="tooltip">
+              <span className={`status-dot status-dot--${engineTone}`} />
+              <div className="status-card__hintcontent">
+                <strong>{engineTitle}</strong>
+                <span>
+                  {engine === "offline" ||
+                  engine === "waking" ||
+                  latencyMs === null
+                    ? backendText
+                    : `${backendText} · ${Math.round(latencyMs)} ms`}
+                </span>
+              </div>
+            </div>
+          )}
           <div className="status-card__body">
             <div className="status-card__inner">
               <div className="status-card__metric">
@@ -369,6 +444,15 @@ export function Sidebar({
               aria-hidden="true"
             />
           </button>
+          {statusHovered("training") && (
+            <div className="status-card__hintbox" role="tooltip">
+              <span className={`status-dot status-dot--${jobDotTone}`} />
+              <div className="status-card__hintcontent">
+                <strong>{jobBadge}</strong>
+                <span>{jobHint}</span>
+              </div>
+            </div>
+          )}
           <div className="status-card__body">
             <div className="status-card__inner">
               <div className="status-card__metric">
@@ -404,6 +488,15 @@ export function Sidebar({
               aria-hidden="true"
             />
           </button>
+          {statusHovered("champion") && (
+            <div className="status-card__hintbox" role="tooltip">
+              <span className={`status-dot status-dot--${championTone}`} />
+              <div className="status-card__hintcontent">
+                <strong>{championName}</strong>
+                <span>{championHint}</span>
+              </div>
+            </div>
+          )}
           <div className="status-card__body">
             <div className="status-card__inner">
               <div className="status-card__row">
@@ -426,114 +519,7 @@ export function Sidebar({
       </div>
       </div>
 
-      <div className="skyline" aria-hidden="true">
-        <svg viewBox="0 0 320 300" preserveAspectRatio="xMidYMax meet">
-          <defs>
-            <pattern
-              id="aw-sky-windows"
-              width="7"
-              height="9"
-              patternUnits="userSpaceOnUse"
-            >
-              <rect
-                x="1.5"
-                y="1.5"
-                width="3.5"
-                height="5.5"
-                fill="#1e293b"
-                opacity="0.5"
-              />
-            </pattern>
-            <pattern
-              id="aw-sky-stripes"
-              width="8"
-              height="7"
-              patternUnits="userSpaceOnUse"
-            >
-              <rect
-                x="0"
-                y="1.5"
-                width="8"
-                height="3"
-                fill="#334155"
-                opacity="0.45"
-              />
-            </pattern>
-            <pattern
-              id="aw-sky-bars"
-              width="6"
-              height="10"
-              patternUnits="userSpaceOnUse"
-            >
-              <rect
-                x="0"
-                y="2"
-                width="6"
-                height="2"
-                fill="#cbd5e1"
-                opacity="0.35"
-              />
-            </pattern>
-          </defs>
-
-          <g transform="translate(-40 0) scale(1.55)">
-          <circle cx="190" cy="78" r="40" fill="#cbd5e1" opacity="0.28" />
-
-          {/* back skyline */}
-          <rect x="0" y="128" width="44" height="62" fill="#334155" />
-          <rect x="26" y="98" width="22" height="92" fill="#475569" />
-          <rect x="26" y="98" width="22" height="92" fill="url(#aw-sky-bars)" />
-          <rect x="206" y="116" width="26" height="74" fill="#475569" />
-          <rect x="206" y="116" width="26" height="74" fill="url(#aw-sky-bars)" />
-          <rect x="230" y="132" width="34" height="58" fill="#334155" />
-          <rect x="230" y="132" width="34" height="58" fill="url(#aw-sky-windows)" />
-
-          {/* tall art-deco tower */}
-          <rect x="72" y="0" width="3" height="32" fill="#94a3b8" />
-          <rect x="68" y="30" width="12" height="12" fill="#94a3b8" />
-          <rect x="63" y="42" width="22" height="14" fill="#94a3b8" />
-          <polygon points="57,56 85,56 91,72 57,72" fill="#94a3b8" />
-          <polygon points="74,56 85,56 91,72 74,72" fill="#64748b" />
-          <rect x="50" y="72" width="27" height="110" fill="#94a3b8" />
-          <rect x="77" y="72" width="24" height="110" fill="#64748b" />
-          <rect x="56" y="76" width="3" height="98" fill="#1e293b" opacity="0.4" />
-          <rect x="63" y="76" width="3" height="98" fill="#1e293b" opacity="0.4" />
-          <rect x="70" y="76" width="3" height="98" fill="#1e293b" opacity="0.4" />
-          <rect x="77" y="72" width="2" height="110" fill="#94a3b8" />
-          <rect x="84" y="76" width="3" height="98" fill="#1e293b" opacity="0.45" />
-          <rect x="91" y="76" width="3" height="98" fill="#1e293b" opacity="0.45" />
-          <rect x="67" y="46" width="14" height="2" fill="#475569" opacity="0.7" />
-          <rect x="62" y="60" width="24" height="2" fill="#475569" opacity="0.5" />
-
-          {/* mid-rise with sloped roof and banded windows */}
-          <polygon points="101,120 118,108 160,108 160,120" fill="#cbd5e1" opacity="0.6" />
-          <rect x="101" y="120" width="59" height="62" fill="#cbd5e1" opacity="0.82" />
-          <rect x="101" y="120" width="59" height="62" fill="url(#aw-sky-stripes)" />
-          <rect x="101" y="120" width="11" height="62" fill="#64748b" />
-          <rect x="126" y="108" width="3" height="12" fill="#64748b" />
-          <rect x="142" y="108" width="3" height="12" fill="#64748b" />
-          <rect x="160" y="96" width="18" height="86" fill="#64748b" />
-          <rect x="160" y="96" width="18" height="86" fill="url(#aw-sky-bars)" />
-
-          {/* right blocks */}
-          <polygon points="180,96 192,84 208,84 208,96" fill="#94a3b8" />
-          <rect x="180" y="96" width="28" height="86" fill="#94a3b8" />
-          <rect x="180" y="96" width="28" height="86" fill="url(#aw-sky-windows)" />
-          <rect x="208" y="140" width="26" height="42" fill="#64748b" />
-          <rect x="208" y="140" width="26" height="42" fill="url(#aw-sky-windows)" />
-          <rect x="234" y="158" width="32" height="24" fill="#475569" />
-          <rect x="234" y="158" width="32" height="24" fill="url(#aw-sky-bars)" />
-
-          {/* foreground base */}
-          <rect x="0" y="156" width="58" height="34" fill="#475569" />
-          <rect x="0" y="156" width="58" height="34" fill="url(#aw-sky-windows)" />
-          <rect x="58" y="174" width="88" height="16" fill="#1e293b" opacity="0.45" />
-          <rect x="252" y="160" width="68" height="30" fill="#334155" />
-          <rect x="252" y="160" width="68" height="30" fill="url(#aw-sky-bars)" />
-          <rect x="0" y="184" width="320" height="6" fill="#0f172a" opacity="0.55" />
-          </g>
-        </svg>
-      </div>
+      <Skyline />
     </aside>
   );
 }

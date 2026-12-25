@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CloudOff,
   History,
+  MapPin,
   RefreshCw,
   WifiOff,
 } from "lucide-react";
@@ -20,7 +21,20 @@ import {
   parseUtc,
   relativeAge,
 } from "./lib/format";
-import { familyLabel, METRIC_IDS, type MetricId, type TempUnit } from "./lib/metrics";
+import {
+  fetchLiveForecast,
+  isLahoreLocation,
+  LAHORE_LOCATION,
+  type LocationOption,
+} from "./lib/location";
+import {
+  DEFAULT_UNITS,
+  METRIC_IDS,
+  type MetricId,
+  type UnitKey,
+  type UnitSettings,
+  type UnitValue,
+} from "./lib/metrics";
 import type {
   DashboardSnapshot,
   EngineStatus,
@@ -80,14 +94,57 @@ export default function App() {
 
   const [tab, setTab] = useState<TabId>("overview");
   const [selectedMetric, setSelectedMetric] = useState<MetricId>("aqi");
-  const [tempUnit, setTempUnit] = useState<TempUnit>("C");
+  const [units, setUnits] = useState<UnitSettings>(DEFAULT_UNITS);
+  const handleUnitChange = (key: UnitKey, value: UnitValue) => {
+    setUnits((current) => ({ ...current, [key]: value }));
+  };
   const [family, setFamily] = useState<ModelFamily>("auto");
   const [familyForecast, setFamilyForecast] = useState<ForecastPayload | null>(null);
   const [familyLoading, setFamilyLoading] = useState(false);
   const [familyError, setFamilyError] = useState<string | null>(null);
 
+  const [location, setLocation] = useState<LocationOption>(LAHORE_LOCATION);
+  const [locationForecast, setLocationForecast] =
+    useState<ForecastPayload | null>(null);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [liveSyncedAt, setLiveSyncedAt] = useState<Date | null>(null);
+
   const familyRef = useRef<ModelFamily>("auto");
   const familyRequestId = useRef(0);
+  const liveRequestId = useRef(0);
+
+  const loadLocationForecast = useCallback(async (target: LocationOption) => {
+    const requestId = ++liveRequestId.current;
+    if (isLahoreLocation(target)) {
+      setLocationForecast(null);
+      setLocationLoading(false);
+      setLocationError(null);
+      setLiveSyncedAt(null);
+      return;
+    }
+    setLocationLoading(true);
+    setLocationError(null);
+    setLocationForecast(null);
+    try {
+      const data = await fetchLiveForecast(target);
+      if (requestId !== liveRequestId.current) return;
+      setLocationForecast(data);
+      setLiveSyncedAt(new Date());
+    } catch (error) {
+      if (requestId !== liveRequestId.current) return;
+      setLocationError(errorMessage(error));
+    } finally {
+      if (requestId === liveRequestId.current) {
+        setLocationLoading(false);
+      }
+    }
+  }, []);
+
+  const handleLocationSelect = (next: LocationOption) => {
+    setLocation(next);
+    void loadLocationForecast(next);
+  };
 
   const fetchFamily = useCallback(async (next: ModelFamily) => {
     const requestId = ++familyRequestId.current;
@@ -180,6 +237,9 @@ export default function App() {
     if (familyRef.current !== "auto") {
       void fetchFamily(familyRef.current);
     }
+    if (!isLahoreLocation(location)) {
+      void loadLocationForecast(location);
+    }
   };
 
   const handleFamilyChange = (next: ModelFamily) => {
@@ -188,14 +248,24 @@ export default function App() {
     void fetchFamily(next);
   };
 
+  const isTrainedLocation = isLahoreLocation(location);
   const baseHourly = useMemo(
     () => (snapshot.forecast?.hourly ?? []).filter(hasPredictions),
     [snapshot.forecast],
   );
+  const trainedForecast =
+    family === "auto" ? snapshot.forecast : (familyForecast ?? snapshot.forecast);
+  const displayedForecast = isTrainedLocation
+    ? trainedForecast
+    : locationForecast;
+  const activeHourly = useMemo(
+    () => (displayedForecast?.hourly ?? []).filter(hasPredictions),
+    [displayedForecast],
+  );
   const latestForecastDate = useMemo(() => {
-    const last = baseHourly[baseHourly.length - 1];
+    const last = activeHourly[activeHourly.length - 1];
     return parseUtc(last?.forecast_time_utc ?? last?.issue_time_utc ?? null);
-  }, [baseHourly]);
+  }, [activeHourly]);
   const forecastAgeHours = hoursSince(latestForecastDate);
   const isStale =
     forecastAgeHours !== null && forecastAgeHours > STALE_AFTER_HOURS;
@@ -211,19 +281,12 @@ export default function App() {
   }, [baseHourly.length, isStale, loading, loadedOnce, snapshot.forecast, snapshot.health]);
 
   const ageText = latestForecastDate ? relativeAge(latestForecastDate) : "—";
-  const displayedForecast =
-    family === "auto" ? snapshot.forecast : (familyForecast ?? snapshot.forecast);
+  const activeSyncedAt = isTrainedLocation ? lastSyncedAt : liveSyncedAt;
 
   const errorEntries = (Object.entries(errors) as Array<[SnapshotKey, string]>).filter(
     ([, message]) => Boolean(message),
   );
   const nonHealthErrors = errorEntries.filter(([key]) => key !== "health");
-  const activeChampion =
-    displayedForecast?.champion?.registry_key ??
-    snapshot.models?.active_champion ??
-    snapshot.health?.champion ??
-    null;
-
   const lastPointerMoveRef = useRef(0);
   const lastMetricChangeRef = useRef(Date.now());
   const userPickedMetricRef = useRef(false);
@@ -289,66 +352,74 @@ export default function App() {
         latencyMs={latencyMs}
         ageText={ageText}
         health={snapshot.health}
-        forecast={snapshot.forecast}
         models={snapshot.models}
         selectedMetric={selectedMetric}
         onCycleMetric={cycleMetric}
-        tempUnit={tempUnit}
-        onTempUnitChange={setTempUnit}
+        units={units}
+        onUnitChange={handleUnitChange}
+        forecast={isTrainedLocation ? snapshot.forecast : locationForecast}
+        location={location}
+        onSelectLocation={handleLocationSelect}
+        timeZone={location.timezone}
       />
 
       <main className="main">
-        <header className="topbar">
-          <div>
-            <span className="kicker">Lahore, Pakistan · AgentWeather</span>
-            <h1 className="page-title">Forecast &amp; MLOps Intelligence</h1>
-            <p className="page-sub">
-              24-hour atmospheric forecasts, model governance, explainability,
-              and pipeline audit in one workspace.
-            </p>
-          </div>
+        <header className="topbar topbar--minimal">
           <div className="topbar__controls">
-            <div className="family-badge">
-              <span className="family-badge__label">Active model</span>
-              <strong>
-                {activeChampion ?? "No champion"}
-              </strong>
-              <span className="family-badge__meta">
-                {family === "auto"
-                  ? `Auto routes to ${familyLabel(displayedForecast?.family ?? snapshot.models?.active_family ?? null)}`
-                  : `${familyLabel(family)} family view`}
-              </span>
+            <div className="refresh-wrap">
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={handleRefresh}
+                disabled={refreshing}
+                aria-label="Refresh all dashboard data"
+                aria-describedby="refresh-status-tip"
+              >
+                <RefreshCw
+                  size={16}
+                  className={refreshing ? "spin" : undefined}
+                  aria-hidden="true"
+                />
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+              <div
+                className="refresh-tooltip"
+                id="refresh-status-tip"
+                role="tooltip"
+              >
+                <span>
+                  {activeSyncedAt
+                    ? `Last synced ${formatPktTime(activeSyncedAt, location.timezone)}`
+                    : "Not synced yet"}
+                </span>
+                {latestForecastDate && (
+                  <span>
+                    Latest forecast target{" "}
+                    {formatPktDateTime(latestForecastDate, location.timezone)} ·{" "}
+                    {ageText}
+                  </span>
+                )}
+              </div>
             </div>
-            <button
-              type="button"
-              className="button button--primary"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              aria-label="Refresh all dashboard data"
-            >
-              <RefreshCw
-                size={16}
-                className={refreshing ? "spin" : undefined}
-                aria-hidden="true"
-              />
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </button>
           </div>
         </header>
 
-        <div className="status-line">
-          <span>
-            {lastSyncedAt
-              ? `Last synced ${formatPktTime(lastSyncedAt)}`
-              : "Not synced yet"}
-          </span>
-          {latestForecastDate && (
-            <span>
-              Latest forecast target {formatPktDateTime(latestForecastDate)} ·{" "}
-              {ageText}
-            </span>
-          )}
-        </div>
+        {!isTrainedLocation && (
+          <div className="banner banner--neutral" role="status">
+            <MapPin size={18} aria-hidden="true" />
+            <div>
+              <strong>
+                Live forecast for {location.name}
+                {location.countryCode ? `, ${location.countryCode}` : ""}
+              </strong>
+              <p>
+                The ML model is trained only for Lahore, PK. This location uses
+                live Open-Meteo weather and air-quality forecast data. Alerts,
+                model metrics, drift, and reports remain Lahore-specific.
+              </p>
+            </div>
+          </div>
+        )}
 
         {engine === "offline" && loadedOnce && (
           <div className="banner banner--error" role="alert">
@@ -365,7 +436,7 @@ export default function App() {
           </div>
         )}
 
-        {engine === "stale" && (
+        {isTrainedLocation && engine === "stale" && (
           <div className="banner banner--warn" role="status">
             <History size={18} aria-hidden="true" />
             <div>
@@ -380,7 +451,7 @@ export default function App() {
           </div>
         )}
 
-        {engine === "empty" && (
+        {isTrainedLocation && engine === "empty" && (
           <div className="banner banner--warn" role="status">
             <CloudOff size={18} aria-hidden="true" />
             <div>
@@ -457,16 +528,19 @@ export default function App() {
           ) : tab === "overview" ? (
             <OverviewPanel
               forecast={displayedForecast}
-              alerts={snapshot.alerts}
-              alertsError={errors.alerts}
+              alerts={isTrainedLocation ? snapshot.alerts : null}
+              alertsError={isTrainedLocation ? errors.alerts : undefined}
               family={family}
               onFamilyChange={handleFamilyChange}
               familyLoading={familyLoading}
               familyError={familyError}
               selectedMetric={selectedMetric}
               onSelectMetric={handleSelectMetric}
-              tempUnit={tempUnit}
-              loading={initialLoading}
+              units={units}
+              loading={isTrainedLocation ? initialLoading : locationLoading}
+              live={!isTrainedLocation}
+              timeZone={location.timezone}
+              forecastError={isTrainedLocation ? null : locationError}
             />
           ) : tab === "briefing" ? (
             <BriefingPanel
@@ -500,6 +574,29 @@ export default function App() {
             />
           )}
         </section>
+
+        <div className="main-info">
+          <button
+            type="button"
+            className="main-info__button"
+            aria-label="About model location coverage"
+            aria-describedby="model-coverage-tip"
+          >
+            !
+          </button>
+          <div
+            className="main-info__tooltip"
+            id="model-coverage-tip"
+            role="tooltip"
+          >
+            <strong>Trained for Lahore only</strong>
+            <span>
+              The ML models are trained on Lahore data and are most accurate
+              there. You can still search any other location — its forecast is
+              fetched live from Open-Meteo weather and air-quality APIs.
+            </span>
+          </div>
+        </div>
       </main>
     </div>
   );
