@@ -11,6 +11,7 @@ import {
   type MetricId,
   type UnitSettings,
 } from "../lib/metrics";
+import { DashboardSkeleton } from "./DashboardSkeleton";
 import { ForecastChart } from "./ForecastChart";
 import { HourlyForecastStrip } from "./HourlyForecastStrip";
 import { MetricCard } from "./MetricCard";
@@ -59,19 +60,14 @@ export function OverviewPanel({
 
   if (loading && !forecast) {
     return (
-      <div className="panel-stack">
-        <div className="state-card state-card--loading">
-          <RefreshCw size={20} className="spin" aria-hidden="true" />
-          <div>
-            <strong>{live ? "Loading live forecast" : "Loading forecast"}</strong>
-            <p>
-              {live
-                ? "Requesting live Open-Meteo weather and air-quality data for this location."
-                : "Requesting the latest ledger forecast and alert feed."}
-            </p>
-          </div>
-        </div>
-      </div>
+      <DashboardSkeleton
+        variant="overview"
+        label={
+          live
+            ? "Loading live Open-Meteo forecast…"
+            : "Loading latest forecast…"
+        }
+      />
     );
   }
 
@@ -94,8 +90,11 @@ export function OverviewPanel({
   }
 
   return (
-    <div className="panel-stack">
-      <section className="chart-card">
+    <div className="panel-stack view-transition">
+      <section className={`chart-card${!live && familyLoading ? " is-updating" : ""}`}>
+        {!live && familyLoading && (
+          <div className="loading-bar" aria-hidden="true" />
+        )}
         <div className="chart-card__toolbar">
           {live ? (
             <span className="chip chip--neutral">Live Open-Meteo forecast</span>

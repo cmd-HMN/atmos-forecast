@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Github, Linkedin, MapPin, RefreshCw } from "lucide-react";
 
@@ -37,6 +39,7 @@ import type {
   TabId,
 } from "./types";
 import { AlertWarning } from "./components/AlertWarning";
+import { DashboardSkeleton } from "./components/DashboardSkeleton";
 import { DriftPanel } from "./components/DriftPanel";
 import { ModelsPanel } from "./components/ModelsPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
@@ -98,12 +101,30 @@ function parseReportHourly(markdown: string): ForecastPoint[] {
   return rows;
 }
 
-export default function App() {
-  const [snapshot, setSnapshot] = useState<DashboardSnapshot>(EMPTY_SNAPSHOT);
+interface AppProps {
+  initialSnapshot?: DashboardSnapshot;
+  initialHistoryHourly?: ForecastPoint[];
+  initialGithubReportMarkdown?: string;
+}
+
+export default function App({
+  initialSnapshot,
+  initialHistoryHourly,
+  initialGithubReportMarkdown,
+}: AppProps = {}) {
+  const hasInitialData = Boolean(
+    initialSnapshot &&
+      (initialSnapshot.health ||
+        initialSnapshot.forecast ||
+        initialSnapshot.models),
+  );
+  const [snapshot, setSnapshot] = useState<DashboardSnapshot>(
+    () => initialSnapshot ?? EMPTY_SNAPSHOT,
+  );
   const [errors, setErrors] = useState<SnapshotErrors>({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasInitialData);
   const [refreshing, setRefreshing] = useState(false);
-  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [loadedOnce, setLoadedOnce] = useState(hasInitialData);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
 
@@ -128,8 +149,12 @@ export default function App() {
     hourly: ForecastPoint[];
     current: ForecastPoint | null;
   }>({ hourly: [], current: null });
-  const [historyHourly, setHistoryHourly] = useState<ForecastPoint[]>([]);
-  const [githubReportMarkdown, setGithubReportMarkdown] = useState("");
+  const [historyHourly, setHistoryHourly] = useState<ForecastPoint[]>(
+    () => initialHistoryHourly ?? [],
+  );
+  const [githubReportMarkdown, setGithubReportMarkdown] = useState(
+    () => initialGithubReportMarkdown ?? "",
+  );
 
   const familyRef = useRef<ModelFamily>("auto");
   const familyRequestId = useRef(0);
@@ -272,9 +297,14 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadAll(controller.signal, "initial");
+    void loadAll(controller.signal, hasInitialData ? "refresh" : "initial");
     return () => controller.abort();
-  }, [loadAll]);
+  }, [hasInitialData, loadAll]);
+
+  useEffect(() => {
+    const activeTab = TABS.find((item) => item.id === tab)?.label ?? "Forecast";
+    document.title = `${location.name} · ${activeTab} | AgentWeather`;
+  }, [location.name, tab]);
 
   useEffect(() => {
     void loadLocationWeather(LAHORE_LOCATION);
@@ -522,7 +552,7 @@ export default function App() {
         </header>
 
         {!isTrainedLocation && (
-          <div className="banner banner--neutral" role="status">
+          <div className="banner banner--neutral banner-enter" role="status">
             <MapPin size={18} aria-hidden="true" />
             <div>
               <strong>
@@ -545,53 +575,52 @@ export default function App() {
           tabIndex={0}
           className="tab-panel"
         >
-          {initialLoading ? (
-            <div className="state-card state-card--loading">
-              <RefreshCw size={20} className="spin" aria-hidden="true" />
-              <div>
-                <strong>Connecting to the ML backend</strong>
-                <p>
-                  Loading health, forecast, models, alerts, and drift
-                  endpoints in parallel.
-                </p>
-              </div>
-            </div>
-          ) : tab === "overview" ? (
-            <OverviewPanel
-              forecast={displayedForecast}
-              family={family}
-              onFamilyChange={handleFamilyChange}
-              familyLoading={familyLoading}
-              familyError={familyError}
-              selectedMetric={selectedMetric}
-              onSelectMetric={handleSelectMetric}
-              units={units}
-              loading={isTrainedLocation ? initialLoading : locationLoading}
-              live={!isTrainedLocation}
-              timeZone={location.timezone}
-              forecastError={isTrainedLocation ? null : locationError}
-              actualHourly={chartActuals.hourly}
-              currentPoint={chartActuals.current}
-              historicalHourly={
-                isTrainedLocation && family === "auto" ? combinedHistory : []
-              }
-            />
-          ) : tab === "models" ? (
-            <ModelsPanel
-              models={snapshot.models}
-              modelsError={errors.models}
-              health={snapshot.health}
-              healthError={errors.health}
-            />
-          ) : (
-            <DriftPanel
-              drift={snapshot.drift}
-              driftError={errors.drift}
-              alerts={snapshot.alerts}
-              report={snapshot.report}
-              forecast={snapshot.forecast}
-            />
-          )}
+          <div
+            key={initialLoading ? `skeleton-${tab}` : tab}
+            className="view-transition"
+          >
+            {initialLoading ? (
+              <DashboardSkeleton
+                variant={tab}
+                label="Connecting to ML backend…"
+              />
+            ) : tab === "overview" ? (
+              <OverviewPanel
+                forecast={displayedForecast}
+                family={family}
+                onFamilyChange={handleFamilyChange}
+                familyLoading={familyLoading}
+                familyError={familyError}
+                selectedMetric={selectedMetric}
+                onSelectMetric={handleSelectMetric}
+                units={units}
+                loading={isTrainedLocation ? initialLoading : locationLoading}
+                live={!isTrainedLocation}
+                timeZone={location.timezone}
+                forecastError={isTrainedLocation ? null : locationError}
+                actualHourly={chartActuals.hourly}
+                currentPoint={chartActuals.current}
+                historicalHourly={
+                  isTrainedLocation && family === "auto" ? combinedHistory : []
+                }
+              />
+            ) : tab === "models" ? (
+              <ModelsPanel
+                models={snapshot.models}
+                modelsError={errors.models}
+                health={snapshot.health}
+                healthError={errors.health}
+              />
+            ) : (
+              <DriftPanel
+                drift={snapshot.drift}
+                driftError={errors.drift}
+                alerts={snapshot.alerts}
+                report={snapshot.report}
+                forecast={snapshot.forecast}
+              />
+            )}
+          </div>
         </section>
 
         <div className="main-info">
