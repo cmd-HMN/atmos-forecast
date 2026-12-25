@@ -16,6 +16,10 @@ Next.js 16 App Router web application for the AgentWeather forecasting platform,
 
 > **Live App:** [https://weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)
 
+<video src="../assets/atmos-demo.mp4" controls muted playsinline width="100%"></video>
+
+*[Watch Product Demo (`assets/atmos-demo.mp4`)](../assets/atmos-demo.mp4)*
+
 The dashboard consumes real endpoint data from the FastAPI backend (`api/`) and surfaces honest loading, empty, stale, partial-error, and offline states without mocking unavailable fields.
 
 Contents
