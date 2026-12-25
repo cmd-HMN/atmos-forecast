@@ -2773,8 +2773,20 @@ a:focus-visible,
   background: var(--fill);
 }
 
+.hour-metric.is-focus .hour-metric__label,
+.hour-metric.is-focus .hour-metric__value .is-pred,
+.hour-metric.is-focus .hour-metric__value .unit {
+  color: var(--ink-secondary);
+}
+
 .hour-cell.is-now .hour-metric.is-focus {
-  background: rgba(248, 250, 252, 0.1);
+  background: rgba(248, 250, 252, 0.12);
+}
+
+.hour-cell.is-now .hour-metric.is-focus .hour-metric__label,
+.hour-cell.is-now .hour-metric.is-focus .hour-metric__value .is-pred,
+.hour-cell.is-now .hour-metric.is-focus .hour-metric__value .unit {
+  color: #e2e8f0;
 }
 
 .hour-metric__label {
@@ -2840,7 +2852,7 @@ a:focus-visible,
 .hour-cell.is-now .hour-metric__value .is-pred,
 .hour-cell.is-now .hour-metric__value .unit,
 .hour-cell.is-now .hour-metric__value .sep {
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 .hour-cell.is-now .hour-metric__value .sep {
