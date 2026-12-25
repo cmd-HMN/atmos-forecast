@@ -46,6 +46,7 @@ function RainGauge({ percent }: { percent: number }) {
         strokeLinecap="round"
       />
       <path
+        className="metric-card__gauge-arc"
         d="M 22 74 A 58 58 0 0 1 138 74"
         pathLength={100}
         fill="none"

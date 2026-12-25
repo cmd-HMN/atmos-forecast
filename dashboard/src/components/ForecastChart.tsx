@@ -254,8 +254,10 @@ export function ForecastChart({
         return { timeMs: point.timeMs, x: point.x };
       });
 
+  const chartTransitionKey = `${metric}-${family}-${live ? "live" : "ml"}-${units.temp}-${units.wind}-${units.rain}`;
+
   return (
-    <div className="chart-wrap">
+    <div key={chartTransitionKey} className="chart-wrap chart-swap">
       <div className="chart-meta">
         <div>
           <h2 className="section-title">{definition.chartTitle}</h2>

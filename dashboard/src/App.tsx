@@ -37,6 +37,7 @@ import type {
   TabId,
 } from "./types";
 import { AlertWarning } from "./components/AlertWarning";
+import { DashboardSkeleton } from "./components/DashboardSkeleton";
 import { DriftPanel } from "./components/DriftPanel";
 import { ModelsPanel } from "./components/ModelsPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
@@ -522,7 +523,7 @@ export default function App() {
         </header>
 
         {!isTrainedLocation && (
-          <div className="banner banner--neutral" role="status">
+          <div className="banner banner--neutral banner-enter" role="status">
             <MapPin size={18} aria-hidden="true" />
             <div>
               <strong>
@@ -545,53 +546,52 @@ export default function App() {
           tabIndex={0}
           className="tab-panel"
         >
-          {initialLoading ? (
-            <div className="state-card state-card--loading">
-              <RefreshCw size={20} className="spin" aria-hidden="true" />
-              <div>
-                <strong>Connecting to the ML backend</strong>
-                <p>
-                  Loading health, forecast, models, alerts, and drift
-                  endpoints in parallel.
-                </p>
-              </div>
-            </div>
-          ) : tab === "overview" ? (
-            <OverviewPanel
-              forecast={displayedForecast}
-              family={family}
-              onFamilyChange={handleFamilyChange}
-              familyLoading={familyLoading}
-              familyError={familyError}
-              selectedMetric={selectedMetric}
-              onSelectMetric={handleSelectMetric}
-              units={units}
-              loading={isTrainedLocation ? initialLoading : locationLoading}
-              live={!isTrainedLocation}
-              timeZone={location.timezone}
-              forecastError={isTrainedLocation ? null : locationError}
-              actualHourly={chartActuals.hourly}
-              currentPoint={chartActuals.current}
-              historicalHourly={
-                isTrainedLocation && family === "auto" ? combinedHistory : []
-              }
-            />
-          ) : tab === "models" ? (
-            <ModelsPanel
-              models={snapshot.models}
-              modelsError={errors.models}
-              health={snapshot.health}
-              healthError={errors.health}
-            />
-          ) : (
-            <DriftPanel
-              drift={snapshot.drift}
-              driftError={errors.drift}
-              alerts={snapshot.alerts}
-              report={snapshot.report}
-              forecast={snapshot.forecast}
-            />
-          )}
+          <div
+            key={initialLoading ? `skeleton-${tab}` : tab}
+            className="view-transition"
+          >
+            {initialLoading ? (
+              <DashboardSkeleton
+                variant={tab}
+                label="Connecting to ML backend…"
+              />
+            ) : tab === "overview" ? (
+              <OverviewPanel
+                forecast={displayedForecast}
+                family={family}
+                onFamilyChange={handleFamilyChange}
+                familyLoading={familyLoading}
+                familyError={familyError}
+                selectedMetric={selectedMetric}
+                onSelectMetric={handleSelectMetric}
+                units={units}
+                loading={isTrainedLocation ? initialLoading : locationLoading}
+                live={!isTrainedLocation}
+                timeZone={location.timezone}
+                forecastError={isTrainedLocation ? null : locationError}
+                actualHourly={chartActuals.hourly}
+                currentPoint={chartActuals.current}
+                historicalHourly={
+                  isTrainedLocation && family === "auto" ? combinedHistory : []
+                }
+              />
+            ) : tab === "models" ? (
+              <ModelsPanel
+                models={snapshot.models}
+                modelsError={errors.models}
+                health={snapshot.health}
+                healthError={errors.health}
+              />
+            ) : (
+              <DriftPanel
+                drift={snapshot.drift}
+                driftError={errors.drift}
+                alerts={snapshot.alerts}
+                report={snapshot.report}
+                forecast={snapshot.forecast}
+              />
+            )}
+          </div>
         </section>
 
         <div className="main-info">
