@@ -1,6 +1,4 @@
-export const config = { runtime: "edge" };
-
-declare const process: { env: Record<string, string | undefined> };
+import { NextRequest } from "next/server";
 
 const DEFAULT_HF_ORIGIN = "https://cmd-hmn-atmos.hf.space";
 
@@ -19,11 +17,17 @@ function upstreamPath(pathname: string): string | null {
   return null;
 }
 
-export default async function handler(request: Request): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    return jsonError(405, "Method Not Allowed");
+function defaultCacheControl(path: string): string {
+  if (path === "/api/health") {
+    return "public, s-maxage=15, stale-while-revalidate=60";
   }
+  if (path.startsWith("/assets/")) {
+    return "public, s-maxage=600, stale-while-revalidate=3600";
+  }
+  return "public, s-maxage=60, stale-while-revalidate=300";
+}
 
+async function proxyRequest(request: NextRequest): Promise<Response> {
   const url = new URL(request.url);
   const path = upstreamPath(url.pathname);
   if (!path || path.includes("..")) {
@@ -60,9 +64,20 @@ export default async function handler(request: Request): Promise<Response> {
     const value = upstream.headers.get(name);
     if (value) responseHeaders.set(name, value);
   }
+  if (upstream.ok && !responseHeaders.has("cache-control")) {
+    responseHeaders.set("cache-control", defaultCacheControl(path));
+  }
 
   return new Response(upstream.body, {
     status: upstream.status,
     headers: responseHeaders,
   });
+}
+
+export async function GET(request: NextRequest): Promise<Response> {
+  return proxyRequest(request);
+}
+
+export async function HEAD(request: NextRequest): Promise<Response> {
+  return proxyRequest(request);
 }

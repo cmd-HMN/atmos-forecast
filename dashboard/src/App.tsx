@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Github, Linkedin, MapPin, RefreshCw } from "lucide-react";
 
@@ -99,12 +101,30 @@ function parseReportHourly(markdown: string): ForecastPoint[] {
   return rows;
 }
 
-export default function App() {
-  const [snapshot, setSnapshot] = useState<DashboardSnapshot>(EMPTY_SNAPSHOT);
+interface AppProps {
+  initialSnapshot?: DashboardSnapshot;
+  initialHistoryHourly?: ForecastPoint[];
+  initialGithubReportMarkdown?: string;
+}
+
+export default function App({
+  initialSnapshot,
+  initialHistoryHourly,
+  initialGithubReportMarkdown,
+}: AppProps = {}) {
+  const hasInitialData = Boolean(
+    initialSnapshot &&
+      (initialSnapshot.health ||
+        initialSnapshot.forecast ||
+        initialSnapshot.models),
+  );
+  const [snapshot, setSnapshot] = useState<DashboardSnapshot>(
+    () => initialSnapshot ?? EMPTY_SNAPSHOT,
+  );
   const [errors, setErrors] = useState<SnapshotErrors>({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasInitialData);
   const [refreshing, setRefreshing] = useState(false);
-  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [loadedOnce, setLoadedOnce] = useState(hasInitialData);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
 
@@ -129,8 +149,12 @@ export default function App() {
     hourly: ForecastPoint[];
     current: ForecastPoint | null;
   }>({ hourly: [], current: null });
-  const [historyHourly, setHistoryHourly] = useState<ForecastPoint[]>([]);
-  const [githubReportMarkdown, setGithubReportMarkdown] = useState("");
+  const [historyHourly, setHistoryHourly] = useState<ForecastPoint[]>(
+    () => initialHistoryHourly ?? [],
+  );
+  const [githubReportMarkdown, setGithubReportMarkdown] = useState(
+    () => initialGithubReportMarkdown ?? "",
+  );
 
   const familyRef = useRef<ModelFamily>("auto");
   const familyRequestId = useRef(0);
@@ -273,9 +297,14 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadAll(controller.signal, "initial");
+    void loadAll(controller.signal, hasInitialData ? "refresh" : "initial");
     return () => controller.abort();
-  }, [loadAll]);
+  }, [hasInitialData, loadAll]);
+
+  useEffect(() => {
+    const activeTab = TABS.find((item) => item.id === tab)?.label ?? "Forecast";
+    document.title = `${location.name} · ${activeTab} | AgentWeather`;
+  }, [location.name, tab]);
 
   useEffect(() => {
     void loadLocationWeather(LAHORE_LOCATION);
