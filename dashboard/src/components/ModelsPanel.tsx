@@ -142,6 +142,20 @@ function ChampionItem({
   );
 }
 
+const FAMILY_ORDER: Record<string, number> = {
+  hybrid: 0,
+  gbdt: 1,
+  deep: 2,
+  statistical: 3,
+  baseline: 4,
+};
+
+function sortFamilies(keys: string[]): string[] {
+  return [...keys].sort(
+    (a, b) => (FAMILY_ORDER[a] ?? 99) - (FAMILY_ORDER[b] ?? 99) || a.localeCompare(b),
+  );
+}
+
 export function ModelsPanel({
   models,
   modelsError,
@@ -153,9 +167,15 @@ export function ModelsPanel({
   const rows = useMemo(() => {
     if (!models) return [];
     const collected: LeaderboardRow[] = [];
+    const seen = new Set<string>();
     for (const [family, data] of Object.entries(models.families)) {
       for (const row of data.leaderboard ?? []) {
-        collected.push({ ...row, family: row.family ?? family });
+        const resolvedFam = row.family ?? family;
+        const dedupeKey =
+          resolvedFam === "reference" ? `ref:${row.model}` : `${resolvedFam}:${row.model}`;
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        collected.push({ ...row, family: resolvedFam });
       }
     }
     return collected.sort(
@@ -166,7 +186,7 @@ export function ModelsPanel({
   }, [models]);
 
   const families = models
-    ? Object.keys(models.families).filter((key) => key !== "explain")
+    ? sortFamilies(Object.keys(models.families).filter((key) => key !== "explain"))
     : [];
   const filteredRows =
     familyFilter === "all"
@@ -178,8 +198,9 @@ export function ModelsPanel({
     champion: Champion | null;
   }> = [];
   if (models) {
-    for (const [family, data] of Object.entries(models.families)) {
-      if (data.champion) championSources.push({ family, champion: data.champion });
+    for (const family of families) {
+      const data = models.families[family];
+      if (data?.champion) championSources.push({ family, champion: data.champion });
     }
   }
   const activeKey =

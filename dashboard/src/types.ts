@@ -2,7 +2,13 @@ export type EngineStatus = "waking" | "live" | "stale" | "empty" | "offline";
 
 export type TabId = "overview" | "models" | "drift";
 
-export type RequestedFamily = "auto" | "baseline" | "statistical" | "deep";
+export type RequestedFamily =
+  | "auto"
+  | "baseline"
+  | "statistical"
+  | "deep"
+  | "gbdt"
+  | "hybrid";
 
 export interface DashboardSnapshot {
   health: import("./api").HealthPayload | null;

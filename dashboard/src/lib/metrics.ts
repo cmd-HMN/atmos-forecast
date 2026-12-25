@@ -427,5 +427,6 @@ export function peakPoint(
 
 export function familyLabel(family: string | null | undefined): string {
   if (!family) return "—";
+  if (family.toLowerCase() === "gbdt") return "GBDT";
   return family.charAt(0).toUpperCase() + family.slice(1);
 }
