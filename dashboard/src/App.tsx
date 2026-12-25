@@ -313,8 +313,9 @@ export default function App({
   );
 
   useEffect(() => {
+    if (hasInitialData) return;
     const controller = new AbortController();
-    void loadAll(controller.signal, hasInitialData ? "refresh" : "initial");
+    void loadAll(controller.signal, "initial");
     return () => controller.abort();
   }, [hasInitialData, loadAll]);
 
@@ -324,7 +325,19 @@ export default function App({
   }, [location.name, tab]);
 
   useEffect(() => {
-    void loadLocationWeather(LAHORE_LOCATION);
+    const start = () => {
+      void loadLocationWeather(LAHORE_LOCATION);
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const id = win.requestIdleCallback(start, { timeout: 1200 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(start, 200);
+    return () => window.clearTimeout(timer);
   }, [loadLocationWeather]);
 
   const handleRefresh = () => {

@@ -52,13 +52,21 @@ function hourKey(row: ForecastPoint): number | null {
   return Math.floor(ms / HOUR_MS) * HOUR_MS;
 }
 
+const compactDateCache = new Map<string, Intl.DateTimeFormat>();
+const localHourCache = new Map<string, Intl.DateTimeFormat>();
+
 function compactDateLabel(timeMs: number, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(timeMs));
+  let fmt = compactDateCache.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+    compactDateCache.set(timeZone, fmt);
+  }
+  return fmt.format(new Date(timeMs));
 }
 
 function metricValueParts(
@@ -98,13 +106,16 @@ function metricValueParts(
 }
 
 function localHour(timeMs: number, timeZone: string): number {
-  return Number(
-    new Intl.DateTimeFormat("en-US", {
+  let fmt = localHourCache.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
       timeZone,
       hour: "numeric",
       hourCycle: "h23",
-    }).format(new Date(timeMs)),
-  );
+    });
+    localHourCache.set(timeZone, fmt);
+  }
+  return Number(fmt.format(new Date(timeMs)));
 }
 
 function HourGlyph({
@@ -267,19 +278,16 @@ export function HourlyForecastStrip({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || currentKey === null) return;
-    const target = el.querySelector<HTMLElement>('[data-current="true"]');
-    if (!target) return;
-    const reduceMotion = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const timer = window.setTimeout(() => {
-      target.scrollIntoView({
-        behavior: reduceMotion ? "auto" : "smooth",
-        inline: "center",
-        block: "nearest",
-      });
-    }, 160);
-    return () => window.clearTimeout(timer);
+    const frame = window.requestAnimationFrame(() => {
+      const target = el.querySelector<HTMLElement>('[data-current="true"]');
+      if (!target) return;
+      const targetLeft = Math.max(
+        0,
+        target.offsetLeft - (el.clientWidth - target.offsetWidth) / 2,
+      );
+      el.scrollTo({ left: targetLeft, behavior: "auto" });
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [currentKey]);
 
   const scrollByPage = (direction: -1 | 1) => {
