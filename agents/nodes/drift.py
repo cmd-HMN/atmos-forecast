@@ -50,11 +50,20 @@ def drift_node(state: AgentState) -> dict[str, Any]:
         )
         if state.get("retrain_on_drift", False) and model_drift.get("drifted"):
             cfg_path = cfg if isinstance(cfg, Path) else None
+            model_events = list(model_drift.get("events", []))
+            max_score = max(
+                (float(getattr(ev, "score", 0.0)) for ev in model_events),
+                default=0.0,
+            )
+            drift_severity = (
+                "high" if len(model_events) >= 2 or max_score >= 1.6 else "moderate"
+            )
             retrain_result = trigger_extra_training(
                 config_path=cfg_path,
                 push=bool(state.get("push", False)),
                 use_rich=bool(state.get("use_rich", True)),
                 device=state.get("device"),
+                drift_severity=drift_severity,
             )
 
     return {

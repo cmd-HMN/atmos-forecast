@@ -14,6 +14,7 @@ import {
   parseUtc,
   relativeAge,
 } from "../lib/format";
+import { familyLabel } from "../lib/metrics";
 
 interface DriftPanelProps {
   drift: DriftPayload | null;
@@ -110,14 +111,30 @@ export function DriftPanel({
         key: `forecast-${latestForecast.forecast_time_utc ?? "latest"}`,
         time: parseUtc(latestForecast.issue_time_utc ?? null),
         source: "Forecast",
-        event: `${forecast?.count ?? 0} hourly rows · ${forecast?.family ?? "auto"} family`,
-        detail: `Model: ${latestForecast.model_key ?? forecast?.champion?.registry_key ?? "—"}`,
+        event: `${forecast?.count ?? 0} hourly rows · ${familyLabel(forecast?.family ?? "auto")} family`,
+        detail: `Model: ${latestForecast.model_key ?? forecast?.champion?.registry_key ?? "—"} · Drift policy: adaptive Hybrid vs single-model`,
       });
     }
     return entries.sort((a, b) => timeSortValue(b) - timeSortValue(a));
   }, [alerts, driftEvents, forecast, report]);
 
   const uniqueMetrics = new Set(driftEvents.map((event) => event.metric)).size;
+  const modelDriftEvents = driftEvents.filter(
+    (event) => event.drift_type === "model_drift",
+  );
+  const maxModelDriftScore = modelDriftEvents.reduce(
+    (acc, ev) => Math.max(acc, Number(ev.score ?? 0)),
+    0,
+  );
+  const driftSeverity =
+    modelDriftEvents.length >= 2 || maxModelDriftScore >= 1.6
+      ? "High"
+      : modelDriftEvents.length > 0
+        ? "Moderate"
+        : "Normal";
+  const activeModelKey =
+    forecast?.champion?.registry_key ?? forecast?.latest?.model_key ?? "—";
+  const activeFamilyName = familyLabel(forecast?.family ?? "auto");
 
   return (
     <div className="panel-stack models-panel agents-panel">
@@ -225,6 +242,15 @@ export function DriftPanel({
             {alerts
               ? `${alerts.count} record(s) in the last ${alerts.hours}h`
               : "Alert feed unavailable"}
+          </strong>
+          {" · "}Active model:{" "}
+          <strong className="mono">{activeModelKey}</strong> ({activeFamilyName})
+          {" · "}Model drift severity: <strong>{driftSeverity}</strong>
+          {" · "}Policy:{" "}
+          <strong>
+            {driftSeverity === "High"
+              ? "Adaptive Hybrid (K=4 / CPU-5) vs best single model"
+              : "Two-tier tabular + GBDT + Hybrid K=4"}
           </strong>
         </p>
       </section>

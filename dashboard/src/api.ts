@@ -3,7 +3,13 @@ export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(
   "",
 );
 
-export type ModelFamily = "auto" | "baseline" | "statistical" | "deep";
+export type ModelFamily =
+  | "auto"
+  | "baseline"
+  | "statistical"
+  | "deep"
+  | "gbdt"
+  | "hybrid";
 
 export interface HealthPayload {
   status: string;

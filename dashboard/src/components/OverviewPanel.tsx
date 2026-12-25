@@ -34,7 +34,14 @@ interface OverviewPanelProps {
   historicalHourly?: ForecastPoint[];
 }
 
-const FAMILIES: ModelFamily[] = ["auto", "baseline", "statistical", "deep"];
+const FAMILIES: ModelFamily[] = [
+  "auto",
+  "hybrid",
+  "gbdt",
+  "deep",
+  "statistical",
+  "baseline",
+];
 
 export function OverviewPanel({
   forecast,
