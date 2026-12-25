@@ -12,7 +12,7 @@ from atmos import data as atmos_data
 from atmos import load_yaml_config
 from atmos import model as atmos_model
 from common.config import PROJECT_ROOT
-from common.exceptions import PipelineError
+from common.exceptions import DataMissingError, PipelineError
 from data.core.exceptions import DataFetchError, DataValidationError
 from model.registry.inference import deep_available, gbdt_available
 from tools.common import (
@@ -22,6 +22,7 @@ from tools.common import (
     get_latest_reports,
     pull_ledger_from_store,
 )
+from tools.forecast import load_cached_prediction, write_family_prediction
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +71,10 @@ class ApiState:
         return self.root / "dataset" / "ledger"
 
     @property
+    def predictions_dir(self) -> Path:
+        return self.root / "dataset" / "predictions"
+
+    @property
     def reports_dir(self) -> Path:
         return self.root / "reports"
 
@@ -83,6 +88,7 @@ class ApiState:
 
     def bootstrap_from_store(self) -> dict[str, Any]:
         pulled_ledger = 0
+        pulled_predictions = 0
         pulled_models = 0
         try:
             pulled_ledger = len(
@@ -100,6 +106,26 @@ class ApiState:
             DataFetchError,
         ) as exc:
             logger.warning("Bootstrap ledger pull skipped (using local cache): %s", exc)
+
+        try:
+            pulled_predictions = len(
+                atmos_data.pull_dataset(
+                    subdirs=["predictions"],
+                    local_dir=self.root / "dataset",
+                    use_rich=False,
+                )
+            )
+        except (
+            RuntimeError,
+            ValueError,
+            OSError,
+            PipelineError,
+            DataValidationError,
+            DataFetchError,
+        ) as exc:
+            logger.warning(
+                "Bootstrap predictions pull skipped (using local cache): %s", exc
+            )
 
         try:
             cfg = load_yaml_config()
@@ -139,6 +165,7 @@ class ApiState:
 
         return {
             "pulled_ledger_files": pulled_ledger,
+            "pulled_prediction_files": pulled_predictions,
             "pulled_model_files": pulled_models,
         }
 
@@ -214,26 +241,59 @@ class ApiState:
         family: str | None = None,
         hours: int = 24,
     ) -> dict[str, Any]:
-        if family is not None and family != "baseline":
-            res = atmos_model.predict_latest(family=family, root=self.root)
-            hourly = [
-                {
-                    "issue_time_utc": item.get("issue_time_utc"),
-                    "forecast_time_utc": item.get("forecast_time_utc"),
-                    "model_key": res.get("registry_key"),
-                    "predictions": dict(item.get("predictions", {})),
-                }
-                for item in list(res.get("hourly", []))
-            ]
-            latest = hourly[-1] if hourly else None
-            resolved_family = str(res.get("family") or family)
+        active_champ = self.champion_info("auto") or self.champion_info("baseline")
+        active_family = str((active_champ or {}).get("family", "baseline"))
+        requested = family or "auto"
+        target_family = active_family if requested == "auto" else requested
+
+        cached = load_cached_prediction(
+            target_family,
+            predictions_dir=self.predictions_dir,
+            root=self.root,
+        )
+        if cached is not None and cached.get("hourly"):
+            hourly = list(cached["hourly"])[-hours:]
+            resolved_family = str(cached.get("family") or target_family)
             return {
                 "family": resolved_family,
                 "champion": self.champion_info(resolved_family),
                 "count": len(hourly),
-                "latest": latest,
+                "latest": hourly[-1] if hourly else None,
                 "hourly": hourly,
             }
+
+        if family is not None and family != "baseline":
+            try:
+                res = atmos_model.predict_latest(family=family, root=self.root)
+                resolved_family = str(res.get("family") or target_family)
+                try:
+                    write_family_prediction(
+                        family=resolved_family,
+                        result=res,
+                        predictions_dir=self.predictions_dir,
+                        root=self.root,
+                    )
+                except OSError as exc:
+                    logger.warning("Could not write prediction cache: %s", exc)
+                hourly = [
+                    {
+                        "issue_time_utc": item.get("issue_time_utc"),
+                        "forecast_time_utc": item.get("forecast_time_utc"),
+                        "model_key": res.get("registry_key"),
+                        "predictions": dict(item.get("predictions", {})),
+                    }
+                    for item in list(res.get("hourly", []))[-hours:]
+                ]
+                return {
+                    "family": resolved_family,
+                    "champion": self.champion_info(resolved_family),
+                    "count": len(hourly),
+                    "latest": hourly[-1] if hourly else None,
+                    "hourly": hourly,
+                }
+            except DataMissingError:
+                if requested not in ("auto", "baseline"):
+                    raise
 
         rows = get_latest_forecasts(limit=limit, base_dir=self.ledger_dir)
         by_time: dict[str, dict[str, Any]] = {}
