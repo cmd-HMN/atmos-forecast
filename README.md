@@ -232,6 +232,7 @@ cd dashboard && npm run typecheck && npm run build
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/ea6fcf16a4aebb25a5e21ba07a3dc9ce8ef587dd) - **Feat:** add GBDT and cross-family SLSQP hybrid forecasting families
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/b86123e0794ac47999564d1574dddbefe6fda627) - **Feat:** migrate to Next.js App Router with SSR, SEO, skeleton loader, and Vercel Analytics
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/4b9a303efc038876d03d94aed1a008b7babbc05a) - **Feat:** proxy private HF Space, redesign sidebar, and refresh forecast views
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/447d1ea9b0450ef5e1a2eaac4c8019dd35455d73) - **Feat:** add monochrome AgentWeather dashboard and HF CORS support
