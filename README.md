@@ -232,6 +232,7 @@ cd dashboard && npm run typecheck && npm run build
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/63a92ea11898407ace56d8cd2575bc6809c6bf54) - **Feat:** add hybrid/GBDT UI support and adaptive drift severity routing
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/3a98af01bdbf775a9aa068c939febcec30ca6f6a) - **Feat:** wire GBDT and adaptive hybrid drift retraining into API and drift tools
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/ea6fcf16a4aebb25a5e21ba07a3dc9ce8ef587dd) - **Feat:** add GBDT and cross-family SLSQP hybrid forecasting families
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/b86123e0794ac47999564d1574dddbefe6fda627) - **Feat:** migrate to Next.js App Router with SSR, SEO, skeleton loader, and Vercel Analytics
