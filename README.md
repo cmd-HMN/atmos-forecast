@@ -275,6 +275,41 @@ cd dashboard && npm run typecheck && npm run build
 
 ---
 
+## References & Research Literature
+
+### Data Sources & Physical Reanalysis
+- **Open-Meteo APIs:** [Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api) · [Air Quality API](https://open-meteo.com/en/docs/air-quality-api) · [Terms / CC BY 4.0](https://open-meteo.com/en/terms) · Zippenfenig (2023), [Zenodo Software Citation](https://doi.org/10.5281/zenodo.7970649)
+- **ERA5 Global Reanalysis:** Hersbach et al. (2020), *The ERA5 Global Reanalysis*, QJRMS — [DOI](https://doi.org/10.1002/qj.3803)
+- **CAMS Atmospheric Composition:** Inness et al. (2019), *The CAMS Reanalysis of Atmospheric Composition*, ACP — [Open Access Page](https://acp.copernicus.org/articles/19/3515/2019/) · [PDF](https://acp.copernicus.org/articles/19/3515/2019/acp-19-3515-2019.pdf)
+- **US EPA AQI Scale:** [AirNow AQI Basics](https://www.airnow.gov/aqi/aqi-basics/)
+
+### Forecasting Fundamentals & Statistical Models
+- **FPP3 (3rd ed.):** Hyndman & Athanasopoulos — [Simple Forecasting Benchmarks](https://otexts.com/fpp3/toolbox.html#sec-simple-methods) · [Time Series Cross-Validation](https://otexts.com/fpp3/toolbox.html#sec-tscv)
+- **Prophet:** Taylor & Letham (2017/2018), *Forecasting at Scale* — [PeerJ Preprints](https://peerj.com/preprints/3190.html) · [The American Statistician DOI](https://doi.org/10.1080/00031305.2017.1380080)
+- **NeuralProphet:** Triebe et al. (2021), *NeuralProphet: Explainable Forecasting at Scale* — [arXiv:2111.15397](https://arxiv.org/abs/2111.15397)
+
+### GBDT & Tabular Forecasting
+- **LightGBM:** Ke et al. (2017), *LightGBM: A Highly Efficient Gradient Boosting Decision Tree*, NeurIPS — [Paper](https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html)
+- **XGBoost:** Chen & Guestrin (2016), *XGBoost: A Scalable Tree Boosting System* — [arXiv:1603.02754](https://arxiv.org/abs/1603.02754)
+- **GBRT vs. Deep Learning:** Elsayed et al. (2021), *Do We Really Need Deep Learning Models for Time Series Forecasting?* — [arXiv:2101.02118](https://arxiv.org/abs/2101.02118) · [PDF](https://arxiv.org/pdf/2101.02118.pdf)
+
+### Deep Sequence Architectures
+- **LSTM:** Hochreiter & Schmidhuber (1997), *Long Short-Term Memory*, Neural Computation — [DOI](https://doi.org/10.1162/neco.1997.9.8.1735)
+- **GRU:** Cho et al. (2014), *Learning Phrase Representations using RNN Encoder-Decoder* — [arXiv:1406.1078](https://arxiv.org/abs/1406.1078)
+- **N-BEATS:** Oreshkin et al. (2020), *N-BEATS: Neural Basis Expansion Analysis for Interpretable Time Series Forecasting* — [arXiv:1905.10437](https://arxiv.org/abs/1905.10437)
+- **TFT:** Lim et al. (2021), *Temporal Fusion Transformers for Interpretable Multi-Horizon Time Series Forecasting* — [arXiv:1912.09363](https://arxiv.org/abs/1912.09363)
+- **DLinear:** Zeng et al. (2023), *Are Transformers Effective for Time Series Forecasting?* — [arXiv:2205.13504](https://arxiv.org/abs/2205.13504)
+- **PatchTST:** Nie et al. (2023), *A Time Series is Worth 64 Words: Long-Term Forecasting with Transformers* — [arXiv:2211.14730](https://arxiv.org/abs/2211.14730)
+- **iTransformer:** Liu et al. (2024), *iTransformer: Inverted Transformers Are Effective for Time Series Forecasting* — [arXiv:2310.06625](https://arxiv.org/abs/2310.06625)
+
+### Air-Quality Domain Studies & Benchmark Datasets
+- **Lahore / Open-Meteo AQI Benchmark:** Gondal, Qudous, & Farhan (2025), *Beyond the Hype: Comparing Lightweight and Deep Learning Models for Air Quality Forecasting* — [arXiv:2512.09076](https://arxiv.org/abs/2512.09076) · [PDF](https://arxiv.org/pdf/2512.09076.pdf)
+- **Lahore AQI with Prophet:** Waqas et al. (2024), *Time Series Forecasting of Air Quality Index in Lahore with Facebook Prophet*, IJSRST — [Article](https://ijsrst.com/home/article/view/IJSRST2411598)
+- **CNN-LSTM PM2.5 Forecasting:** *Air Quality PM2.5 Index Prediction Model Based on CNN-LSTM* (2025) — [arXiv:2508.11215](https://arxiv.org/abs/2508.11215) · [PDF](https://arxiv.org/pdf/2508.11215.pdf)
+- **Related Public Benchmarks:** [UCI Beijing PM2.5 Data](https://archive.ics.uci.edu/dataset/381/beijing+pm2+5+data) · [Kaggle Air Pollution LSTM](https://www.kaggle.com/datasets/rupakroy/lstm-datasets-multivariate-univariate) · [Kaggle Air Quality in India (2015–2020)](https://www.kaggle.com/datasets/rohanrao/air-quality-data-in-india) · [Kaggle Jena Climate](https://www.kaggle.com/datasets/mnassrib/jena-climate)
+
+---
+
 ## Data Source and License
 
 Data is sourced from [Open-Meteo](https://open-meteo.com/), licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). Code in this repository is licensed under the [MIT License](LICENSE).
