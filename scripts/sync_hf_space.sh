@@ -32,6 +32,7 @@ EOF
 cat > "$STAGE_DIR/requirements.txt" <<'EOF'
 jinja2
 langgraph
+lightgbm
 lime
 matplotlib
 numpy
@@ -49,6 +50,7 @@ seaborn
 shap
 statsmodels
 torch==2.13.0
+xgboost
 EOF
 
 python3 - "$STAGE_DIR" <<'PY'

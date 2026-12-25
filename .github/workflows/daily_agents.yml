@@ -14,6 +14,7 @@ jobs:
       OMT: ${{ secrets.OMT }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-20b' }}
+      ATMOS_RETRAIN_DEEP: ${{ vars.ATMOS_RETRAIN_DEEP || '0' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,7 +33,7 @@ jobs:
         run: |
           cp sample.config.yaml config.yaml
           uv run --no-dev --extra deep python -m data pull --subdir raw --subdir live
-          uv run --no-dev --extra deep python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline', 'statistical', 'deep'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
+          uv run --no-dev --extra deep python -c "from pathlib import Path; from atmos import data; data.pull_dataset(subdirs=['baseline', 'statistical', 'deep', 'gbdt', 'hybrid'], local_dir=Path('models'), remote_root='Resources/models', use_rich=False)"
 
       - name: Refresh processed features
         run: |
