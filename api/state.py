@@ -13,6 +13,7 @@ from atmos import model as atmos_model
 from common.config import PROJECT_ROOT
 from common.exceptions import PipelineError
 from data.core.exceptions import DataFetchError, DataValidationError
+from api.github_sync import fetch_github_report_text
 from model.registry.inference import deep_available
 from tools.common import (
     get_active_alerts,
@@ -206,7 +207,10 @@ class ApiState:
         }
 
     def forecast_payload(
-        self, limit: int = 216, family: str | None = None
+        self,
+        limit: int = 216,
+        family: str | None = None,
+        hours: int = 24,
     ) -> dict[str, Any]:
         if family is not None and family != "baseline":
             res = atmos_model.predict_latest(family=family, root=self.root)
@@ -244,8 +248,10 @@ class ApiState:
                     "predictions": {},
                 },
             )
+            bucket["issue_time_utc"] = row.get("issue_time_utc")
+            bucket["model_key"] = row.get("model_key")
             bucket["predictions"][str(row["metric"])] = float(row["forecast"])
-        hourly = [by_time[k] for k in sorted(by_time.keys())[-24:]]
+        hourly = [by_time[k] for k in sorted(by_time.keys())[-hours:]]
         latest = hourly[-1] if hourly else None
         active_champ = self.champion_info("auto") or self.champion_info("baseline")
         active_family = str((active_champ or {}).get("family", "baseline"))
@@ -266,11 +272,28 @@ class ApiState:
             if readme_path.is_file()
             else (reports[-1].get("markdown_body", "") if reports else "")
         )
+        fallback_used = False
+        if not markdown.strip():
+            github_markdown = fetch_github_report_text()
+            if github_markdown:
+                markdown = github_markdown
+                fallback_used = True
+        latest_report = reports[-1] if reports else None
+        if latest_report is None and markdown.strip():
+            latest_report = {
+                "time_utc": None,
+                "trigger": "github-reports",
+                "headline": "Lahore 24h Outlook",
+                "markdown_body": markdown,
+                "alert_count": 0,
+                "metrics_included": [],
+            }
+        has_chart = chart_path.is_file() or fallback_used
         return {
-            "latest": reports[-1] if reports else None,
+            "latest": latest_report,
             "markdown": markdown,
-            "has_chart": chart_path.is_file(),
-            "chart_url": "/api/report/chart" if chart_path.is_file() else None,
+            "has_chart": has_chart,
+            "chart_url": "/api/report/chart" if has_chart else None,
             "history_count": len(reports),
         }
 
@@ -286,7 +309,12 @@ class ApiState:
         drift_events = _read_jsonl_tail(
             self.ledger_dir / "drift_events.jsonl", limit=limit
         )
-        failed_calls = get_failed_agent_calls(limit=limit, base_dir=self.ledger_dir)
+        failed_calls = [
+            call
+            for call in get_failed_agent_calls(limit=limit, base_dir=self.ledger_dir)
+            if call.get("status") != "fallback"
+            and not str(call.get("provider", "")).endswith(":fallback")
+        ]
         return {
             "drift_count": len(drift_events),
             "drift_events": drift_events,

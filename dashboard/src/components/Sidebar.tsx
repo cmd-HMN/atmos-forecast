@@ -1,4 +1,12 @@
-import { ChevronLeft, ChevronRight, Clock, Layers, MapPin } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+} from "lucide-react";
+import { useState } from "react";
 
 import type {
   Champion,
@@ -8,11 +16,13 @@ import type {
 } from "../api";
 import {
   formatGain,
-  formatPktDate,
   formatPktDateTime,
+  formatPktHour,
   formatPktTime,
   parseUtc,
+  zoneLabel,
 } from "../lib/format";
+import type { LocationOption } from "../lib/location";
 import {
   familyLabel,
   formatHeroValue,
@@ -21,11 +31,16 @@ import {
   metricUnit,
   metricValue,
   metricValues,
+  staticMetricUnit,
+  unitOptions,
   type MetricId,
-  type TempUnit,
+  type UnitKey,
+  type UnitSettings,
+  type UnitValue,
 } from "../lib/metrics";
 import type { EngineStatus } from "../types";
-import { MetricIcon } from "./MetricIcon";
+import { LocationPicker } from "./LocationPicker";
+import { Skyline } from "./Skyline";
 
 interface SidebarProps {
   engine: EngineStatus;
@@ -36,8 +51,11 @@ interface SidebarProps {
   models: ModelsPayload | null;
   selectedMetric: MetricId;
   onCycleMetric: (direction: -1 | 1) => void;
-  tempUnit: TempUnit;
-  onTempUnitChange: (unit: TempUnit) => void;
+  units: UnitSettings;
+  onUnitChange: (key: UnitKey, value: UnitValue) => void;
+  location: LocationOption;
+  onSelectLocation: (location: LocationOption) => void;
+  timeZone: string;
 }
 
 const ENGINE_BADGE: Record<EngineStatus, string> = {
@@ -74,29 +92,60 @@ export function Sidebar({
   models,
   selectedMetric,
   onCycleMetric,
-  tempUnit,
-  onTempUnitChange,
+  units,
+  onUnitChange,
+  location,
+  onSelectLocation,
+  timeZone,
 }: SidebarProps) {
   const hourly = (forecast?.hourly ?? []).filter(
     (point) => Object.keys(point.predictions ?? {}).length > 0,
   );
   const latestPoint = hourly[hourly.length - 1] ?? forecast?.latest ?? null;
-  const values = metricValues(hourly, selectedMetric, tempUnit);
+  const values = metricValues(hourly, selectedMetric, units);
   const latestValue =
     values.length > 0
       ? values[values.length - 1]
       : latestPoint
-        ? metricValue(latestPoint.predictions, selectedMetric, tempUnit)
+        ? metricValue(latestPoint.predictions, selectedMetric, units)
         : Number.NaN;
   const summary = latestPoint
-    ? heroSummary(selectedMetric, values, tempUnit, latestPoint.predictions)
+    ? heroSummary(selectedMetric, values, units, latestPoint.predictions)
     : "Waiting for forecast";
 
   const metricDefinition = METRICS[selectedMetric];
+  const unitChoices = unitOptions(selectedMetric);
   const issueDate = parseUtc(latestPoint?.issue_time_utc ?? null);
+  const isLiveForecast = forecast?.family === "open-meteo-live";
   const issueText = issueDate
-    ? `Predicted • Issued ${formatPktDate(issueDate)} ${formatPktTime(issueDate)}`
+    ? `${isLiveForecast ? "Live forecast" : "Predicted"} • ${isLiveForecast ? "Updated" : "Issued"} ${formatPktTime(issueDate, timeZone)}`
     : "Predicted • Issue time unavailable";
+  const extremeZone = zoneLabel(issueDate ?? new Date(), timeZone);
+  const extremes = hourly
+    .map((point, index) => ({
+      point,
+      value: values[index],
+    }))
+    .filter((item) => Number.isFinite(item.value));
+  const high =
+    extremes.length > 0
+      ? extremes.reduce((best, item) => (item.value > best.value ? item : best))
+      : null;
+  const low =
+    extremes.length > 0
+      ? extremes.reduce((best, item) => (item.value < best.value ? item : best))
+      : null;
+  const extremeTime = (item: typeof high) =>
+    item
+      ? formatPktHour(
+          parseUtc(item.point.forecast_time_utc ?? item.point.issue_time_utc),
+          timeZone,
+        )
+      : "—";
+  const extremeText = (item: typeof high) =>
+    item
+      ? `${formatHeroValue(selectedMetric, item.value)} · ${extremeTime(item)}`
+      : "—";
 
   const engineTone =
     engine === "live"
@@ -177,180 +226,300 @@ export function Sidebar({
     ? champion?.val_rmse_gain_pct
     : (champion?.mean_rmse_gain_pct ?? health?.champion_gain_pct ?? null);
   const gainLabel = hasValGain ? "Val gain" : "Test gain";
+  const hasChampion = Boolean(
+    champion?.registry_key ||
+      forecast?.champion?.registry_key ||
+      models?.active_champion ||
+      health?.champion,
+  );
+  const hasGain = typeof gainValue === "number" && Number.isFinite(gainValue);
+  const championTone: "ok" | "warn" | "error" = !hasChampion
+    ? "error"
+    : hasValGain && hasGain
+      ? "ok"
+      : "warn";
+  const championHint = !hasChampion
+    ? "No champion manifest reported"
+    : `${gainLabel} ${formatGain(gainValue)}`;
+  const jobDotTone: "ok" | "warn" | "error" = jobRunning
+    ? "ok"
+    : jobError
+      ? "error"
+      : jobOk
+        ? "ok"
+        : "warn";
+
+  const [pinnedStatus, setPinnedStatus] = useState<
+    "engine" | "training" | "champion" | null
+  >(null);
+  const [hoveredStatus, setHoveredStatus] = useState<
+    "engine" | "training" | "champion" | null
+  >(null);
+  const statusOpen = (
+    key: "engine" | "training" | "champion",
+  ): boolean => pinnedStatus === key;
+  const statusHovered = (
+    key: "engine" | "training" | "champion",
+  ): boolean => hoveredStatus === key && pinnedStatus !== key;
+  const statusHandlers = (key: "engine" | "training" | "champion") => ({
+    onMouseEnter: () => setHoveredStatus(key),
+    onMouseLeave: () =>
+      setHoveredStatus((current) => (current === key ? null : current)),
+  });
+  const toggleStatus = (key: "engine" | "training" | "champion") =>
+    setPinnedStatus((current) => (current === key ? null : key));
 
   return (
     <aside className="sidebar" aria-label="Forecast and system status">
+      <div className="sidebar__scroll">
       <div className="sidebar__top">
-        <div className="brand" aria-label="AgentWeather">
-          <span className="brand__mark" aria-hidden="true">
-            AW
-          </span>
-          <span className="brand__text">
-            <strong>AgentWeather</strong>
-            <span>Lahore forecasting</span>
-          </span>
-        </div>
-        <div className="unit-toggle" role="group" aria-label="Temperature unit">
-          <button
-            type="button"
-            aria-pressed={tempUnit === "C"}
-            onClick={() => onTempUnitChange("C")}
+        <LocationPicker location={location} onSelect={onSelectLocation} />
+        {unitChoices.length > 0 ? (
+          <div
+            className="unit-toggle"
+            role="group"
+            aria-label={`${metricDefinition.label} unit`}
           >
-            °C
-          </button>
-          <button
-            type="button"
-            aria-pressed={tempUnit === "F"}
-            onClick={() => onTempUnitChange("F")}
-          >
-            °F
-          </button>
-        </div>
-      </div>
-
-      <div className="location-card">
-        <div>
-          <div className="location-card__title">
-            <MapPin size={16} strokeWidth={2} aria-hidden="true" />
-            Lahore, PK
+            {unitChoices.map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={units[option.key] === option.value}
+                onClick={() => onUnitChange(option.key, option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
-          <p className="location-card__sub">{issueText}</p>
-        </div>
-        <div className="location-card__meta">
-          <span>
-            <Clock size={13} aria-hidden="true" />
-            24h
-          </span>
-          <span>
-            <Layers size={13} aria-hidden="true" />
-            6 KPIs
-          </span>
-        </div>
+        ) : (
+          <div
+            className="unit-toggle unit-toggle--static"
+            aria-label={`${metricDefinition.label} unit`}
+          >
+            <span>
+              {selectedMetric === "uv"
+                ? "Index"
+                : staticMetricUnit(selectedMetric)}
+            </span>
+          </div>
+        )}
       </div>
 
-      <section className="hero-card" aria-label="Focused forecast metric">
-        <div className="hero-card__top">
-          <button
-            type="button"
-            className="hero-arrow"
-            onClick={() => onCycleMetric(-1)}
-            aria-label="Previous forecast metric"
-          >
-            <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <span className="hero-card__label">
-            {metricDefinition.label} forecast
-          </span>
-          <button
-            type="button"
-            className="hero-arrow"
-            onClick={() => onCycleMetric(1)}
-            aria-label="Next forecast metric"
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
+      <article className="weather-card" aria-label="Focused forecast metric">
+        <div className="weather-card__head">
+          <div className="weather-card__place">
+            <div className="weather-card__city">
+              <MapPin size={16} strokeWidth={2.25} aria-hidden="true" />
+              <span>
+                {location.name}
+                {location.countryCode ? `, ${location.countryCode}` : ""}
+              </span>
+            </div>
+            <p className="weather-card__issued">{issueText}</p>
+          </div>
+          {high && low && (
+            <div
+              className="weather-card__extremes"
+              key={`extremes-${selectedMetric}`}
+              aria-label={`24-hour ${metricDefinition.label} high and low`}
+            >
+              <span title={`High at ${extremeTime(high)} ${extremeZone}`}>
+                <ArrowUp size={12} aria-hidden="true" />
+                {extremeText(high)}
+              </span>
+              <span title={`Low at ${extremeTime(low)} ${extremeZone}`}>
+                <ArrowDown size={12} aria-hidden="true" />
+                {extremeText(low)}
+              </span>
+            </div>
+          )}
         </div>
-        <div className="hero-card__value" aria-live="polite">
-          {formatHeroValue(selectedMetric, latestValue)}
+
+        <div
+          className="weather-card__metric"
+          key={`metric-${selectedMetric}-${latestValue}`}
+        >
+          <div className="weather-card__value-row">
+            <button
+              type="button"
+              className="weather-arrow"
+              onClick={() => onCycleMetric(-1)}
+              aria-label="Previous forecast metric"
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            <div className="weather-card__value" aria-live="polite">
+              {formatHeroValue(selectedMetric, latestValue)}
+            </div>
+            <button
+              type="button"
+              className="weather-arrow"
+              onClick={() => onCycleMetric(1)}
+              aria-label="Next forecast metric"
+            >
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="weather-card__unit">
+            {metricUnit(selectedMetric, units)}
+          </div>
+          <div className="weather-card__summary">
+            {summary.replace(" · ", " • ")}
+          </div>
         </div>
-        <div className="hero-card__unit">
-          {metricUnit(selectedMetric, tempUnit)}
-        </div>
-        <div className="hero-card__pill">
-          <MetricIcon metric={selectedMetric} size={14} />
-          <span>{summary}</span>
-        </div>
-      </section>
+      </article>
 
       <div className="sidebar__status">
-        <section className="status-card" aria-label="Engine status">
-          <div className="status-card__row">
+        <section
+          className={`status-card${statusOpen("engine") ? " status-card--open" : ""}`}
+          aria-label="Engine status"
+          {...statusHandlers("engine")}
+        >
+          <button
+            type="button"
+            className="status-card__toggle"
+            aria-expanded={statusOpen("engine")}
+            onClick={() => toggleStatus("engine")}
+          >
             <span className="status-card__label">Engine status</span>
-            <span className={`chip chip--${engineTone}`}>
-              {ENGINE_BADGE[engine]}
-            </span>
+            <ChevronDown
+              className="status-card__chevron"
+              size={14}
+              aria-hidden="true"
+            />
+          </button>
+          {statusHovered("engine") && (
+            <div className="status-card__hintbox" role="tooltip">
+              <span className={`status-dot status-dot--${engineTone}`} />
+              <div className="status-card__hintcontent">
+                <strong>{engineTitle}</strong>
+                <span>
+                  {engine === "offline" ||
+                  engine === "waking" ||
+                  latencyMs === null
+                    ? backendText
+                    : `${backendText} · ${Math.round(latencyMs)} ms`}
+                </span>
+              </div>
+            </div>
+          )}
+          <div className="status-card__body">
+            <div className="status-card__inner">
+              <div className="status-card__metric">
+                <span>{engineTitle}</span>
+                <span
+                  className={`status-card__badge status-card__badge--${engineTone}`}
+                >
+                  {ENGINE_BADGE[engine]}
+                </span>
+              </div>
+              <span className="status-card__hint">
+                {engine === "offline" ||
+                engine === "waking" ||
+                latencyMs === null
+                  ? "Response time unavailable"
+                  : `Response time ${Math.round(latencyMs)} ms`}
+              </span>
+              <span className="status-card__hint">{backendText}</span>
+              <span className="status-card__hint">{feedText}</span>
+            </div>
           </div>
-          <div className="status-card__metric">
-            <span>{engineTitle}</span>
-            <span className="mono">
-              {engine === "offline" || engine === "waking" || latencyMs === null
-                ? "—"
-                : `${Math.round(latencyMs)} ms`}
-            </span>
-          </div>
-          <span className="status-card__hint">{backendText}</span>
-          <span className="status-card__hint">{feedText}</span>
-        </section>
-
-        <section className="status-card" aria-label="Training and pipeline status">
-          <div className="status-card__row">
-            <span className="status-card__label">Training / pipeline</span>
-            <span className={`chip chip--${jobTone}`}>{jobBadge}</span>
-          </div>
-          <div className="status-card__metric">
-            <span>{jobPrimary}</span>
-          </div>
-          <span className="status-card__hint" title={jobHint}>
-            {jobHint}
-          </span>
         </section>
 
         <section
-          className="status-card status-card--dark"
-          aria-label="Active champion model"
+          className={`status-card${statusOpen("training") ? " status-card--open" : ""}`}
+          aria-label="Training and pipeline status"
+          {...statusHandlers("training")}
         >
-          <div className="status-card__row">
-            <span className="status-card__label">Active champion</span>
-            {championFamily && (
-              <span className="chip chip--on-dark">
-                {familyLabel(championFamily)}
+          <button
+            type="button"
+            className="status-card__toggle"
+            aria-expanded={statusOpen("training")}
+            onClick={() => toggleStatus("training")}
+          >
+            <span className="status-card__label">Training / pipeline</span>
+            <ChevronDown
+              className="status-card__chevron"
+              size={14}
+              aria-hidden="true"
+            />
+          </button>
+          {statusHovered("training") && (
+            <div className="status-card__hintbox" role="tooltip">
+              <span className={`status-dot status-dot--${jobDotTone}`} />
+              <div className="status-card__hintcontent">
+                <strong>{jobBadge}</strong>
+                <span>{jobHint}</span>
+              </div>
+            </div>
+          )}
+          <div className="status-card__body">
+            <div className="status-card__inner">
+              <div className="status-card__metric">
+                <span>{jobPrimary}</span>
+                <span
+                  className={`status-card__badge status-card__badge--${jobTone}`}
+                >
+                  {jobBadge}
+                </span>
+              </div>
+              <span className="status-card__hint" title={jobHint}>
+                {jobHint}
               </span>
-            )}
+            </div>
           </div>
-          <strong className="status-card__champion">{championName}</strong>
-          <div className="status-card__row status-card__row--end">
-            <span className="status-card__hint status-card__hint--on-dark">
-              {gainLabel}
-            </span>
-            <span className="mono status-card__gain">{formatGain(gainValue)}</span>
+        </section>
+
+        <section
+          className={`status-card${statusOpen("champion") ? " status-card--open" : ""}`}
+          aria-label="Active champion model"
+          {...statusHandlers("champion")}
+        >
+          <button
+            type="button"
+            className="status-card__toggle"
+            aria-expanded={statusOpen("champion")}
+            onClick={() => toggleStatus("champion")}
+          >
+            <span className="status-card__label">Active champion</span>
+            <ChevronDown
+              className="status-card__chevron"
+              size={14}
+              aria-hidden="true"
+            />
+          </button>
+          {statusHovered("champion") && (
+            <div className="status-card__hintbox" role="tooltip">
+              <span className={`status-dot status-dot--${championTone}`} />
+              <div className="status-card__hintcontent">
+                <strong>{championName}</strong>
+                <span>{championHint}</span>
+              </div>
+            </div>
+          )}
+          <div className="status-card__body">
+            <div className="status-card__inner">
+              <div className="status-card__row">
+                <strong className="status-card__champion">{championName}</strong>
+                {championFamily && (
+                  <span className="status-card__badge status-card__badge--neutral">
+                    {familyLabel(championFamily)}
+                  </span>
+                )}
+              </div>
+              <div className="status-card__row status-card__row--end">
+                <span className="status-card__hint">{gainLabel}</span>
+                <span className="mono status-card__gain">
+                  {formatGain(gainValue)}
+                </span>
+              </div>
+            </div>
           </div>
         </section>
       </div>
-
-      <div className="skyline" aria-hidden="true">
-        <svg viewBox="0 0 320 138" preserveAspectRatio="xMidYMax meet">
-          <circle cx="222" cy="78" r="35" fill="#cbd5e1" opacity="0.55" />
-          <path
-            d="M0 138V108h22V82h18v26h20V68h26v40h18V92h26v16h20V58h22v32h24V76h24v62Z"
-            fill="#cbd5e1"
-            opacity="0.65"
-          />
-          <path
-            d="M0 138v-24h38V88h22v26h24V70h34v34h24v-22h26v22h30V52h28v52h26v-18h32v52Z"
-            fill="#94a3b8"
-          />
-          <g fill="#f8fafc" opacity="0.85">
-            <rect x="46" y="96" width="5" height="7" rx="1" />
-            <rect x="55" y="96" width="5" height="7" rx="1" />
-            <rect x="94" y="78" width="5" height="7" rx="1" />
-            <rect x="103" y="78" width="5" height="7" rx="1" />
-            <rect x="94" y="90" width="5" height="7" rx="1" />
-            <rect x="103" y="90" width="5" height="7" rx="1" />
-            <rect x="194" y="62" width="5" height="7" rx="1" />
-            <rect x="203" y="62" width="5" height="7" rx="1" />
-            <rect x="194" y="75" width="5" height="7" rx="1" />
-            <rect x="203" y="75" width="5" height="7" rx="1" />
-            <rect x="252" y="88" width="5" height="7" rx="1" />
-            <rect x="261" y="88" width="5" height="7" rx="1" />
-            <rect x="252" y="101" width="5" height="7" rx="1" />
-            <rect x="261" y="101" width="5" height="7" rx="1" />
-          </g>
-          <path
-            d="M0 138v-14h44v-9h34v10h44v-13h38v14h40v-9h42v9h38v13Z"
-            fill="#475569"
-          />
-        </svg>
       </div>
+
+      <Skyline />
     </aside>
   );
 }

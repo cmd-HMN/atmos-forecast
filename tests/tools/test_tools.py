@@ -35,7 +35,7 @@ from tools.forecast import (
     save_forecast_to_ledger,
 )
 from tools.report import (
-    build_fallback_report,
+    build_deterministic_report,
     generate_weather_report,
     load_report_prompt,
     save_weather_report,
@@ -90,7 +90,7 @@ def test_prompts_and_fallback_report__render_cleanly() -> None:
 
     forecast = {"aqi": 210.0, "temp": 34.0, "rain_mm": 0.0}
     hazards = check_hazards(forecast, config_path=PROJECT_ROOT / "sample.config.yaml")
-    rep = build_fallback_report(forecast, hazards, trigger="alert")
+    rep = build_deterministic_report(forecast, hazards, trigger="alert")
     assert rep.alert_count == 1
     assert "210.0" in rep.markdown_body
     assert "WARNING" in rep.markdown_body
@@ -210,8 +210,10 @@ def test_llm_fallback_alert_and_report_tools(tmp_path: Path) -> None:
     assert drafted["alert_count"] == 1
     assert drafted["saved_path"] is not None
     assert "general_public" in drafted["audiences"]
+    assert "used_fallback" not in drafted
+    assert "fallback" not in drafted["message"].lower()
 
-    report = generate_weather_report(forecast, hazards, ledger_dir=tmp_path)
+    report = generate_weather_report(forecast, hazards)
     hourly_sample = [
         {
             "issue_time_utc": "2026-12-08T10:00:00+00:00",

@@ -10,16 +10,17 @@ import {
   rainChancePercent,
   uvSegmentIndex,
   type MetricId,
-  type TempUnit,
+  type UnitSettings,
 } from "../lib/metrics";
 import { MetricIcon } from "./MetricIcon";
 
 interface MetricCardProps {
   metric: MetricId;
   hourly: ForecastPoint[];
-  tempUnit: TempUnit;
+  units: UnitSettings;
   selected: boolean;
   onSelect: (metric: MetricId) => void;
+  timeZone?: string;
 }
 
 function clampPercent(value: number): number {
@@ -60,16 +61,18 @@ function RainGauge({ percent }: { percent: number }) {
 export function MetricCard({
   metric,
   hourly,
-  tempUnit,
+  units,
   selected,
   onSelect,
+  timeZone,
 }: MetricCardProps) {
-  const summary = metricCardSummary(metric, hourly, tempUnit);
-  const peak = peakPoint(hourly, metric, tempUnit);
+  const summary = metricCardSummary(metric, hourly, units);
+  const peak = peakPoint(hourly, metric, units);
   const latestPoint: ForecastPoint | null = hourly[hourly.length - 1] ?? null;
   const latestPredictions: PredictionMap = latestPoint?.predictions ?? {};
   const peakTime = formatPktTime(
     parseUtc(peak.point?.forecast_time_utc ?? null),
+    timeZone,
   );
   const maxRainChance = hourly.reduce(
     (max, point) => Math.max(max, rainChancePercent(point.predictions)),
@@ -77,7 +80,7 @@ export function MetricCard({
   );
 
   let value = "—";
-  let unit = metricUnit(metric, tempUnit);
+  let unit = metricUnit(metric, units);
   let category = summary.category;
   let foot = "";
   let progress = 0;
@@ -92,9 +95,9 @@ export function MetricCard({
     }
     case "temp": {
       value = `${Math.round(summary.latest)}`;
-      foot = `Range ${formatMetricValue("temp", summary.min, tempUnit)} – ${formatMetricValue("temp", summary.max, tempUnit)}`;
-      const low = tempUnit === "F" ? 32 : 0;
-      const high = tempUnit === "F" ? 113 : 45;
+      foot = `Range ${formatMetricValue("temp", summary.min, units)} – ${formatMetricValue("temp", summary.max, units)}`;
+      const low = units.temp === "F" ? 32 : 0;
+      const high = units.temp === "F" ? 113 : 45;
       progress = clampPercent(((summary.latest - low) / (high - low)) * 100);
       break;
     }
@@ -121,8 +124,10 @@ export function MetricCard({
       const windMs = Number(latestPredictions.y_wind_speed ?? 0);
       value = `${Math.round(summary.latest)}`;
       category = beaufortLabel(Number.isFinite(windMs) ? windMs : 0);
-      foot = `Range ${Math.round(summary.min)} – ${Math.round(summary.max)} km/h`;
-      progress = clampPercent((summary.latest / 60) * 100);
+      foot = `Range ${Math.round(summary.min)} – ${Math.round(summary.max)} ${metricUnit("wind", units)}`;
+      progress = clampPercent(
+        (summary.latest / (units.wind === "mph" ? 37.3 : 60)) * 100,
+      );
       customBody = <RainGauge percent={progress} />;
       break;
     }

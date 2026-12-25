@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 from tools.common.ledger import save_report_record
-from tools.common.llm import call_llm_with_fallback, load_prompt
+from tools.common.llm import load_prompt
 from tools.common.schemas import HazardAlert, WeatherReportRecord
 from tools.report.plots import plot_24h_forecast
 
@@ -37,12 +36,14 @@ _HOURLY_SUMMARY_KEYS: tuple[tuple[str, str, str], ...] = (
 )
 
 
-def _format_hourly_range_summary(hourly: Sequence[dict[str, Any]]) -> list[str]:
+def _format_hourly_range_summary(hourly: Sequence[dict[str, object]]) -> list[str]:
     lines = ["", "## 24-Hour Min / Max Range"]
     for pred_key, label, unit in _HOURLY_SUMMARY_KEYS:
         vals: list[float] = []
         for item in hourly:
             preds = item.get("predictions", {})
+            if not isinstance(preds, dict):
+                continue
             val = float(preds.get(pred_key, 0.0))
             if pred_key == "y_rain_wet_mm" and float(preds.get("y_raining", 1.0)) < 0.5:
                 val = 0.0
@@ -55,11 +56,11 @@ def _format_hourly_range_summary(hourly: Sequence[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def build_fallback_report(
+def build_deterministic_report(
     forecast: dict[str, float],
     alerts: list[HazardAlert],
     trigger: str = "daily",
-    hourly: Sequence[dict[str, Any]] | None = None,
+    hourly: Sequence[dict[str, object]] | None = None,
 ) -> WeatherReportRecord:
     now_iso = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     headline = (
@@ -70,7 +71,7 @@ def build_fallback_report(
     lines = [
         f"# {headline}",
         "",
-        f"*Issued {now_iso} ({trigger} fallback briefing)*",
+        f"*Issued {now_iso} ({trigger} briefing)*",
         "",
         "## 24-Hour Forecast Summary",
     ]
@@ -100,37 +101,17 @@ def generate_weather_report(
     forecast: dict[str, float],
     alerts: list[HazardAlert],
     trigger: str = "daily",
-    llm_fn: Callable[[str], str] | None = None,
-    ledger_dir: Path | None = None,
-    log_call: bool = True,
-    hourly: Sequence[dict[str, Any]] | None = None,
+    hourly: Sequence[dict[str, object]] | None = None,
 ) -> WeatherReportRecord:
-    fallback = build_fallback_report(
+    return build_deterministic_report(
         forecast,
         alerts,
         trigger=trigger,
         hourly=hourly,
     )
-    prompt = f"{load_report_prompt()}\n\n{fallback.markdown_body}"
-    llm_out = call_llm_with_fallback(
-        agent_name="report",
-        prompt=prompt,
-        fallback_text=fallback.markdown_body,
-        llm_fn=llm_fn,
-        ledger_dir=ledger_dir,
-        log_call=log_call,
-    )
-    return WeatherReportRecord(
-        time_utc=fallback.time_utc,
-        trigger=trigger,
-        headline=fallback.headline,
-        markdown_body=str(llm_out["text"]),
-        alert_count=fallback.alert_count,
-        metrics_included=list(fallback.metrics_included),
-    )
 
 
-def _format_hourly_table(hourly: Sequence[dict[str, Any]]) -> str:
+def _format_hourly_table(hourly: Sequence[dict[str, object]]) -> str:
     lines = [
         "",
         "## 24-Hour Hourly Forecast (UTC)",
@@ -142,6 +123,8 @@ def _format_hourly_table(hourly: Sequence[dict[str, Any]]) -> str:
     ]
     for item in hourly:
         p = item.get("predictions", {})
+        if not isinstance(p, dict):
+            p = {}
         rain = (
             0.0
             if float(p.get("y_raining", 1.0)) < 0.5
@@ -164,7 +147,7 @@ def save_weather_report(
     reports_dir: Path | None = None,
     ledger_dir: Path | None = None,
     save_to_ledger: bool = True,
-    hourly: Sequence[dict[str, Any]] | None = None,
+    hourly: Sequence[dict[str, object]] | None = None,
 ) -> Path:
     out_dir = reports_dir or DEFAULT_REPORTS_DIR
     out_dir.mkdir(parents=True, exist_ok=True)

@@ -111,7 +111,6 @@ def _execute_pipeline(
         pull_ledger=True,
         push=True,
         retrain_on_drift=retrain_on_drift,
-        use_llm=True,
         use_rich=False,
     )
 

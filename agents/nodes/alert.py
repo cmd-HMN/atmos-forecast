@@ -20,11 +20,9 @@ def alert_node(state: AgentState) -> dict[str, Any]:
             "has_new_alerts": False,
         }
 
-    llm_fn = state.get("llm_fn") if state.get("use_llm", True) else None
     payload = draft_audience_alerts(
         hazards=hazards,
         forecast=metrics,
-        llm_fn=llm_fn,
         ledger_dir=state.get("ledger_dir"),
         save=True,
     )

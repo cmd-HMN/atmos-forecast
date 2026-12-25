@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  CloudOff,
-  History,
-  RefreshCw,
-  WifiOff,
-} from "lucide-react";
+import { Github, Linkedin, MapPin, RefreshCw } from "lucide-react";
 
 import {
   api,
   errorMessage,
   type ForecastPayload,
+  type ForecastPoint,
   type ModelFamily,
 } from "./api";
 import {
@@ -20,7 +15,20 @@ import {
   parseUtc,
   relativeAge,
 } from "./lib/format";
-import { familyLabel, METRIC_IDS, type MetricId, type TempUnit } from "./lib/metrics";
+import {
+  fetchLiveWeather,
+  isLahoreLocation,
+  LAHORE_LOCATION,
+  type LocationOption,
+} from "./lib/location";
+import {
+  DEFAULT_UNITS,
+  METRIC_IDS,
+  type MetricId,
+  type UnitKey,
+  type UnitSettings,
+  type UnitValue,
+} from "./lib/metrics";
 import type {
   DashboardSnapshot,
   EngineStatus,
@@ -28,30 +36,17 @@ import type {
   SnapshotKey,
   TabId,
 } from "./types";
-import { BriefingPanel } from "./components/BriefingPanel";
+import { AlertWarning } from "./components/AlertWarning";
 import { DriftPanel } from "./components/DriftPanel";
-import { ExplainPanel } from "./components/ExplainPanel";
 import { ModelsPanel } from "./components/ModelsPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
 import { Sidebar } from "./components/Sidebar";
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "overview", label: "Overview & Forecast" },
-  { id: "briefing", label: "Briefing & Gallery" },
   { id: "models", label: "Models & Metrics" },
-  { id: "explain", label: "SHAP & LIME" },
-  { id: "drift", label: "Drift, Agents & Audit" },
+  { id: "drift", label: "Agents" },
 ];
-
-const ENDPOINT_LABELS: Record<SnapshotKey, string> = {
-  health: "Health",
-  forecast: "Forecast",
-  models: "Models",
-  report: "Report",
-  alerts: "Alerts",
-  drift: "Drift",
-  insights: "Insights",
-};
 
 const EMPTY_SNAPSHOT: DashboardSnapshot = {
   health: null,
@@ -69,6 +64,40 @@ function hasPredictions(point: ForecastPayload["hourly"][number] | undefined): b
   return Boolean(point && Object.keys(point.predictions ?? {}).length > 0);
 }
 
+/** Parse the hourly forecast table inside a stored report markdown as a quiet fallback. */
+function parseReportHourly(markdown: string): ForecastPoint[] {
+  const rows: ForecastPoint[] = [];
+  const pattern =
+    /^\|\s*`([^`]+)`\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|/gm;
+  let match: RegExpExecArray | null = pattern.exec(markdown);
+  while (match) {
+    const [, time, aqi, temp, humidity, uv, wind, rain] = match;
+    const values = [aqi, temp, humidity, uv, wind, rain].map(Number);
+    if (values.every((value) => Number.isFinite(value))) {
+      const [aqiVal, tempVal, humidityVal, uvVal, windVal, rainVal] =
+        values as [number, number, number, number, number, number];
+      rows.push({
+        issue_time_utc: null,
+        forecast_time_utc: time ?? null,
+        model_key: "report-fallback",
+        predictions: {
+          y_aqi: aqiVal,
+          y_temp: tempVal,
+          y_humidity: humidityVal,
+          y_uv_index: uvVal,
+          y_wind_speed: windVal,
+          y_raining: rainVal > 0 ? 1 : 0,
+          y_rain_wet_mm: Math.log1p(Math.max(0, rainVal)),
+          __rain_mm_value: Math.max(0, rainVal),
+          __rain_prob_value: rainVal > 0 ? 100 : 0,
+        },
+      });
+    }
+    match = pattern.exec(markdown);
+  }
+  return rows;
+}
+
 export default function App() {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(EMPTY_SNAPSHOT);
   const [errors, setErrors] = useState<SnapshotErrors>({});
@@ -80,14 +109,68 @@ export default function App() {
 
   const [tab, setTab] = useState<TabId>("overview");
   const [selectedMetric, setSelectedMetric] = useState<MetricId>("aqi");
-  const [tempUnit, setTempUnit] = useState<TempUnit>("C");
+  const [units, setUnits] = useState<UnitSettings>(DEFAULT_UNITS);
+  const handleUnitChange = (key: UnitKey, value: UnitValue) => {
+    setUnits((current) => ({ ...current, [key]: value }));
+  };
   const [family, setFamily] = useState<ModelFamily>("auto");
   const [familyForecast, setFamilyForecast] = useState<ForecastPayload | null>(null);
   const [familyLoading, setFamilyLoading] = useState(false);
   const [familyError, setFamilyError] = useState<string | null>(null);
 
+  const [location, setLocation] = useState<LocationOption>(LAHORE_LOCATION);
+  const [locationForecast, setLocationForecast] =
+    useState<ForecastPayload | null>(null);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [liveSyncedAt, setLiveSyncedAt] = useState<Date | null>(null);
+  const [chartActuals, setChartActuals] = useState<{
+    hourly: ForecastPoint[];
+    current: ForecastPoint | null;
+  }>({ hourly: [], current: null });
+  const [historyHourly, setHistoryHourly] = useState<ForecastPoint[]>([]);
+  const [githubReportMarkdown, setGithubReportMarkdown] = useState("");
+
   const familyRef = useRef<ModelFamily>("auto");
   const familyRequestId = useRef(0);
+  const liveRequestId = useRef(0);
+
+  const loadLocationWeather = useCallback(async (target: LocationOption) => {
+    const requestId = ++liveRequestId.current;
+    const trained = isLahoreLocation(target);
+    setChartActuals({ hourly: [], current: null });
+    if (trained) {
+      setLocationForecast(null);
+      setLocationLoading(false);
+      setLocationError(null);
+      setLiveSyncedAt(null);
+    } else {
+      setLocationLoading(true);
+      setLocationError(null);
+      setLocationForecast(null);
+    }
+    try {
+      const data = await fetchLiveWeather(target);
+      if (requestId !== liveRequestId.current) return;
+      setChartActuals({ hourly: data.actualHourly, current: data.current });
+      if (!trained) {
+        setLocationForecast(data.forecast);
+        setLiveSyncedAt(new Date());
+      }
+    } catch (error) {
+      if (requestId !== liveRequestId.current) return;
+      if (!trained) setLocationError(errorMessage(error));
+    } finally {
+      if (requestId === liveRequestId.current) {
+        setLocationLoading(false);
+      }
+    }
+  }, []);
+
+  const handleLocationSelect = (next: LocationOption) => {
+    setLocation(next);
+    void loadLocationWeather(next);
+  };
 
   const fetchFamily = useCallback(async (next: ModelFamily) => {
     const requestId = ++familyRequestId.current;
@@ -144,13 +227,15 @@ export default function App() {
         api.alerts(signal),
         api.drift(signal),
         api.insights(signal),
+        api.forecastHistory(signal),
+        api.githubReport(signal),
       ]);
 
       if (signal?.aborted) return;
 
       const succeeded: Partial<DashboardSnapshot> = {};
       const nextErrors: SnapshotErrors = {};
-      results.forEach((result, index) => {
+      results.slice(0, keys.length).forEach((result, index) => {
         const key = keys[index];
         if (result.status === "fulfilled") {
           (succeeded as Record<string, unknown>)[key] = result.value;
@@ -158,6 +243,22 @@ export default function App() {
           nextErrors[key] = errorMessage(result.reason);
         }
       });
+      const historyResult = results[keys.length];
+      if (historyResult?.status === "fulfilled") {
+        const historyPayload = historyResult.value as ForecastPayload;
+        setHistoryHourly(
+          (historyPayload.hourly ?? []).filter(hasPredictions),
+        );
+      } else {
+        setHistoryHourly([]);
+      }
+      const githubResult = results[keys.length + 1];
+      if (githubResult?.status === "fulfilled") {
+        const githubPayload = githubResult.value as { markdown?: string };
+        setGithubReportMarkdown(githubPayload.markdown ?? "");
+      } else {
+        setGithubReportMarkdown("");
+      }
 
       setSnapshot((previous) => ({ ...previous, ...succeeded }));
       setErrors(nextErrors);
@@ -175,11 +276,16 @@ export default function App() {
     return () => controller.abort();
   }, [loadAll]);
 
+  useEffect(() => {
+    void loadLocationWeather(LAHORE_LOCATION);
+  }, [loadLocationWeather]);
+
   const handleRefresh = () => {
     void loadAll(undefined, "refresh");
     if (familyRef.current !== "auto") {
       void fetchFamily(familyRef.current);
     }
+    void loadLocationWeather(location);
   };
 
   const handleFamilyChange = (next: ModelFamily) => {
@@ -188,14 +294,41 @@ export default function App() {
     void fetchFamily(next);
   };
 
+  const isTrainedLocation = isLahoreLocation(location);
   const baseHourly = useMemo(
     () => (snapshot.forecast?.hourly ?? []).filter(hasPredictions),
     [snapshot.forecast],
   );
+  const trainedForecast =
+    family === "auto" ? snapshot.forecast : (familyForecast ?? snapshot.forecast);
+  const displayedForecast = isTrainedLocation
+    ? trainedForecast
+    : locationForecast;
+  const activeHourly = useMemo(
+    () => (displayedForecast?.hourly ?? []).filter(hasPredictions),
+    [displayedForecast],
+  );
+  const combinedHistory = useMemo(() => {
+    const byTime = new Map<string, ForecastPoint>();
+    for (const row of parseReportHourly(snapshot.report?.markdown ?? "")) {
+      const key = row.forecast_time_utc;
+      if (key) byTime.set(key, row);
+    }
+    for (const row of parseReportHourly(githubReportMarkdown)) {
+      const key = row.forecast_time_utc;
+      if (key) byTime.set(key, row);
+    }
+    for (const row of historyHourly) {
+      const key = row.forecast_time_utc;
+      if (key) byTime.set(key, row);
+    }
+    return [...byTime.values()];
+  }, [githubReportMarkdown, historyHourly, snapshot.report]);
+
   const latestForecastDate = useMemo(() => {
-    const last = baseHourly[baseHourly.length - 1];
+    const last = activeHourly[activeHourly.length - 1];
     return parseUtc(last?.forecast_time_utc ?? last?.issue_time_utc ?? null);
-  }, [baseHourly]);
+  }, [activeHourly]);
   const forecastAgeHours = hoursSince(latestForecastDate);
   const isStale =
     forecastAgeHours !== null && forecastAgeHours > STALE_AFTER_HOURS;
@@ -211,23 +344,55 @@ export default function App() {
   }, [baseHourly.length, isStale, loading, loadedOnce, snapshot.forecast, snapshot.health]);
 
   const ageText = latestForecastDate ? relativeAge(latestForecastDate) : "—";
-  const displayedForecast =
-    family === "auto" ? snapshot.forecast : (familyForecast ?? snapshot.forecast);
+  const activeSyncedAt = isTrainedLocation ? lastSyncedAt : liveSyncedAt;
 
-  const errorEntries = (Object.entries(errors) as Array<[SnapshotKey, string]>).filter(
-    ([, message]) => Boolean(message),
-  );
-  const nonHealthErrors = errorEntries.filter(([key]) => key !== "health");
-  const activeChampion =
-    displayedForecast?.champion?.registry_key ??
-    snapshot.models?.active_champion ??
-    snapshot.health?.champion ??
-    null;
+  const lastPointerMoveRef = useRef(0);
+  const lastMetricChangeRef = useRef(Date.now());
+  const userPickedMetricRef = useRef(false);
+
+  useEffect(() => {
+    const main = document.querySelector<HTMLElement>(".main");
+    if (!main) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    main.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  }, [tab]);
+
+  useEffect(() => {
+    const handlePointerMove = () => {
+      lastPointerMoveRef.current = Date.now();
+    };
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    return () => window.removeEventListener("pointermove", handlePointerMove);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (userPickedMetricRef.current) return;
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastPointerMoveRef.current < 2500) return;
+      if (now - lastMetricChangeRef.current < 5000) return;
+      lastMetricChangeRef.current = now;
+      setSelectedMetric((current) => {
+        const index = METRIC_IDS.indexOf(current);
+        return METRIC_IDS[(index + 1) % METRIC_IDS.length];
+      });
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const cycleMetric = (direction: -1 | 1) => {
     const index = METRIC_IDS.indexOf(selectedMetric);
     const next = (index + direction + METRIC_IDS.length) % METRIC_IDS.length;
+    userPickedMetricRef.current = true;
+    lastMetricChangeRef.current = Date.now();
     setSelectedMetric(METRIC_IDS[next]);
+  };
+
+  const handleSelectMetric = (metric: MetricId) => {
+    userPickedMetricRef.current = true;
+    lastMetricChangeRef.current = Date.now();
+    setSelectedMetric(metric);
   };
 
   const handleTabKeyDown = (
@@ -253,152 +418,125 @@ export default function App() {
         latencyMs={latencyMs}
         ageText={ageText}
         health={snapshot.health}
-        forecast={snapshot.forecast}
         models={snapshot.models}
         selectedMetric={selectedMetric}
         onCycleMetric={cycleMetric}
-        tempUnit={tempUnit}
-        onTempUnitChange={setTempUnit}
+        units={units}
+        onUnitChange={handleUnitChange}
+        forecast={isTrainedLocation ? snapshot.forecast : locationForecast}
+        location={location}
+        onSelectLocation={handleLocationSelect}
+        timeZone={location.timezone}
       />
 
       <main className="main">
-        <header className="topbar">
-          <div>
-            <span className="kicker">Lahore, Pakistan · AgentWeather</span>
-            <h1 className="page-title">Forecast &amp; MLOps Intelligence</h1>
-            <p className="page-sub">
-              24-hour atmospheric forecasts, model governance, explainability,
-              and pipeline audit in one workspace.
-            </p>
-          </div>
-          <div className="topbar__controls">
-            <div className="family-badge">
-              <span className="family-badge__label">Active model</span>
-              <strong>
-                {activeChampion ?? "No champion"}
-              </strong>
-              <span className="family-badge__meta">
-                {family === "auto"
-                  ? `Auto routes to ${familyLabel(displayedForecast?.family ?? snapshot.models?.active_family ?? null)}`
-                  : `${familyLabel(family)} family view`}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="button button--primary"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              aria-label="Refresh all dashboard data"
+        <header className="topbar topbar--minimal">
+          <div className="topbar__left">
+            <div
+              className="tabs"
+              role="tablist"
+              aria-label="Dashboard sections"
+              onKeyDown={handleTabKeyDown}
             >
-              <RefreshCw
-                size={16}
-                className={refreshing ? "spin" : undefined}
-                aria-hidden="true"
-              />
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </button>
+              {TABS.map((item) => (
+                <button
+                  key={item.id}
+                  id={`tab-${item.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item.id}
+                  aria-controls={`panel-${item.id}`}
+                  tabIndex={tab === item.id ? 0 : -1}
+                  className={`tab ${tab === item.id ? "is-active" : ""}`}
+                  onClick={() => setTab(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="social-links" aria-label="Project links">
+              <a
+                className="social-link"
+                href="https://github.com/cmd-HMN/atmos-forecast"
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label="Open Atmos Forecast on GitHub"
+                title="GitHub"
+              >
+                <Github size={16} aria-hidden="true" />
+              </a>
+              <a
+                className="social-link"
+                href="https://www.linkedin.com/in/hafiz-muhammad-noor/"
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label="Open LinkedIn profile"
+                title="LinkedIn"
+              >
+                <Linkedin size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <div className="topbar__controls">
+            <AlertWarning
+              alerts={isTrainedLocation ? snapshot.alerts : null}
+              timeZone={location.timezone}
+            />
+            <div className="refresh-wrap">
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={handleRefresh}
+                disabled={refreshing}
+                aria-label="Refresh all dashboard data"
+                aria-describedby="refresh-status-tip"
+              >
+                <RefreshCw
+                  size={16}
+                  className={refreshing ? "spin" : undefined}
+                  aria-hidden="true"
+                />
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+              <div
+                className="refresh-tooltip"
+                id="refresh-status-tip"
+                role="tooltip"
+              >
+                <span>
+                  {activeSyncedAt
+                    ? `Last synced ${formatPktTime(activeSyncedAt, location.timezone)}`
+                    : "Not synced yet"}
+                </span>
+                {latestForecastDate && (
+                  <span>
+                    Latest forecast target{" "}
+                    {formatPktDateTime(latestForecastDate, location.timezone)} ·{" "}
+                    {ageText}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         </header>
 
-        <div className="status-line">
-          <span>
-            {lastSyncedAt
-              ? `Last synced ${formatPktTime(lastSyncedAt)}`
-              : "Not synced yet"}
-          </span>
-          {latestForecastDate && (
-            <span>
-              Latest forecast target {formatPktDateTime(latestForecastDate)} ·{" "}
-              {ageText}
-            </span>
-          )}
-        </div>
-
-        {engine === "offline" && loadedOnce && (
-          <div className="banner banner--error" role="alert">
-            <WifiOff size={18} aria-hidden="true" />
-            <div>
-              <strong>ML backend unreachable</strong>
-              <p>
-                /api/health did not respond
-                {errors.health ? ` (${errors.health})` : ""}. Panels that still
-                render are using data returned by other endpoints; no live
-                status is being claimed.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {engine === "stale" && (
-          <div className="banner banner--warn" role="status">
-            <History size={18} aria-hidden="true" />
-            <div>
-              <strong>Forecast data is stale</strong>
-              <p>
-                The newest stored hourly target is{" "}
-                {formatPktDateTime(latestForecastDate)} ({ageText}). These are
-                the latest ledger predictions, not a current forecast. Refresh
-                after the next pipeline run.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {engine === "empty" && (
-          <div className="banner banner--warn" role="status">
-            <CloudOff size={18} aria-hidden="true" />
-            <div>
-              <strong>Backend online, but no forecast rows were returned</strong>
-              <p>
-                /api/forecast returned {snapshot.forecast?.count ?? 0} rows.
-                Forecast cards and charts remain empty until the pipeline
-                writes predictions.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {nonHealthErrors.length > 0 && loadedOnce && (
+        {!isTrainedLocation && (
           <div className="banner banner--neutral" role="status">
-            <AlertTriangle size={18} aria-hidden="true" />
+            <MapPin size={18} aria-hidden="true" />
             <div>
               <strong>
-                Some dashboard endpoints did not return fresh data
+                Live forecast for {location.name}
+                {location.countryCode ? `, ${location.countryCode}` : ""}
               </strong>
               <p>
-                {nonHealthErrors
-                  .map(
-                    ([key, message]) =>
-                      `${ENDPOINT_LABELS[key]}: ${message}`,
-                  )
-                  .join(" · ")}
+                The ML model is trained only for Lahore, PK. This location uses
+                live Open-Meteo weather and air-quality forecast data. Alerts,
+                model metrics, drift, and reports remain Lahore-specific.
               </p>
             </div>
           </div>
         )}
-
-        <div
-          className="tabs"
-          role="tablist"
-          aria-label="Dashboard sections"
-          onKeyDown={handleTabKeyDown}
-        >
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              id={`tab-${item.id}`}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              aria-controls={`panel-${item.id}`}
-              tabIndex={tab === item.id ? 0 : -1}
-              className={`tab ${tab === item.id ? "is-active" : ""}`}
-              onClick={() => setTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
 
         <section
           id={`panel-${tab}`}
@@ -413,33 +551,30 @@ export default function App() {
               <div>
                 <strong>Connecting to the ML backend</strong>
                 <p>
-                  Loading health, forecast, models, briefing, alerts, drift,
-                  and explainability endpoints in parallel.
+                  Loading health, forecast, models, alerts, and drift
+                  endpoints in parallel.
                 </p>
               </div>
             </div>
           ) : tab === "overview" ? (
             <OverviewPanel
               forecast={displayedForecast}
-              alerts={snapshot.alerts}
-              alertsError={errors.alerts}
               family={family}
               onFamilyChange={handleFamilyChange}
               familyLoading={familyLoading}
               familyError={familyError}
               selectedMetric={selectedMetric}
-              onSelectMetric={setSelectedMetric}
-              tempUnit={tempUnit}
-              loading={initialLoading}
-            />
-          ) : tab === "briefing" ? (
-            <BriefingPanel
-              report={snapshot.report}
-              reportError={errors.report}
-              alerts={snapshot.alerts}
-              alertsError={errors.alerts}
-              insights={snapshot.insights}
-              insightsError={errors.insights}
+              onSelectMetric={handleSelectMetric}
+              units={units}
+              loading={isTrainedLocation ? initialLoading : locationLoading}
+              live={!isTrainedLocation}
+              timeZone={location.timezone}
+              forecastError={isTrainedLocation ? null : locationError}
+              actualHourly={chartActuals.hourly}
+              currentPoint={chartActuals.current}
+              historicalHourly={
+                isTrainedLocation && family === "auto" ? combinedHistory : []
+              }
             />
           ) : tab === "models" ? (
             <ModelsPanel
@@ -447,12 +582,6 @@ export default function App() {
               modelsError={errors.models}
               health={snapshot.health}
               healthError={errors.health}
-            />
-          ) : tab === "explain" ? (
-            <ExplainPanel
-              insights={snapshot.insights}
-              insightsError={errors.insights}
-              health={snapshot.health}
             />
           ) : (
             <DriftPanel
@@ -464,6 +593,29 @@ export default function App() {
             />
           )}
         </section>
+
+        <div className="main-info">
+          <button
+            type="button"
+            className="main-info__button"
+            aria-label="About model location coverage"
+            aria-describedby="model-coverage-tip"
+          >
+            !
+          </button>
+          <div
+            className="main-info__tooltip"
+            id="model-coverage-tip"
+            role="tooltip"
+          >
+            <strong>Trained for Lahore only</strong>
+            <span>
+              The ML models are trained on Lahore data and are most accurate
+              there. You can still search any other location — its forecast is
+              fetched live from Open-Meteo weather and air-quality APIs.
+            </span>
+          </div>
+        </div>
       </main>
     </div>
   );
