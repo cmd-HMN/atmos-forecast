@@ -2,7 +2,7 @@
 
 # AgentWeather FastAPI Backend (HuggingFace Spaces)
 
-Gradio + FastAPI service on HuggingFace Spaces powering the external React/Next.js dashboard and `cron-job.org` ping triggers, with LangGraph drift-gated retraining, Hopsworks cache sync, and automatic GitHub report publishing.
+Gradio + FastAPI service on HuggingFace Spaces powering the live Next.js dashboard ([weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)) and `cron-job.org` / GitHub Actions watchdog triggers, with LangGraph drift-gated retraining, Hopsworks cache sync, and automatic GitHub report publishing.
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.163+-009688?logo=fastapi&logoColor=white)
@@ -30,25 +30,28 @@ Contents
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/health` | Service status, active champions by family (`baseline`, `statistical`), and background job lock status |
+| `GET /api/health` | Service status, active champions by family (`baseline`, `statistical`, `deep`), and background job lock status |
 | `GET /api/models` | Registered model families, champions, and leaderboards (`baseline`, `statistical`, `deep`) |
-| `GET /api/forecast` | Live 24h hourly forecast curve (`t+1h..t+24h`) for all 6 metrics; supports `?family=auto|baseline|statistical|deep` and `?limit=216` (defaults to active global champion) |
+| `GET /api/forecast` | Live 24h hourly forecast curve (`t+1h..t+24h`) for all 6 metrics; supports `?family=auto|baseline|statistical|deep`, `?hours=24` (`1..168`), and `?limit=216` (defaults to active global champion) |
 | `GET /api/report` | Latest news-style weather report (`reports/README.md` + `reports.jsonl`) |
-| `GET /api/report/chart` | 2×3 24-hour forecast PNG chart (`reports/latest_forecast.png`) |
-| `GET /api/alerts` | Active hazard alerts (`general_public`, `sensitive_groups`, `outdoor_workers`); supports `?hours=24` |
-| `GET /api/drift` | Data/model drift events and failed LLM call log; supports `?limit=50` |
+| `GET /api/github-report` | GitHub `reports/README.md` markdown fallback when local Space state is cold |
+| `GET /api/report/chart` | 2×3 24-hour forecast PNG chart (`reports/latest_forecast.png`, with GitHub fallback) |
+| `GET /api/alerts` | Active hazard alerts (`general_public`, `sensitive_groups`, `outdoor_workers`); supports `?hours=24` (`1..168`) |
+| `GET /api/drift` | Data/model drift events and failed LLM call log; supports `?limit=50` (`1..500`) |
 | `GET /api/insights` | SHAP/LIME JSON summaries and static EDA/model chart URLs (`/assets/...`) |
 
 ### Protected Cron-Ping Endpoints (`POST`, Header `X-API-Key: <CRON_SECRET>`)
 
 | Endpoint | Behavior |
 | --- | --- |
-| `POST /api/trigger/hourly` | Returns `202 Accepted` immediately; runs live fetch (pushed to Hopsworks), causal gap-bridged preprocess, and hourly LangGraph agents in background (0 GitHub commits; serves live via `/api/*`) |
+| `POST /api/trigger/hourly` | Returns `202 Accepted` immediately; runs live fetch (pushed to Hopsworks), causal gap-bridged preprocess (with automatic history backfill if a continuity gap is detected), and hourly LangGraph agents in background (0 GitHub commits; serves live via `/api/*`) |
 | `POST /api/trigger/daily` | Returns `202 Accepted` immediately; runs full daily LangGraph pipeline (retrains only when model drift crosses threshold) and commits fresh `reports/README.md` + `reports/latest_forecast.png` to GitHub `main` (`[skip ci]`). |
 
 ## GitHub Report Sync & Status Monitoring
 
 - **Automatic report publishing (`api/github_sync.py`):** When `GITHUB_TOKEN` is set in HF Space Secrets, daily briefings (`POST /api/trigger/daily` only — 0 GitHub commits on hourly runs) commit `reports/README.md` + `reports/latest_forecast.png` atomically to `cmd-HMN/atmos-forecast` (`main`) with `[skip ci]` so it does not re-trigger `deploy_hf.yml`.
+- **Space Wake & Watchdog (`scripts/trigger_hf_space.sh`, `.github/workflows/hf_trigger.yml`):** Wakes sleeping HuggingFace Spaces and triggers `hourly`, `daily`, or `watchdog` (verifies a daily run succeeded and triggers one if missed).
+- **Private Space Dashboard Access:** The Next.js dashboard (`dashboard/`) proxies `/api/*` and `/assets/*` server-side with `Authorization: Bearer <HF_TOKEN>`, allowing the Space to stay private.
 - **How to check completion:**
   - `GET /api/health` reports nested `job` status (`job.running`, `job.current_job`, `job.last_job`, `job.last_status`, `job.last_run_utc`, `job.last_error`).
   - `GET /api/report` returns the latest briefing markdown and `latest.time_utc`.

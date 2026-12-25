@@ -151,24 +151,9 @@ _(You can also use `python -m data history` if running in an activated virtual e
 | `--end`   | string | End date (`YYYY-MM-DD`)                       |
 | `--years` | int    | Number of years back from calculated end date |
 
-<<<<<<< Updated upstream
-```python
-from data.fetchers.history import fetch_history, history
-from data.fetchers.live import fetch_live, live
-
-# Run configured orchestrators
-<<<<<<< HEAD
-history()
-live()
-=======
-run_history()
-run_live()
-=======
 Output destination: `dataset/raw/<city>_hourly_<start>_<end>.csv`
->>>>>>> origin/main
 
 ### Live Data
->>>>>>> Stashed changes
 
 ```bash
 uv run atmos data live
