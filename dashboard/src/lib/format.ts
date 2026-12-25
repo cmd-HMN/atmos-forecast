@@ -5,6 +5,9 @@ interface ZoneFormatters {
   weekdayDate: Intl.DateTimeFormat;
   time: Intl.DateTimeFormat;
   hour: Intl.DateTimeFormat;
+  chartHour: Intl.DateTimeFormat;
+  dayParts: Intl.DateTimeFormat;
+  fullParts: Intl.DateTimeFormat;
   zone: Intl.DateTimeFormat;
 }
 
@@ -37,6 +40,28 @@ function formattersFor(timeZone: string): ZoneFormatters {
       timeZone,
       hour: "2-digit",
       minute: "2-digit",
+      hourCycle: "h23",
+    }),
+    chartHour: new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }),
+    dayParts: new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }),
+    fullParts: new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
       hourCycle: "h23",
     }),
     zone: new Intl.DateTimeFormat("en-US", {
@@ -112,12 +137,7 @@ export function formatChartHour(
   timeZone = PKT_TIME_ZONE,
 ): string {
   if (!date) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(date);
+  return formattersFor(timeZone).chartHour.format(date);
 }
 
 function zonedTimeToUtc(
@@ -127,16 +147,9 @@ function zonedTimeToUtc(
   timeZone: string,
 ): Date {
   const guess = Date.UTC(year, month - 1, day, 0, 0, 0);
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(guess));
+  const parts = formattersFor(timeZone).fullParts.formatToParts(
+    new Date(guess),
+  );
   const values: Record<string, number> = {};
   parts.forEach((part) => {
     if (part.type !== "literal") values[part.type] = Number(part.value);
@@ -158,12 +171,7 @@ export function dayBoundsUtc(
   date: Date,
   timeZone = PKT_TIME_ZONE,
 ): { start: Date; end: Date } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
+  const parts = formattersFor(timeZone).dayParts.formatToParts(date);
   const values: Record<string, number> = {};
   parts.forEach((part) => {
     if (part.type !== "literal") values[part.type] = Number(part.value);
