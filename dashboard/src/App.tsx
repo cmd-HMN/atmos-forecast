@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  CloudOff,
-  History,
-  MapPin,
-  RefreshCw,
-  WifiOff,
-} from "lucide-react";
+import { Github, Linkedin, MapPin, RefreshCw } from "lucide-react";
 
 import {
   api,
@@ -44,30 +37,16 @@ import type {
   TabId,
 } from "./types";
 import { AlertWarning } from "./components/AlertWarning";
-import { BriefingPanel } from "./components/BriefingPanel";
 import { DriftPanel } from "./components/DriftPanel";
-import { ExplainPanel } from "./components/ExplainPanel";
 import { ModelsPanel } from "./components/ModelsPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
 import { Sidebar } from "./components/Sidebar";
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "overview", label: "Overview & Forecast" },
-  { id: "briefing", label: "Briefing & Gallery" },
   { id: "models", label: "Models & Metrics" },
-  { id: "explain", label: "SHAP & LIME" },
-  { id: "drift", label: "Drift, Agents & Audit" },
+  { id: "drift", label: "Agents" },
 ];
-
-const ENDPOINT_LABELS: Record<SnapshotKey, string> = {
-  health: "Health",
-  forecast: "Forecast",
-  models: "Models",
-  report: "Report",
-  alerts: "Alerts",
-  drift: "Drift",
-  insights: "Insights",
-};
 
 const EMPTY_SNAPSHOT: DashboardSnapshot = {
   health: null,
@@ -83,6 +62,40 @@ const STALE_AFTER_HOURS = 6;
 
 function hasPredictions(point: ForecastPayload["hourly"][number] | undefined): boolean {
   return Boolean(point && Object.keys(point.predictions ?? {}).length > 0);
+}
+
+/** Parse the hourly forecast table inside a stored report markdown as a quiet fallback. */
+function parseReportHourly(markdown: string): ForecastPoint[] {
+  const rows: ForecastPoint[] = [];
+  const pattern =
+    /^\|\s*`([^`]+)`\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|\s*([-\d.]+)\s*\|/gm;
+  let match: RegExpExecArray | null = pattern.exec(markdown);
+  while (match) {
+    const [, time, aqi, temp, humidity, uv, wind, rain] = match;
+    const values = [aqi, temp, humidity, uv, wind, rain].map(Number);
+    if (values.every((value) => Number.isFinite(value))) {
+      const [aqiVal, tempVal, humidityVal, uvVal, windVal, rainVal] =
+        values as [number, number, number, number, number, number];
+      rows.push({
+        issue_time_utc: null,
+        forecast_time_utc: time ?? null,
+        model_key: "report-fallback",
+        predictions: {
+          y_aqi: aqiVal,
+          y_temp: tempVal,
+          y_humidity: humidityVal,
+          y_uv_index: uvVal,
+          y_wind_speed: windVal,
+          y_raining: rainVal > 0 ? 1 : 0,
+          y_rain_wet_mm: Math.log1p(Math.max(0, rainVal)),
+          __rain_mm_value: Math.max(0, rainVal),
+          __rain_prob_value: rainVal > 0 ? 100 : 0,
+        },
+      });
+    }
+    match = pattern.exec(markdown);
+  }
+  return rows;
 }
 
 export default function App() {
@@ -115,6 +128,8 @@ export default function App() {
     hourly: ForecastPoint[];
     current: ForecastPoint | null;
   }>({ hourly: [], current: null });
+  const [historyHourly, setHistoryHourly] = useState<ForecastPoint[]>([]);
+  const [githubReportMarkdown, setGithubReportMarkdown] = useState("");
 
   const familyRef = useRef<ModelFamily>("auto");
   const familyRequestId = useRef(0);
@@ -212,13 +227,15 @@ export default function App() {
         api.alerts(signal),
         api.drift(signal),
         api.insights(signal),
+        api.forecastHistory(signal),
+        api.githubReport(signal),
       ]);
 
       if (signal?.aborted) return;
 
       const succeeded: Partial<DashboardSnapshot> = {};
       const nextErrors: SnapshotErrors = {};
-      results.forEach((result, index) => {
+      results.slice(0, keys.length).forEach((result, index) => {
         const key = keys[index];
         if (result.status === "fulfilled") {
           (succeeded as Record<string, unknown>)[key] = result.value;
@@ -226,6 +243,22 @@ export default function App() {
           nextErrors[key] = errorMessage(result.reason);
         }
       });
+      const historyResult = results[keys.length];
+      if (historyResult?.status === "fulfilled") {
+        const historyPayload = historyResult.value as ForecastPayload;
+        setHistoryHourly(
+          (historyPayload.hourly ?? []).filter(hasPredictions),
+        );
+      } else {
+        setHistoryHourly([]);
+      }
+      const githubResult = results[keys.length + 1];
+      if (githubResult?.status === "fulfilled") {
+        const githubPayload = githubResult.value as { markdown?: string };
+        setGithubReportMarkdown(githubPayload.markdown ?? "");
+      } else {
+        setGithubReportMarkdown("");
+      }
 
       setSnapshot((previous) => ({ ...previous, ...succeeded }));
       setErrors(nextErrors);
@@ -275,6 +308,23 @@ export default function App() {
     () => (displayedForecast?.hourly ?? []).filter(hasPredictions),
     [displayedForecast],
   );
+  const combinedHistory = useMemo(() => {
+    const byTime = new Map<string, ForecastPoint>();
+    for (const row of parseReportHourly(snapshot.report?.markdown ?? "")) {
+      const key = row.forecast_time_utc;
+      if (key) byTime.set(key, row);
+    }
+    for (const row of parseReportHourly(githubReportMarkdown)) {
+      const key = row.forecast_time_utc;
+      if (key) byTime.set(key, row);
+    }
+    for (const row of historyHourly) {
+      const key = row.forecast_time_utc;
+      if (key) byTime.set(key, row);
+    }
+    return [...byTime.values()];
+  }, [githubReportMarkdown, historyHourly, snapshot.report]);
+
   const latestForecastDate = useMemo(() => {
     const last = activeHourly[activeHourly.length - 1];
     return parseUtc(last?.forecast_time_utc ?? last?.issue_time_utc ?? null);
@@ -296,13 +346,16 @@ export default function App() {
   const ageText = latestForecastDate ? relativeAge(latestForecastDate) : "—";
   const activeSyncedAt = isTrainedLocation ? lastSyncedAt : liveSyncedAt;
 
-  const errorEntries = (Object.entries(errors) as Array<[SnapshotKey, string]>).filter(
-    ([, message]) => Boolean(message),
-  );
-  const nonHealthErrors = errorEntries.filter(([key]) => key !== "health");
   const lastPointerMoveRef = useRef(0);
   const lastMetricChangeRef = useRef(Date.now());
   const userPickedMetricRef = useRef(false);
+
+  useEffect(() => {
+    const main = document.querySelector<HTMLElement>(".main");
+    if (!main) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    main.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  }, [tab]);
 
   useEffect(() => {
     const handlePointerMove = () => {
@@ -378,27 +431,51 @@ export default function App() {
 
       <main className="main">
         <header className="topbar topbar--minimal">
-          <div
-            className="tabs"
-            role="tablist"
-            aria-label="Dashboard sections"
-            onKeyDown={handleTabKeyDown}
-          >
-            {TABS.map((item) => (
-              <button
-                key={item.id}
-                id={`tab-${item.id}`}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                aria-controls={`panel-${item.id}`}
-                tabIndex={tab === item.id ? 0 : -1}
-                className={`tab ${tab === item.id ? "is-active" : ""}`}
-                onClick={() => setTab(item.id)}
+          <div className="topbar__left">
+            <div
+              className="tabs"
+              role="tablist"
+              aria-label="Dashboard sections"
+              onKeyDown={handleTabKeyDown}
+            >
+              {TABS.map((item) => (
+                <button
+                  key={item.id}
+                  id={`tab-${item.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item.id}
+                  aria-controls={`panel-${item.id}`}
+                  tabIndex={tab === item.id ? 0 : -1}
+                  className={`tab ${tab === item.id ? "is-active" : ""}`}
+                  onClick={() => setTab(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="social-links" aria-label="Project links">
+              <a
+                className="social-link"
+                href="https://github.com/cmd-HMN/atmos-forecast"
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label="Open Atmos Forecast on GitHub"
+                title="GitHub"
               >
-                {item.label}
-              </button>
-            ))}
+                <Github size={16} aria-hidden="true" />
+              </a>
+              <a
+                className="social-link"
+                href="https://www.linkedin.com/in/hafiz-muhammad-noor/"
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label="Open LinkedIn profile"
+                title="LinkedIn"
+              >
+                <Linkedin size={16} aria-hidden="true" />
+              </a>
+            </div>
           </div>
 
           <div className="topbar__controls">
@@ -461,69 +538,6 @@ export default function App() {
           </div>
         )}
 
-        {engine === "offline" && loadedOnce && (
-          <div className="banner banner--error" role="alert">
-            <WifiOff size={18} aria-hidden="true" />
-            <div>
-              <strong>ML backend unreachable</strong>
-              <p>
-                /api/health did not respond
-                {errors.health ? ` (${errors.health})` : ""}. Panels that still
-                render are using data returned by other endpoints; no live
-                status is being claimed.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {isTrainedLocation && engine === "stale" && (
-          <div className="banner banner--warn" role="status">
-            <History size={18} aria-hidden="true" />
-            <div>
-              <strong>Forecast data is stale</strong>
-              <p>
-                The newest stored hourly target is{" "}
-                {formatPktDateTime(latestForecastDate)} ({ageText}). These are
-                the latest ledger predictions, not a current forecast. Refresh
-                after the next pipeline run.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {isTrainedLocation && engine === "empty" && (
-          <div className="banner banner--warn" role="status">
-            <CloudOff size={18} aria-hidden="true" />
-            <div>
-              <strong>Backend online, but no forecast rows were returned</strong>
-              <p>
-                /api/forecast returned {snapshot.forecast?.count ?? 0} rows.
-                Forecast cards and charts remain empty until the pipeline
-                writes predictions.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {nonHealthErrors.length > 0 && loadedOnce && (
-          <div className="banner banner--neutral" role="status">
-            <AlertTriangle size={18} aria-hidden="true" />
-            <div>
-              <strong>
-                Some dashboard endpoints did not return fresh data
-              </strong>
-              <p>
-                {nonHealthErrors
-                  .map(
-                    ([key, message]) =>
-                      `${ENDPOINT_LABELS[key]}: ${message}`,
-                  )
-                  .join(" · ")}
-              </p>
-            </div>
-          </div>
-        )}
-
         <section
           id={`panel-${tab}`}
           role="tabpanel"
@@ -537,8 +551,8 @@ export default function App() {
               <div>
                 <strong>Connecting to the ML backend</strong>
                 <p>
-                  Loading health, forecast, models, briefing, alerts, drift,
-                  and explainability endpoints in parallel.
+                  Loading health, forecast, models, alerts, and drift
+                  endpoints in parallel.
                 </p>
               </div>
             </div>
@@ -558,15 +572,9 @@ export default function App() {
               forecastError={isTrainedLocation ? null : locationError}
               actualHourly={chartActuals.hourly}
               currentPoint={chartActuals.current}
-            />
-          ) : tab === "briefing" ? (
-            <BriefingPanel
-              report={snapshot.report}
-              reportError={errors.report}
-              alerts={snapshot.alerts}
-              alertsError={errors.alerts}
-              insights={snapshot.insights}
-              insightsError={errors.insights}
+              historicalHourly={
+                isTrainedLocation && family === "auto" ? combinedHistory : []
+              }
             />
           ) : tab === "models" ? (
             <ModelsPanel
@@ -574,12 +582,6 @@ export default function App() {
               modelsError={errors.models}
               health={snapshot.health}
               healthError={errors.health}
-            />
-          ) : tab === "explain" ? (
-            <ExplainPanel
-              insights={snapshot.insights}
-              insightsError={errors.insights}
-              health={snapshot.health}
             />
           ) : (
             <DriftPanel

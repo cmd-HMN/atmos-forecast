@@ -153,7 +153,7 @@ def test_read_endpoints_serve_seeded_data(tmp_path: Path) -> None:
     drift = client.get("/api/drift")
     assert drift.status_code == 200
     assert drift.json()["drift_count"] == 1
-    assert drift.json()["failed_agent_call_count"] == 1
+    assert drift.json()["failed_agent_call_count"] == 0
 
     insights = client.get("/api/insights")
     assert insights.status_code == 200

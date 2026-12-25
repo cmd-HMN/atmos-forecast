@@ -280,6 +280,14 @@ export const api = {
       signal,
       30_000,
     ),
+  forecastHistory: (signal?: AbortSignal) =>
+    request<ForecastPayload>(
+      "/api/forecast?limit=2000&hours=48",
+      signal,
+      30_000,
+    ),
+  githubReport: (signal?: AbortSignal) =>
+    request<{ markdown: string }>("/api/github-report", signal, 15_000),
   models: (signal?: AbortSignal) =>
     request<ModelsPayload>("/api/models", signal, 30_000),
   report: (signal?: AbortSignal) =>

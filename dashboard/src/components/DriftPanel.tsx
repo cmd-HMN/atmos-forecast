@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Activity, AlertTriangle, ScrollText, TimerReset } from "lucide-react";
 
 import type {
   AlertsPayload,
@@ -121,144 +120,127 @@ export function DriftPanel({
   const uniqueMetrics = new Set(driftEvents.map((event) => event.metric)).size;
 
   return (
-    <div className="panel-stack">
+    <div className="panel-stack models-panel agents-panel">
       {driftError && (
         <div className="inline-error">Drift endpoint unavailable: {driftError}</div>
       )}
 
-      <div className="summary-grid">
-        <article className="card drift-monitor">
-          <div className="card-head">
-            <div>
-              <span className="kicker">
-                <Activity size={13} aria-hidden="true" /> Drift monitor
-              </span>
-              <h2 className="section-title">Drift &amp; Failure Snapshot</h2>
-              <p className="section-sub">
-                Source: /api/drift (latest 50 drift events and failed agent
-                calls)
-              </p>
-            </div>
-            <span
-              className={`chip ${
-                driftEvents.length > 0 || failedCalls.length > 0
-                  ? "chip--warn"
-                  : "chip--ok"
-              }`}
-            >
-              {driftEvents.length > 0 || failedCalls.length > 0
-                ? "Attention"
-                : "Clear"}
-            </span>
-          </div>
-
-          <dl className="stat-strip">
-            <div>
-              <dt>Drift events</dt>
-              <dd>{drift ? drift.drift_count : "—"}</dd>
-            </div>
-            <div>
-              <dt>Affected targets</dt>
-              <dd>{drift ? uniqueMetrics : "—"}</dd>
-            </div>
-            <div>
-              <dt>Failed agent calls</dt>
-              <dd>{drift ? failedCalls.length : "—"}</dd>
-            </div>
-            <div>
-              <dt>Latest drift event</dt>
-              <dd>
-                {latestEventTime
-                  ? relativeAge(latestEventTime)
-                  : "None recorded"}
-              </dd>
-            </div>
-          </dl>
-
-          {latestEvent ? (
-            <div className="detail-callout">
-              <strong>
-                Latest: {metricLabel(latestEvent.metric)} ·{" "}
-                {latestEvent.drift_type ?? "drift"}
-              </strong>
-              <p>
-                Score {formatNumber(latestEvent.score, 4)} against threshold{" "}
-                {formatNumber(latestEvent.threshold, 4)} · action{" "}
-                <span className="mono">{latestEvent.action_taken ?? "none"}</span>
-                {latestEventTime ? ` · ${formatPktDateTime(latestEventTime)}` : ""}
-              </p>
-            </div>
-          ) : (
-            <div className="empty-inline">
-              No drift events have been recorded in the ledger yet.
-            </div>
-          )}
-
-          <p className="note-line">
-            Data-drift PSI and per-run model-drift RMSE series are not exposed
-            by /api/drift; only stored event scores and thresholds are shown.
-          </p>
-        </article>
-
-        <article className="card drift-actions">
-          <div className="card-head">
-            <div>
-              <span className="kicker">
-                <TimerReset size={13} aria-hidden="true" /> Actions
-              </span>
-              <h2 className="section-title">Actions Triggered By Drift</h2>
-              <p className="section-sub">
-                Aggregated from the returned drift events
-              </p>
-            </div>
-          </div>
-
-          {actionCounts.length === 0 ? (
-            <div className="empty-inline">
-              No actions have been triggered by drift events.
-            </div>
-          ) : (
-            <ul className="action-list">
-              {actionCounts.map(([action, count]) => (
-                <li key={action}>
-                  <span
-                    className={`dot ${action === "none" ? "dot--muted" : "dot--warn"}`}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong>{action}</strong> · {count} event
-                    {count === 1 ? "" : "s"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="detail-callout detail-callout--soft">
-            <strong>Active hazard alerts</strong>
-            <p>
-              {alerts
-                ? `${alerts.count} active alert record(s) in the last ${alerts.hours} hours.`
-                : "Alert feed unavailable."}
+      <section className="models-section">
+        <div className="models-section__head">
+          <div>
+            <h2 className="section-title">Drift &amp; Failure Snapshot</h2>
+            <p className="section-sub">
+              Latest drift events and agent health from /api/drift
             </p>
           </div>
-        </article>
-      </div>
+          <span
+            className={`models-status ${
+              driftEvents.length > 0 || failedCalls.length > 0
+                ? "is-error"
+                : "is-ok"
+            }`}
+          >
+            <span className="models-status__dot" aria-hidden="true" />
+            {driftEvents.length > 0 || failedCalls.length > 0
+              ? "Attention"
+              : "Clear"}
+          </span>
+        </div>
 
-      <article className="card table-card">
-        <div className="card-head">
+        <dl className="models-facts">
           <div>
-            <span className="kicker">
-              <AlertTriangle size={13} aria-hidden="true" /> Failures
-            </span>
+            <dt>Drift events</dt>
+            <dd>{drift ? drift.drift_count : "—"}</dd>
+          </div>
+          <div>
+            <dt>Affected targets</dt>
+            <dd>{drift ? uniqueMetrics : "—"}</dd>
+          </div>
+          <div>
+            <dt>Failed agent calls</dt>
+            <dd>{drift ? failedCalls.length : "—"}</dd>
+          </div>
+          <div>
+            <dt>Latest drift event</dt>
+            <dd>
+              {latestEventTime ? relativeAge(latestEventTime) : "None recorded"}
+            </dd>
+          </div>
+        </dl>
+
+        {latestEvent ? (
+          <div className="agent-latest">
+            <strong>
+              Latest: {metricLabel(latestEvent.metric)} ·{" "}
+              {latestEvent.drift_type ?? "drift"}
+            </strong>
+            <p>
+              Score {formatNumber(latestEvent.score, 4)} against threshold{" "}
+              {formatNumber(latestEvent.threshold, 4)} · action{" "}
+              <span className="mono">{latestEvent.action_taken ?? "none"}</span>
+              {latestEventTime ? ` · ${formatPktDateTime(latestEventTime)}` : ""}
+            </p>
+          </div>
+        ) : (
+          <div className="empty-inline">
+            No drift events have been recorded in the ledger yet.
+          </div>
+        )}
+      </section>
+
+      <section className="models-section">
+        <div className="models-section__head">
+          <div>
+            <h2 className="section-title">Actions Triggered By Drift</h2>
+            <p className="section-sub">
+              Aggregated from the returned drift events
+            </p>
+          </div>
+        </div>
+
+        {actionCounts.length === 0 ? (
+          <div className="empty-inline">
+            No actions have been triggered by drift events.
+          </div>
+        ) : (
+          <ul className="action-list action-list--inline">
+            {actionCounts.map(([action, count]) => (
+              <li key={action}>
+                <span
+                  className={`dot ${action === "none" ? "dot--muted" : "dot--warn"}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong>{action}</strong> · {count} event
+                  {count === 1 ? "" : "s"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <p className="agent-note">
+          Active hazard alerts:{" "}
+          <strong>
+            {alerts
+              ? `${alerts.count} record(s) in the last ${alerts.hours}h`
+              : "Alert feed unavailable"}
+          </strong>
+        </p>
+      </section>
+
+      <section className="models-section">
+        <div className="models-section__head">
+          <div>
             <h2 className="section-title">Failed Agent Calls</h2>
             <p className="section-sub">
               Non-OK agent calls returned by /api/drift · up to 50 records
             </p>
           </div>
           <span
-            className={`chip ${failedCalls.length > 0 ? "chip--error" : "chip--ok"}`}
+            className={`models-status ${failedCalls.length > 0 ? "is-error" : "is-ok"}`}
           >
+            <span className="models-status__dot" aria-hidden="true" />
             {failedCalls.length} record{failedCalls.length === 1 ? "" : "s"}
           </span>
         </div>
@@ -268,8 +250,8 @@ export function DriftPanel({
             No failed agent calls were returned.
           </div>
         ) : (
-          <div className="table-scroll">
-            <table>
+          <div className="models-table-wrap">
+            <table className="models-table">
               <thead>
                 <tr>
                   <th scope="col">Time (PKT)</th>
@@ -296,7 +278,7 @@ export function DriftPanel({
                           {call.provider ?? "—"}
                         </td>
                         <td>
-                          <span className="chip chip--error">
+                          <span className="models-sanity is-fail">
                             {call.status ?? "unknown"}
                           </span>
                         </td>
@@ -311,21 +293,19 @@ export function DriftPanel({
             </table>
           </div>
         )}
-      </article>
+      </section>
 
-      <article className="card table-card">
-        <div className="card-head">
+      <section className="models-section">
+        <div className="models-section__head">
           <div>
-            <span className="kicker">
-              <ScrollText size={13} aria-hidden="true" /> Audit
-            </span>
             <h2 className="section-title">Ledger Audit Trail</h2>
             <p className="section-sub">
               Combined timeline of stored report, active alerts, drift events,
               and forecast issue metadata
             </p>
           </div>
-          <span className="chip chip--neutral">
+          <span className="models-status">
+            <span className="models-status__dot" aria-hidden="true" />
             {auditEntries.length} entr{auditEntries.length === 1 ? "y" : "ies"}
           </span>
         </div>
@@ -335,8 +315,8 @@ export function DriftPanel({
             No audit events are available from the current endpoints.
           </div>
         ) : (
-          <div className="table-scroll">
-            <table>
+          <div className="models-table-wrap">
+            <table className="models-table">
               <thead>
                 <tr>
                   <th scope="col">Time (PKT)</th>
@@ -347,8 +327,11 @@ export function DriftPanel({
                 </tr>
               </thead>
               <tbody>
-                {auditEntries.slice(0, 20).map((entry) => (
-                  <tr key={entry.key}>
+                {auditEntries.slice(0, 20).map((entry, index) => (
+                  <tr
+                    key={entry.key}
+                    style={{ animationDelay: `${Math.min(index, 12) * 24}ms` }}
+                  >
                     <td className="mono">
                       {entry.time ? formatPktDateTime(entry.time) : "—"}
                     </td>
@@ -357,13 +340,7 @@ export function DriftPanel({
                     </td>
                     <td>
                       <span
-                        className={`chip chip--${
-                          entry.source === "Drift"
-                            ? "warn"
-                            : entry.source === "Alert"
-                              ? "neutral"
-                              : "neutral"
-                        }`}
+                        className={`models-audit-tag models-audit-tag--${entry.source.toLowerCase()}`}
                       >
                         {entry.source}
                       </span>
@@ -376,12 +353,7 @@ export function DriftPanel({
             </table>
           </div>
         )}
-        <p className="note-line">
-          The API does not expose a complete agent decision timeline or a
-          successful-call audit log, so this view lists only records available
-          from the report, alerts, drift, and forecast endpoints.
-        </p>
-      </article>
+      </section>
     </div>
   );
 }

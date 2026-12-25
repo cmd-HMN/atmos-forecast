@@ -119,3 +119,52 @@ def sync_reports_to_github(
         new_commit_sha[:7],
     )
     return True
+
+def _github_repo_branch() -> tuple[str, str]:
+    repo = (os.getenv("GITHUB_REPO") or DEFAULT_REPO).strip()
+    branch = (os.getenv("GITHUB_BRANCH") or DEFAULT_BRANCH).strip()
+    return repo, branch
+
+
+def _github_headers(accept: str) -> dict[str, str]:
+    headers = {
+        "Accept": accept,
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    token = (os.getenv("GITHUB_TOKEN") or "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def fetch_github_report_text(timeout: int = 12) -> str | None:
+    repo, branch = _github_repo_branch()
+    try:
+        resp = requests.get(
+            f"{GITHUB_API_BASE}/repos/{repo}/contents/reports/README.md",
+            params={"ref": branch},
+            headers=_github_headers("application/vnd.github.raw"),
+            timeout=timeout,
+        )
+    except requests.RequestException:
+        return None
+    if not resp.ok:
+        return None
+    text = resp.text.strip()
+    return text or None
+
+
+def fetch_github_report_chart(timeout: int = 12) -> bytes | None:
+    repo, branch = _github_repo_branch()
+    try:
+        resp = requests.get(
+            f"{GITHUB_API_BASE}/repos/{repo}/contents/reports/latest_forecast.png",
+            params={"ref": branch},
+            headers=_github_headers("application/vnd.github.raw"),
+            timeout=timeout,
+        )
+    except requests.RequestException:
+        return None
+    if not resp.ok or not resp.content:
+        return None
+    return resp.content
