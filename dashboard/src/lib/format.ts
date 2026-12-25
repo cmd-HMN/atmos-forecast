@@ -106,6 +106,82 @@ export function formatPktHour(
   return formattersFor(timeZone).hour.format(date);
 }
 
+
+export function formatChartHour(
+  date: Date | null,
+  timeZone = PKT_TIME_ZONE,
+): string {
+  if (!date) return "—";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+function zonedTimeToUtc(
+  year: number,
+  month: number,
+  day: number,
+  timeZone: string,
+): Date {
+  const guess = Date.UTC(year, month - 1, day, 0, 0, 0);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(guess));
+  const values: Record<string, number> = {};
+  parts.forEach((part) => {
+    if (part.type !== "literal") values[part.type] = Number(part.value);
+  });
+  const asUtc = Date.UTC(
+    values.year ?? year,
+    (values.month ?? month) - 1,
+    values.day ?? day,
+    values.hour ?? 0,
+    values.minute ?? 0,
+    values.second ?? 0,
+  );
+  const offset = asUtc - guess;
+  return new Date(guess - offset);
+}
+
+/** Local calendar day (midnight to next midnight) bounds in UTC. */
+export function dayBoundsUtc(
+  date: Date,
+  timeZone = PKT_TIME_ZONE,
+): { start: Date; end: Date } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values: Record<string, number> = {};
+  parts.forEach((part) => {
+    if (part.type !== "literal") values[part.type] = Number(part.value);
+  });
+  const year = values.year ?? date.getUTCFullYear();
+  const month = values.month ?? date.getUTCMonth() + 1;
+  const day = values.day ?? date.getUTCDate();
+  const start = zonedTimeToUtc(year, month, day, timeZone);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  const end = zonedTimeToUtc(
+    next.getUTCFullYear(),
+    next.getUTCMonth() + 1,
+    next.getUTCDate(),
+    timeZone,
+  );
+  return { start, end };
+}
+
 export function formatUtcTime(date: Date | null): string {
   if (!date) return "—";
   return `${utcTimeFormatter.format(date)} UTC`;

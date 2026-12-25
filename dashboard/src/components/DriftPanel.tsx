@@ -49,7 +49,10 @@ export function DriftPanel({
   forecast,
 }: DriftPanelProps) {
   const driftEvents = drift?.drift_events ?? [];
-  const failedCalls = drift?.failed_agent_calls ?? [];
+  const failedCalls = (drift?.failed_agent_calls ?? []).filter(
+    (call) =>
+      call.status !== "fallback" && !(call.provider ?? "").endsWith(":fallback"),
+  );
 
   const latestEvent = driftEvents[driftEvents.length - 1] ?? null;
   const latestEventTime = parseUtc(latestEvent?.time_utc ?? null);
@@ -71,9 +74,9 @@ export function DriftPanel({
         time: parseUtc(report.latest.time_utc ?? null),
         source: "Report",
         event: report.latest.headline ?? "Briefing stored",
-        detail: `Trigger: ${report.latest.trigger ?? "unknown"}${
-          report.latest.used_fallback ? " · template fallback" : ""
-        } · alerts: ${report.latest.alert_count ?? 0}`,
+        detail: `Trigger: ${report.latest.trigger ?? "unknown"} · alerts: ${
+          report.latest.alert_count ?? 0
+        }`,
       });
     }
     for (const [index, alert] of (alerts?.alerts ?? []).entries()) {
@@ -90,7 +93,7 @@ export function DriftPanel({
         event: hazards || `${alert.alert_count ?? 0} hazard alert(s)`,
         detail: `Audiences: ${
           Object.keys(alert.audiences ?? {}).join(", ") || "none recorded"
-        }${alert.used_fallback ? " · template fallback" : ""}`,
+        }`,
       });
     }
     for (const [index, event] of driftEvents.entries()) {
@@ -159,8 +162,8 @@ export function DriftPanel({
               <dd>{drift ? uniqueMetrics : "—"}</dd>
             </div>
             <div>
-              <dt>Failed / fallback agent calls</dt>
-              <dd>{drift ? drift.failed_agent_call_count : "—"}</dd>
+              <dt>Failed agent calls</dt>
+              <dd>{drift ? failedCalls.length : "—"}</dd>
             </div>
             <div>
               <dt>Latest drift event</dt>
@@ -248,7 +251,7 @@ export function DriftPanel({
             <span className="kicker">
               <AlertTriangle size={13} aria-hidden="true" /> Failures
             </span>
-            <h2 className="section-title">Failed &amp; Fallback Agent Calls</h2>
+            <h2 className="section-title">Failed Agent Calls</h2>
             <p className="section-sub">
               Non-OK agent calls returned by /api/drift · up to 50 records
             </p>
@@ -262,7 +265,7 @@ export function DriftPanel({
 
         {failedCalls.length === 0 ? (
           <div className="empty-inline">
-            No failed or fallback agent calls were returned.
+            No failed agent calls were returned.
           </div>
         ) : (
           <div className="table-scroll">

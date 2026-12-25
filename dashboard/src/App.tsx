@@ -12,6 +12,7 @@ import {
   api,
   errorMessage,
   type ForecastPayload,
+  type ForecastPoint,
   type ModelFamily,
 } from "./api";
 import {
@@ -22,7 +23,7 @@ import {
   relativeAge,
 } from "./lib/format";
 import {
-  fetchLiveForecast,
+  fetchLiveWeather,
   isLahoreLocation,
   LAHORE_LOCATION,
   type LocationOption,
@@ -42,6 +43,7 @@ import type {
   SnapshotKey,
   TabId,
 } from "./types";
+import { AlertWarning } from "./components/AlertWarning";
 import { BriefingPanel } from "./components/BriefingPanel";
 import { DriftPanel } from "./components/DriftPanel";
 import { ExplainPanel } from "./components/ExplainPanel";
@@ -109,31 +111,40 @@ export default function App() {
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [liveSyncedAt, setLiveSyncedAt] = useState<Date | null>(null);
+  const [chartActuals, setChartActuals] = useState<{
+    hourly: ForecastPoint[];
+    current: ForecastPoint | null;
+  }>({ hourly: [], current: null });
 
   const familyRef = useRef<ModelFamily>("auto");
   const familyRequestId = useRef(0);
   const liveRequestId = useRef(0);
 
-  const loadLocationForecast = useCallback(async (target: LocationOption) => {
+  const loadLocationWeather = useCallback(async (target: LocationOption) => {
     const requestId = ++liveRequestId.current;
-    if (isLahoreLocation(target)) {
+    const trained = isLahoreLocation(target);
+    setChartActuals({ hourly: [], current: null });
+    if (trained) {
       setLocationForecast(null);
       setLocationLoading(false);
       setLocationError(null);
       setLiveSyncedAt(null);
-      return;
+    } else {
+      setLocationLoading(true);
+      setLocationError(null);
+      setLocationForecast(null);
     }
-    setLocationLoading(true);
-    setLocationError(null);
-    setLocationForecast(null);
     try {
-      const data = await fetchLiveForecast(target);
+      const data = await fetchLiveWeather(target);
       if (requestId !== liveRequestId.current) return;
-      setLocationForecast(data);
-      setLiveSyncedAt(new Date());
+      setChartActuals({ hourly: data.actualHourly, current: data.current });
+      if (!trained) {
+        setLocationForecast(data.forecast);
+        setLiveSyncedAt(new Date());
+      }
     } catch (error) {
       if (requestId !== liveRequestId.current) return;
-      setLocationError(errorMessage(error));
+      if (!trained) setLocationError(errorMessage(error));
     } finally {
       if (requestId === liveRequestId.current) {
         setLocationLoading(false);
@@ -143,7 +154,7 @@ export default function App() {
 
   const handleLocationSelect = (next: LocationOption) => {
     setLocation(next);
-    void loadLocationForecast(next);
+    void loadLocationWeather(next);
   };
 
   const fetchFamily = useCallback(async (next: ModelFamily) => {
@@ -232,14 +243,16 @@ export default function App() {
     return () => controller.abort();
   }, [loadAll]);
 
+  useEffect(() => {
+    void loadLocationWeather(LAHORE_LOCATION);
+  }, [loadLocationWeather]);
+
   const handleRefresh = () => {
     void loadAll(undefined, "refresh");
     if (familyRef.current !== "auto") {
       void fetchFamily(familyRef.current);
     }
-    if (!isLahoreLocation(location)) {
-      void loadLocationForecast(location);
-    }
+    void loadLocationWeather(location);
   };
 
   const handleFamilyChange = (next: ModelFamily) => {
@@ -365,7 +378,34 @@ export default function App() {
 
       <main className="main">
         <header className="topbar topbar--minimal">
+          <div
+            className="tabs"
+            role="tablist"
+            aria-label="Dashboard sections"
+            onKeyDown={handleTabKeyDown}
+          >
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                id={`tab-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                aria-controls={`panel-${item.id}`}
+                tabIndex={tab === item.id ? 0 : -1}
+                className={`tab ${tab === item.id ? "is-active" : ""}`}
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
           <div className="topbar__controls">
+            <AlertWarning
+              alerts={isTrainedLocation ? snapshot.alerts : null}
+              timeZone={location.timezone}
+            />
             <div className="refresh-wrap">
               <button
                 type="button"
@@ -484,29 +524,6 @@ export default function App() {
           </div>
         )}
 
-        <div
-          className="tabs"
-          role="tablist"
-          aria-label="Dashboard sections"
-          onKeyDown={handleTabKeyDown}
-        >
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              id={`tab-${item.id}`}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              aria-controls={`panel-${item.id}`}
-              tabIndex={tab === item.id ? 0 : -1}
-              className={`tab ${tab === item.id ? "is-active" : ""}`}
-              onClick={() => setTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
         <section
           id={`panel-${tab}`}
           role="tabpanel"
@@ -528,8 +545,6 @@ export default function App() {
           ) : tab === "overview" ? (
             <OverviewPanel
               forecast={displayedForecast}
-              alerts={isTrainedLocation ? snapshot.alerts : null}
-              alertsError={isTrainedLocation ? errors.alerts : undefined}
               family={family}
               onFamilyChange={handleFamilyChange}
               familyLoading={familyLoading}
@@ -541,6 +556,8 @@ export default function App() {
               live={!isTrainedLocation}
               timeZone={location.timezone}
               forecastError={isTrainedLocation ? null : locationError}
+              actualHourly={chartActuals.hourly}
+              currentPoint={chartActuals.current}
             />
           ) : tab === "briefing" ? (
             <BriefingPanel

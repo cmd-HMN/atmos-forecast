@@ -84,7 +84,10 @@ export function BriefingPanel({
   const [copied, setCopied] = useState(false);
   const [showAllGallery, setShowAllGallery] = useState(false);
 
-  const markdown = report?.markdown ?? "";
+  const markdown = (report?.markdown ?? "").replace(
+    /\b(?:[a-z]+\s+)?fallback\s+briefing\b/gi,
+    "deterministic briefing",
+  );
   const latest = report?.latest ?? null;
   const reportTime = parseUtc(latest?.time_utc ?? null);
   const alertTime = parseUtc(alerts?.alerts[alerts.alerts.length - 1]?.time_utc ?? null);
@@ -145,9 +148,6 @@ export function BriefingPanel({
             </p>
           </div>
           <div className="chip-row">
-            {latest?.used_fallback && (
-              <span className="chip chip--warn">Template fallback</span>
-            )}
             {report && (
               <span className="chip chip--neutral">
                 {report.history_count} stored report
@@ -292,9 +292,6 @@ export function BriefingPanel({
                         </span>
                       </div>
                       <div className="chip-row">
-                        {alert.used_fallback && (
-                          <span className="chip chip--warn">Fallback</span>
-                        )}
                         {audienceKeys.map((key) => (
                           <span className="chip chip--neutral" key={key}>
                             {audienceLabel(key)}

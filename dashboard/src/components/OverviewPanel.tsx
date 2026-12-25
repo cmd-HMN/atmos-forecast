@@ -1,8 +1,8 @@
-import { BellRing, RefreshCw, ShieldAlert } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 import type {
-  AlertsPayload,
   ForecastPayload,
+  ForecastPoint,
   ModelFamily,
 } from "../api";
 import {
@@ -26,8 +26,6 @@ import { MetricCard } from "./MetricCard";
 
 interface OverviewPanelProps {
   forecast: ForecastPayload | null;
-  alerts: AlertsPayload | null;
-  alertsError?: string;
   family: ModelFamily;
   onFamilyChange: (family: ModelFamily) => void;
   familyLoading: boolean;
@@ -39,149 +37,14 @@ interface OverviewPanelProps {
   live?: boolean;
   timeZone?: string;
   forecastError?: string | null;
+  actualHourly?: ForecastPoint[];
+  currentPoint?: ForecastPoint | null;
 }
 
 const FAMILIES: ModelFamily[] = ["auto", "baseline", "statistical", "deep"];
 
-const AUDIENCE_LABELS: Record<string, string> = {
-  general_public: "General public",
-  sensitive_groups: "Sensitive groups",
-  outdoor_workers: "Outdoor workers",
-};
-
-function audienceLabel(key: string): string {
-  return (
-    AUDIENCE_LABELS[key] ??
-    key.replace(/_/g, " ").replace(/^\w/, (char) => char.toUpperCase())
-  );
-}
-
-function findPeakTime(
-  hourly: ForecastPayload["hourly"],
-  metric: MetricId,
-  units: UnitSettings,
-  timeZone?: string,
-): string {
-  if (hourly.length === 0) return "—";
-  let index = 0;
-  let value = metricValue(hourly[0].predictions, metric, units);
-  hourly.forEach((point, idx) => {
-    const next = metricValue(point.predictions, metric, units);
-    if (next > value) {
-      value = next;
-      index = idx;
-    }
-  });
-  return formatPktTime(
-    parseUtc(hourly[index]?.forecast_time_utc ?? null),
-    timeZone,
-  );
-}
-
-function AlertSummaryCard({
-  alerts,
-  alertsError,
-  hourly,
-  units,
-  timeZone,
-}: {
-  alerts: AlertsPayload | null;
-  alertsError?: string;
-  hourly: ForecastPayload["hourly"];
-  units: UnitSettings;
-  timeZone?: string;
-}) {
-  const active = alerts?.alerts ?? [];
-  const latestAlert = active[active.length - 1];
-  const peakAqi = hourly.reduce(
-    (peak, point) => Math.max(peak, metricValue(point.predictions, "aqi", units)),
-    Number.NEGATIVE_INFINITY,
-  );
-  const peakAqiText = Number.isFinite(peakAqi) ? Math.round(peakAqi) : null;
-  const peakTime = findPeakTime(hourly, "aqi", units, timeZone);
-
-  if (alertsError) {
-    return (
-      <section className="advisory-card advisory-card--muted">
-        <BellRing size={18} aria-hidden="true" />
-        <div>
-          <strong>Alert feed unavailable</strong>
-          <p>Hazard alerts could not be loaded: {alertsError}</p>
-        </div>
-      </section>
-    );
-  }
-
-  if (!alerts) {
-    return null;
-  }
-
-  if (alerts.count === 0 || !latestAlert) {
-    return (
-      <section className="advisory-card advisory-card--muted">
-        <BellRing size={18} aria-hidden="true" />
-        <div>
-          <strong>No active hazard alerts in the last {alerts.hours} hours</strong>
-          <p>
-            The alert ledger contains no records inside the active window.
-            {peakAqiText !== null
-              ? ` Current forecast peaks at AQI ${peakAqiText}${
-                  peakTime !== "—" ? ` around ${peakTime}` : ""
-                }.`
-              : ""}
-          </p>
-        </div>
-      </section>
-    );
-  }
-
-  const hazards = latestAlert.hazards ?? [];
-  const audienceKeys = Object.keys(latestAlert.audiences ?? {});
-  const latestTime = parseUtc(latestAlert.time_utc);
-
-  return (
-    <section className="advisory-card" aria-label="Active hazard alerts">
-      <div className="advisory-card__head">
-        <span className="advisory-card__icon">
-          <ShieldAlert size={18} aria-hidden="true" />
-        </span>
-        <div>
-          <span className="kicker">Active hazard alert</span>
-          <h2>
-            {hazards.length > 0
-              ? hazards
-                  .map(
-                    (hazard) =>
-                      `${hazard.severity} · ${hazard.metric.toUpperCase()} ${hazard.value.toFixed(2)} (threshold ${hazard.threshold.toFixed(1)})`,
-                  )
-                  .join(" · ")
-              : `${latestAlert.alert_count ?? 0} alert record(s)`}
-          </h2>
-        </div>
-        <div className="advisory-card__meta">
-          {latestAlert.used_fallback && (
-            <span className="chip chip--warn">Template fallback</span>
-          )}
-          <span className="chip chip--neutral">
-            {latestTime
-              ? formatPktTime(latestTime, timeZone)
-              : "Time unavailable"}
-          </span>
-        </div>
-      </div>
-      <p className="advisory-card__copy">
-        {audienceKeys.length > 0
-          ? `Audiences notified: ${audienceKeys.map(audienceLabel).join(", ")}. Full audience guidance is in the Briefing & Gallery tab.`
-          : "No audience breakdown was stored with this alert."}
-      </p>
-    </section>
-  );
-}
-
 export function OverviewPanel({
   forecast,
-  alerts,
-  alertsError,
   family,
   onFamilyChange,
   familyLoading,
@@ -193,6 +56,8 @@ export function OverviewPanel({
   live = false,
   timeZone,
   forecastError,
+  actualHourly,
+  currentPoint,
 }: OverviewPanelProps) {
   const hourly = (forecast?.hourly ?? []).filter(
     (point) => Object.keys(point.predictions ?? {}).length > 0,
@@ -237,14 +102,6 @@ export function OverviewPanel({
 
   return (
     <div className="panel-stack">
-      <AlertSummaryCard
-        alerts={alerts}
-        alertsError={alertsError}
-        hourly={hourly}
-        units={units}
-        timeZone={timeZone}
-      />
-
       <article className="card chart-card">
         <div className="chart-card__toolbar">
           {live ? (
@@ -302,6 +159,8 @@ export function OverviewPanel({
               family={forecast.family}
               timeZone={timeZone}
               live={live}
+              actualHourly={actualHourly}
+              currentPoint={currentPoint}
             />
 
             <div className="details-head">

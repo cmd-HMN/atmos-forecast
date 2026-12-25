@@ -23,7 +23,7 @@ const ROW_STEP = 9;
 
 // Grids aligned with the aw-sky-windows pattern on each visible facade.
 const WINDOW_FACADES: WindowFacade[] = [
-  { xStart: 1.5, yStart: 163.5, cols: 8, rows: 4 }, // foreground left block
+  { xStart: 43.5, yStart: 91.5, cols: 1, rows: 11 }, // left edge tower
   { xStart: 106.5, yStart: 64.5, cols: 3, rows: 5 }, // left-center tower (above roof)
   { xStart: 183.5, yStart: 100.5, cols: 4, rows: 11 }, // right block
   { xStart: 211.5, yStart: 73.5, cols: 3, rows: 7 }, // tall right tower (above lower block)
@@ -191,10 +191,10 @@ export function Skyline() {
         <g transform="translate(-40 0) scale(1.55)">
           <circle cx="190" cy="78" r="40" fill="#cbd5e1" opacity="0.28" />
 
-          {/* back skyline */}
-          <rect x="0" y="128" width="44" height="72" fill="#334155" />
-          <rect x="26" y="98" width="22" height="102" fill="#475569" />
-          <rect x="26" y="98" width="22" height="102" fill="url(#aw-sky-bars)" />
+          {/* left edge tower, flush against the art-deco tower and the bottom */}
+          <rect x="30" y="80" width="16" height="8" fill="#64748b" />
+          <rect x="26" y="88" width="24" height="112" fill="#475569" />
+          <rect x="26" y="88" width="24" height="112" fill="url(#aw-sky-windows)" />
 
           {/* left-center tall tower, rising behind the mid-rise */}
           <rect x="113" y="34" width="2" height="28" fill="#64748b" />
@@ -257,8 +257,6 @@ export function Skyline() {
           <rect x="234" y="158" width="32" height="42" fill="url(#aw-sky-bars)" />
 
           {/* foreground base, extended past the viewBox so the skyline sits flush */}
-          <rect x="0" y="156" width="58" height="44" fill="#475569" />
-          <rect x="0" y="156" width="58" height="44" fill="url(#aw-sky-windows)" />
           <rect x="58" y="174" width="88" height="26" fill="#1e293b" opacity="0.45" />
           <rect x="252" y="160" width="68" height="40" fill="#334155" />
           <rect x="252" y="160" width="68" height="40" fill="url(#aw-sky-bars)" />

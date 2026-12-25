@@ -28,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-llm",
         action="store_true",
-        help="Disable Groq LLM calls and use deterministic fallbacks.",
+        help="Compatibility flag; alert and report generation are deterministic.",
     )
     parser.add_argument(
         "--push",

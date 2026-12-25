@@ -93,8 +93,18 @@ interface OpenMeteoHourly {
   precipitation_probability?: Array<number | null>;
 }
 
+interface OpenMeteoCurrent {
+  time?: string;
+  temperature_2m?: number | null;
+  relative_humidity_2m?: number | null;
+  wind_speed_10m?: number | null;
+  uv_index?: number | null;
+  precipitation?: number | null;
+}
+
 interface OpenMeteoWeatherResponse {
   hourly?: OpenMeteoHourly;
+  current?: OpenMeteoCurrent;
 }
 
 interface OpenMeteoAirResponse {
@@ -102,6 +112,17 @@ interface OpenMeteoAirResponse {
     time?: string[];
     us_aqi?: Array<number | null>;
   };
+  current?: {
+    time?: string;
+    us_aqi?: number | null;
+    pm2_5?: number | null;
+  };
+}
+
+export interface LiveWeatherData {
+  forecast: ForecastPayload;
+  actualHourly: ForecastPoint[];
+  current: ForecastPoint | null;
 }
 
 function toUtcIso(value: string): string | null {
@@ -120,10 +141,32 @@ function finiteOrNull(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-export async function fetchLiveForecast(
+function makePredictions(input: {
+  aqi: number;
+  temp: number;
+  humidity: number;
+  wind: number;
+  uv: number;
+  precip: number;
+  precipProb: number;
+}): PredictionMap {
+  return {
+    y_aqi: input.aqi,
+    y_temp: input.temp,
+    y_humidity: input.humidity,
+    y_uv_index: input.uv,
+    y_wind_speed: input.wind,
+    y_raining: Math.min(1, Math.max(0, input.precipProb / 100)),
+    y_rain_wet_mm: Math.log1p(Math.max(0, input.precip)),
+    __rain_mm_value: Math.max(0, input.precip),
+    __rain_prob_value: Math.min(100, Math.max(0, input.precipProb)),
+  };
+}
+
+export async function fetchLiveWeather(
   location: LocationOption,
   signal?: AbortSignal,
-): Promise<ForecastPayload> {
+): Promise<LiveWeatherData> {
   const weatherUrl = new URL("https://api.open-meteo.com/v1/forecast");
   weatherUrl.searchParams.set("latitude", String(location.latitude));
   weatherUrl.searchParams.set("longitude", String(location.longitude));
@@ -138,7 +181,12 @@ export async function fetchLiveForecast(
       "precipitation_probability",
     ].join(","),
   );
+  weatherUrl.searchParams.set(
+    "current",
+    "temperature_2m,relative_humidity_2m,wind_speed_10m,uv_index,precipitation",
+  );
   weatherUrl.searchParams.set("wind_speed_unit", "ms");
+  weatherUrl.searchParams.set("past_days", "1");
   weatherUrl.searchParams.set("forecast_days", "2");
   weatherUrl.searchParams.set("timezone", "UTC");
 
@@ -146,6 +194,8 @@ export async function fetchLiveForecast(
   airUrl.searchParams.set("latitude", String(location.latitude));
   airUrl.searchParams.set("longitude", String(location.longitude));
   airUrl.searchParams.set("hourly", "us_aqi");
+  airUrl.searchParams.set("current", "us_aqi,pm2_5");
+  airUrl.searchParams.set("past_days", "1");
   airUrl.searchParams.set("forecast_days", "2");
   airUrl.searchParams.set("timezone", "UTC");
 
@@ -171,23 +221,23 @@ export async function fetchLiveForecast(
     throw new Error("Live weather forecast returned no hourly rows.");
   }
 
-  const aqiByTime = new Map<string, number>();
+  const aqiByHour = new Map<number, number>();
   (air.hourly?.time ?? []).forEach((time, index) => {
     const iso = toUtcIso(time);
     const aqi = finiteOrNull(air.hourly?.us_aqi?.[index]);
-    if (iso && aqi !== null) aqiByTime.set(iso, aqi);
+    if (iso && aqi !== null) aqiByHour.set(Date.parse(iso), aqi);
   });
 
   const nowHour = new Date();
   nowHour.setUTCMinutes(0, 0, 0);
   const issueTime = nowHour.toISOString();
 
-  const rows: ForecastPoint[] = [];
+  const allRows: ForecastPoint[] = [];
   for (let index = 0; index < hourly.time.length; index += 1) {
     const iso = toUtcIso(hourly.time[index] ?? "");
     if (!iso) continue;
     const timeMs = Date.parse(iso);
-    if (Number.isNaN(timeMs) || timeMs < nowHour.getTime()) continue;
+    if (Number.isNaN(timeMs)) continue;
 
     const temp = finiteOrNull(hourly.temperature_2m?.[index]);
     const humidity = finiteOrNull(hourly.relative_humidity_2m?.[index]);
@@ -196,7 +246,7 @@ export async function fetchLiveForecast(
     const precip = finiteOrNull(hourly.precipitation?.[index]) ?? 0;
     const precipProb =
       finiteOrNull(hourly.precipitation_probability?.[index]) ?? 0;
-    const aqi = aqiByTime.get(iso) ?? null;
+    const aqi = aqiByHour.get(timeMs) ?? null;
     if (
       temp === null ||
       humidity === null ||
@@ -207,38 +257,103 @@ export async function fetchLiveForecast(
       continue;
     }
 
-    const predictions: PredictionMap = {
-      y_aqi: aqi,
-      y_temp: temp,
-      y_humidity: humidity,
-      y_uv_index: uv,
-      y_wind_speed: wind,
-      y_raining: Math.min(1, Math.max(0, precipProb / 100)),
-      y_rain_wet_mm: Math.log1p(Math.max(0, precip)),
-      __rain_mm_value: Math.max(0, precip),
-      __rain_prob_value: Math.min(100, Math.max(0, precipProb)),
-    };
-
-    rows.push({
+    allRows.push({
       issue_time_utc: issueTime,
       forecast_time_utc: iso,
       model_key: "open-meteo-live",
-      predictions,
+      predictions: makePredictions({
+        aqi,
+        temp,
+        humidity,
+        wind,
+        uv,
+        precip,
+        precipProb,
+      }),
     });
   }
 
-  if (rows.length === 0) {
+  const futureRows = allRows
+    .filter((row) => {
+      const timeMs = Date.parse(row.forecast_time_utc ?? "");
+      return Number.isFinite(timeMs) && timeMs >= nowHour.getTime();
+    })
+    .slice(0, 24);
+  if (futureRows.length === 0) {
     throw new Error(
       "Live weather and air-quality forecasts did not return matching hourly rows.",
     );
   }
 
-  const hourlyRows = rows.slice(0, 24);
+  const actualHourly = allRows.filter((row) => {
+    const timeMs = Date.parse(row.forecast_time_utc ?? "");
+    return Number.isFinite(timeMs) && timeMs < nowHour.getTime();
+  });
+
+  let currentPoint: ForecastPoint | null = null;
+  const currentWeather = weather.current;
+  const currentIso = currentWeather?.time ? toUtcIso(currentWeather.time) : null;
+  if (currentIso) {
+    const currentMs = Date.parse(currentIso);
+    const hourKey = Math.floor(currentMs / 3_600_000) * 3_600_000;
+    const nearest = allRows.find(
+      (row) => Date.parse(row.forecast_time_utc ?? "") === hourKey,
+    );
+    const nearestPreds = nearest?.predictions ?? {};
+    const temp = finiteOrNull(currentWeather?.temperature_2m) ?? finiteOrNull(nearestPreds.y_temp);
+    const humidity =
+      finiteOrNull(currentWeather?.relative_humidity_2m) ??
+      finiteOrNull(nearestPreds.y_humidity);
+    const wind =
+      finiteOrNull(currentWeather?.wind_speed_10m) ??
+      finiteOrNull(nearestPreds.y_wind_speed);
+    const uv =
+      finiteOrNull(currentWeather?.uv_index) ??
+      finiteOrNull(nearestPreds.y_uv_index);
+    const precip =
+      finiteOrNull(currentWeather?.precipitation) ??
+      finiteOrNull(nearestPreds.__rain_mm_value) ??
+      0;
+    const precipProb =
+      finiteOrNull(nearestPreds.__rain_prob_value) ??
+      (finiteOrNull(nearestPreds.y_raining) ?? 0) * 100;
+    const aqi =
+      finiteOrNull(air.current?.us_aqi) ??
+      aqiByHour.get(hourKey) ??
+      finiteOrNull(nearestPreds.y_aqi);
+    if (
+      temp !== null &&
+      humidity !== null &&
+      wind !== null &&
+      uv !== null &&
+      aqi !== null
+    ) {
+      currentPoint = {
+        issue_time_utc: currentIso,
+        forecast_time_utc: currentIso,
+        model_key: "open-meteo-live",
+        predictions: makePredictions({
+          aqi,
+          temp,
+          humidity,
+          wind,
+          uv,
+          precip,
+          precipProb,
+        }),
+      };
+    }
+  }
+
   return {
-    family: "open-meteo-live",
-    champion: null,
-    count: hourlyRows.length,
-    latest: hourlyRows[hourlyRows.length - 1] ?? null,
-    hourly: hourlyRows,
+    forecast: {
+      family: "open-meteo-live",
+      champion: null,
+      count: futureRows.length,
+      latest: futureRows[futureRows.length - 1] ?? null,
+      hourly: futureRows,
+    },
+    actualHourly,
+    current: currentPoint,
   };
 }

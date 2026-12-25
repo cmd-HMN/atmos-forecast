@@ -286,7 +286,12 @@ class ApiState:
         drift_events = _read_jsonl_tail(
             self.ledger_dir / "drift_events.jsonl", limit=limit
         )
-        failed_calls = get_failed_agent_calls(limit=limit, base_dir=self.ledger_dir)
+        failed_calls = [
+            call
+            for call in get_failed_agent_calls(limit=limit, base_dir=self.ledger_dir)
+            if call.get("status") != "fallback"
+            and not str(call.get("provider", "")).endswith(":fallback")
+        ]
         return {
             "drift_count": len(drift_events),
             "drift_events": drift_events,

@@ -7,7 +7,6 @@ from typing import Any, cast
 from langgraph.graph import END, START, StateGraph
 
 from agents.display import log_node_update, log_stage
-from agents.llm import make_groq_llm_fn
 from agents.nodes import alert_node, drift_node, forecast_node, report_node
 from agents.state import AgentState
 from common.eta import ETATracker
@@ -56,7 +55,7 @@ def run_agents(
     pull_ledger: bool = False,
     retrain_on_drift: bool = False,
     device: str | None = None,
-    use_llm: bool = True,
+    use_llm: bool = False,
     use_rich: bool = True,
     write_report: bool = True,
     llm_fn: Callable[[str], str] | None = None,
@@ -84,14 +83,13 @@ def run_agents(
             use_rich=use_rich,
         )
 
-    resolved_llm = llm_fn
-    if resolved_llm is None and use_llm:
-        resolved_llm = make_groq_llm_fn()
+    # Alert and report generation are deterministic rule-based routines.
+    # The optional llm_fn argument is kept for API compatibility but is never called.
+    _ = llm_fn
 
-    llm_mode = "groq" if resolved_llm is not None else "fallback"
     log_stage(
         "AGENTS",
-        f"Starting LangGraph pipeline (trigger={trigger}, llm={llm_mode})",
+        f"Starting LangGraph pipeline (trigger={trigger}, reasoning=deterministic)",
         style="cyan",
         use_rich=use_rich,
     )
@@ -105,10 +103,10 @@ def run_agents(
         "push": push,
         "retrain_on_drift": retrain_on_drift,
         "device": device,
-        "use_llm": use_llm,
+        "use_llm": False,
         "use_rich": use_rich,
         "write_report": write_report,
-        "llm_fn": resolved_llm,
+        "llm_fn": None,
         "now_utc": now_utc,
         "drift_reference_df": drift_reference_df,
         "drift_current_df": drift_current_df,

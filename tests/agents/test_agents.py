@@ -116,11 +116,14 @@ def test_hourly_run_with_hazard_triggers_alert_and_report(
     )
     assert state.get("has_new_alerts") is True
     assert len(state.get("hazards", [])) >= 2
-    assert len(calls) == 2
+    assert len(calls) == 0
     report_path = state.get("report_path")
     assert report_path is not None
     assert Path(report_path).is_file()
-    assert "Groq generated advisory." in Path(report_path).read_text(encoding="utf-8")
+    rendered = Path(report_path).read_text(encoding="utf-8")
+    assert "Groq generated advisory." not in rendered
+    assert "Active Hazard Alerts" in rendered
+    assert "fallback" not in rendered.lower()
 
 
 def test_daily_run_and_drift_triggers_retrain(
