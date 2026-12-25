@@ -51,8 +51,6 @@ Explore live forecasts, model benchmarks, and agent telemetry at **[weather.hafi
 
 https://github.com/user-attachments/assets/3292cc50-ecd6-43a5-93e4-1436d63adfb8
 
-*[Watch Product Demo (`assets/atmos-demo.mp4`)](assets/atmos-demo.mp4)*
-
 - **Next.js 16 App Router with SSR & SEO:** Server-rendered initial hydration (`revalidate = 60`), dynamic Open Graph image, JSON-LD structured data, sitemap, robots, web manifest, and Vercel Analytics.
 - **24-Hour Forecasts & Actuals:** Interactive 12-to-12 forecast chart with observed actuals overlay, hourly forecast strip, and model family switcher (`auto`, `baseline`, `statistical`, `deep`).
 - **Worldwide Location Search:** Defaults to the Lahore ML forecast and supports live Open-Meteo geocoding and weather/AQI forecasts for any location worldwide.
