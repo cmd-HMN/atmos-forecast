@@ -4,23 +4,28 @@
 
 ### Autonomous Multi-Metric Weather & AQI Forecasting System
 
+[![Live App](https://img.shields.io/badge/live%20app-weather.hafiz--muhammad--noor.site-111111?logo=vercel&logoColor=white)](https://weather.hafiz-muhammad-noor.site)
 [![Status](https://img.shields.io/badge/status-active--development-orange)](https://github.com/cmd-HMN/atmos-forecast)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Next.js](https://img.shields.io/badge/dashboard-Next.js%2016-000000?logo=nextdotjs&logoColor=white)](dashboard/README.md)
 [![uv](https://img.shields.io/badge/managed%20by-uv-DE5FE9?logo=uv&logoColor=white)](https://github.com/astral-sh/uv)
 [![Polars](https://img.shields.io/badge/polars-2.1%2B-CD792C?logo=polars&logoColor=white)](https://pola.rs)
 [![LangGraph](https://img.shields.io/badge/agentic%20layer-LangGraph-2F4F4F)](https://github.com/langchain-ai/langgraph)
 [![Hopsworks](https://img.shields.io/badge/feature%20store-Hopsworks-00A699)](https://www.hopsworks.ai)
-[![Tests](https://img.shields.io/badge/tests-140%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/tests-151%20passed-0A9EDC?logo=pytest&logoColor=white)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 </div>
 
 ---
 
-**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry`, an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/`](reports/README.md).
+**atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan — served through a live **[Next.js Web Dashboard](https://weather.hafiz-muhammad-noor.site)**, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry` (baseline, statistical, and PyTorch deep sequence families), an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/`](reports/README.md).
+
+> **Live App:** [weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)
 
 Contents
 
+- [Live Web App](#live-web-app)
 - [More About Atmos](#more-about-atmos)
     - [Architecture](#architecture)
     - [Modules](#modules)
@@ -30,12 +35,29 @@ Contents
 - [Getting Started](#getting-started)
     - [Unified CLI](#unified-cli)
     - [Python API](#python-api)
+    - [Dashboard (Next.js)](#dashboard-nextjs)
 - [Benchmarks](#benchmarks)
 - [Testing & Linting](#testing--linting)
 - [Resources](#resources)
 - [Timeline](#timeline)
 - [Data Source and License](#data-source-and-license)
 - [Author](#author)
+
+---
+
+## Live Web App
+
+Explore live forecasts, model benchmarks, and agent telemetry at **[weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)** (`dashboard/`):
+
+https://github.com/user-attachments/assets/3292cc50-ecd6-43a5-93e4-1436d63adfb8
+
+- **Next.js 16 App Router with SSR & SEO:** Server-rendered initial hydration (`revalidate = 60`), dynamic Open Graph image, JSON-LD structured data, sitemap, robots, web manifest, and Vercel Analytics.
+- **24-Hour Forecasts & Actuals:** Interactive 12-to-12 forecast chart with observed actuals overlay, hourly forecast strip, and model family switcher (`auto`, `baseline`, `statistical`, `deep`).
+- **Worldwide Location Search:** Defaults to the Lahore ML forecast and supports live Open-Meteo geocoding and weather/AQI forecasts for any location worldwide.
+- **Metric-Aware Controls & Adaptive UI:** Per-metric unit switching (AQI `US`/`EU`, temp `°C`/`°F`, wind `km/h`/`mph`, rain `mm`/`in`), time-of-day skyline lighting, skeleton loaders, and lazy-loaded **Models & Metrics** and **Agents** tabs.
+- **Private Space Proxy:** Next.js Route Handlers proxy `/api/*` and `/assets/*` to the private HuggingFace Space server-side so `HF_TOKEN` is never exposed to the browser.
+
+See [dashboard/README.md](dashboard/README.md) for local setup and Vercel deployment details.
 
 ---
 
@@ -48,19 +70,22 @@ Contents
 - **Single public gateway (`atmos`):** Both CLI users (`uv run atmos ...`) and LangGraph tools (`from atmos import data, eda, preprocess, model`) access the system strictly through `atmos`.
 - **Leakage-free by construction:** Chronological `train` / `val` / `test` splits with 48-hour embargo gaps, train-only `StandardScaler` (`scalers.json`), train-only Yeo-Johnson lambdas (`yeojohnson_lambdas.json`), and automated leakage checks.
 - **Four synchronized dataset variants:** `tab_raw` (trees), `tab_scaled` (linear/ridge), `seq_*.npz` (72h LSTM tensors), and `series_*.parquet` (SARIMAX/Prophet with Fourier harmonics).
-- **Live HuggingFace Space & GitHub Report Sync:** `cron-job.org` pings `POST /api/trigger/hourly` and `POST /api/trigger/daily` on the HuggingFace Space (`api/`), which syncs live data + ledgers with Hopsworks and automatically commits updated [`reports/README.md`](reports/README.md) + `reports/latest_forecast.png` back to GitHub `main` (`[skip ci]`).
+- **Live HuggingFace Space, Watchdog & GitHub Report Sync:** `cron-job.org` (backed by `.github/workflows/hf_trigger.yml` and `scripts/trigger_hf_space.sh` wake-and-trigger watchdog) pings `POST /api/trigger/hourly` and `POST /api/trigger/daily` on the private HuggingFace Space (`api/`), which syncs live data, models, and ledgers with Hopsworks and automatically commits updated [`reports/README.md`](reports/README.md) + `reports/latest_forecast.png` back to GitHub `main` (`[skip ci]`).
+- **Live Next.js Dashboard (`dashboard/`):** Hosted on Vercel at [weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site), proxying `/api/*` and `/assets/*` server-side to the HuggingFace Space.
 
 ### Modules
 
-- [`atmos/`](atmos/)
-- [`common/`](common/)
-- [`data/`](data/README.md)
-- [`eda/`](eda/README.md)
-- [`preprocessing/`](preprocessing/README.md)
-- [`model/`](model/README.md)
-- [`tools/`](tools/README.md)
-- [`agents/`](agents/README.md)
-- [`api/`](api/README.md)
+- [`atmos/`](atmos/) — unified public Python API and CLI gateway
+- [`common/`](common/) — shared config loader, logging, Rich progress/ETA helpers, and exceptions
+- [`data/`](data/README.md) — Open-Meteo historical/live ingestion, schema, Hopsworks sync, and JSONL ledgers
+- [`eda/`](eda/README.md) — automated exploratory analysis, drift checks, and 19 diagnostic charts
+- [`preprocessing/`](preprocessing/README.md) — 4-stage leakage-free feature engineering and dataset exports
+- [`model/`](model/README.md) — `ModelRegistry` (`baseline`, `statistical`, `deep`), champion selector, and SHAP/LIME explainability
+- [`tools/`](tools/README.md) — isolated LangGraph agent tools backed strictly by `atmos`
+- [`agents/`](agents/README.md) — 4-node LangGraph orchestration (`forecast -> alert -> drift -> report`)
+- [`api/`](api/README.md) — FastAPI + Gradio service deployed on HuggingFace Spaces
+- [`dashboard/`](dashboard/README.md) — Next.js 16 App Router live web app deployed on Vercel
+- [`reports/`](reports/README.md) — latest auto-published daily weather report and 2×3 forecast chart
 
 ---
 
@@ -138,23 +163,33 @@ state = agents.run_agents(trigger="daily", use_llm=True)
 print(state.get("report_path"))
 ```
 
+### Dashboard (Next.js)
+
+```bash
+cd dashboard
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`. Configure `HF_SPACE_URL` and `HF_TOKEN` in `dashboard/.env.local` (or point `HF_SPACE_URL=http://127.0.0.1:7860` to a local FastAPI instance). See [dashboard/README.md](dashboard/README.md) for full details.
+
 ---
 
 ## Benchmarks
 
-Every registered model is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Active global champion (`family="auto"`): **`fourier_ridge_v2_tab_scaled`** (`statistical` family — `+16.02%` Test / `+16.15%` Val, 9/9 KPIs), matched on Test by the Deep Learning champion **`deep_ensemble_v5_seq`** (`deep` family — `+16.02%` Test / `+15.77%` Val, 9/9 KPIs, new records on `y_wind_speed`, `y_uv_index`, `y_raining`), ahead of `prophet_exog_v2_tab_scaled` (`+14.39%`) and baseline champion `linear_v4_tab_scaled` (`+14.05%`).
+Every registered model (16 models across `baseline`, `statistical`, and `deep` families) is evaluated on the chronological `test` split against a **24-hour Persistence Baseline** (`y_hat(t+24) = x(t)`). Active validation-selected global champion (`family="auto"`): **`fourier_ridge_v2_tab_scaled`** (`statistical` family — `+16.00%` Test / `+16.15%` Val, 9/9 KPIs), closely matched by the Deep Learning champion **`deep_ensemble_v6_seq`** (`deep` family — `+16.03%` Test / `+16.14%` Val, 9/9 KPIs, setting best test RMSE on `y_uv_index`, `y_wind_u`, and `y_raining`), ahead of `deep_ensemble_v5_seq` (`+15.95%`), `prophet_exog_v2_tab_scaled` (`+14.44%`), `tsmixer_res_v6_seq` (`+14.06%`), and baseline champion `linear_v4_tab_scaled` (`+13.99%`).
 
 | Target | 24h Persistence RMSE | Best Registered Model | Best Test RMSE | Reduction |
 | --- | ---: | --- | ---: | ---: |
-| `y_aqi` | 28.455 | `linear_v2_tab_scaled` (`prophet_exog_v2`: 23.026) | **22.514** | **-20.9%** |
-| `y_temp` | 1.972 | `fourier_ridge_v2_tab_scaled` | **1.796** | **-8.9%** |
-| `y_humidity` | 9.978 | `linear_v3_tab_scaled` | **8.605** | **-13.8%** |
-| `y_uv_index` | 0.515 | `prophet_exog_v2_tab_scaled` | **0.453** | **-12.0%** |
-| `y_wind_speed` | 1.079 | `linear_v4_tab_scaled` | **0.943** | **-12.6%** |
-| `y_wind_u` | 1.549 | `fourier_ols_v1_series` | **1.266** | **-18.3%** |
-| `y_wind_v` | 1.309 | `fourier_ridge_v2_tab_scaled` | **1.026** | **-21.6%** |
-| `y_raining` | 0.322 | `fourier_ridge_v2_tab_scaled` / `prophet_exog_v2` | **0.244** | **-24.3%** |
-| `y_rain_wet_mm` | 2.077 | `fourier_ols_v1_series` / `prophet_v1_series` | **1.667** | **-19.7%** |
+| `y_aqi` | 28.995 | `linear_v2_tab_scaled` (`prophet_exog_v2`: 23.449) | **23.065** | **-20.5%** |
+| `y_temp` | 1.952 | `fourier_ridge_v2_tab_scaled` | **1.782** | **-8.7%** |
+| `y_humidity` | 9.963 | `linear_v3_tab_scaled` | **8.583** | **-13.8%** |
+| `y_uv_index` | 0.509 | `deep_ensemble_v6_seq` | **0.441** | **-13.4%** |
+| `y_wind_speed` | 1.070 | `res_bigru_v1_seq` | **0.885** | **-17.3%** |
+| `y_wind_u` | 1.546 | `deep_ensemble_v6_seq` (`fourier_ols_v1`: 1.262) | **1.262** | **-18.4%** |
+| `y_wind_v` | 1.298 | `fourier_ridge_v2_tab_scaled` / `linear_v4_tab_scaled` | **1.017** | **-21.6%** |
+| `y_raining` | 0.319 | `deep_ensemble_v6_seq` | **0.237** | **-25.5%** |
+| `y_rain_wet_mm` | 2.062 | `fourier_ols_v1_series` / `prophet_v1_series` | **1.657** | **-19.6%** |
 
 Full leaderboard tables, sanity gates, and charts are in [model/README.md](model/README.md).
 
@@ -163,7 +198,7 @@ Full leaderboard tables, sanity gates, and charts are in [model/README.md](model
 ## Testing & Linting
 
 ```bash
-# Run unit test suite (140 tests, including tools/ isolation, deep sequence & FastAPI tests)
+# Run unit test suite (151 tests, including tools/ isolation, deep sequence & FastAPI tests)
 uv run pytest
 
 # Lint & format Python files
@@ -172,6 +207,9 @@ ruff format --check --exclude "*.ipynb" .
 
 # Static type checking
 uvx pyright --pythonpath .venv/bin/python atmos common data eda model preprocessing tools agents api tests
+
+# Dashboard typecheck & production build
+cd dashboard && npm run typecheck && npm run build
 ```
 
 ---

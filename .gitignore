@@ -120,5 +120,7 @@ Thumbs.db
 
 # Local agent workspace
 .opencode/
+.agents/
+videos/
 # Dashboard source helpers (match the generic Python lib/ ignore)
 !dashboard/src/lib/
