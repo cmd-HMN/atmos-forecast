@@ -13,7 +13,7 @@ export function DashboardSkeleton({
   variant = "overview",
   label = "Syncing live data",
 }: DashboardSkeletonProps) {
-  if (variant === "models") {
+  if (variant === "models" || variant === "insights") {
     return (
       <div
         className="panel-stack skeleton-panel"

@@ -13,6 +13,7 @@ function upstreamPath(pathname: string): string | null {
   if (pathname.startsWith("/api/assets/")) {
     return `/assets/${pathname.slice("/api/assets/".length)}`;
   }
+  if (pathname.startsWith("/assets/")) return pathname;
   if (pathname.startsWith("/api/")) return pathname;
   return null;
 }

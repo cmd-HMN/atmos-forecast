@@ -53,6 +53,15 @@ const ModelsPanel = dynamic(
   },
 );
 
+const InsightsPanel = dynamic(
+  () => import("./components/InsightsPanel").then((mod) => mod.InsightsPanel),
+  {
+    loading: () => (
+      <DashboardSkeleton variant="insights" label="Loading EDA & explainability…" />
+    ),
+  },
+);
+
 const DriftPanel = dynamic(
   () => import("./components/DriftPanel").then((mod) => mod.DriftPanel),
   {
@@ -65,6 +74,7 @@ const DriftPanel = dynamic(
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "overview", label: "Overview & Forecast" },
   { id: "models", label: "Models & Metrics" },
+  { id: "insights", label: "EDA & Explainability" },
   { id: "drift", label: "Agents" },
 ];
 
@@ -640,6 +650,11 @@ export default function App({
                 modelsError={errors.models}
                 health={snapshot.health}
                 healthError={errors.health}
+              />
+            ) : tab === "insights" ? (
+              <InsightsPanel
+                insights={snapshot.insights}
+                insightsError={errors.insights}
               />
             ) : (
               <DriftPanel
