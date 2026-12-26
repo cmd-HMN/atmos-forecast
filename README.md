@@ -6,7 +6,7 @@
 
 [![Live App](https://img.shields.io/badge/live%20app-weather.hafiz--muhammad--noor.site-111111?logo=vercel&logoColor=white)](https://weather.hafiz-muhammad-noor.site)
 [![Technical Report](https://img.shields.io/badge/technical%20report-PDF-B31B1B?logo=readthedocs&logoColor=white)](reports/report.pdf)
-[![Status](https://img.shields.io/badge/status-active--development-orange)](https://github.com/cmd-HMN/atmos-forecast)
+[![Status](https://img.shields.io/badge/status-live%20v1.0.0-brightgreen)](https://github.com/cmd-HMN/atmos-forecast/releases/tag/v1.0.0)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Next.js](https://img.shields.io/badge/dashboard-Next.js%2016-000000?logo=nextdotjs&logoColor=white)](dashboard/README.md)
 [![uv](https://img.shields.io/badge/managed%20by-uv-DE5FE9?logo=uv&logoColor=white)](https://github.com/astral-sh/uv)
