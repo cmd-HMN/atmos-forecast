@@ -1,6 +1,6 @@
 export type EngineStatus = "waking" | "live" | "stale" | "empty" | "offline";
 
-export type TabId = "overview" | "models" | "drift";
+export type TabId = "overview" | "models" | "insights" | "drift";
 
 export type RequestedFamily =
   | "auto"
