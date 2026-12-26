@@ -52,12 +52,12 @@ Contents
 
 Explore live forecasts, model benchmarks, and agent telemetry at **[weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)** (`dashboard/`):
 
-https://github.com/user-attachments/assets/3292cc50-ecd6-43a5-93e4-1436d63adfb8
+https://github.com/user-attachments/assets/eb9a61d4-8e9c-424c-888f-0b46514d165d
 
 - **Next.js 16 App Router with SSR & SEO:** Server-rendered initial hydration (`revalidate = 60`), dynamic Open Graph image, JSON-LD structured data, sitemap, robots, web manifest, and Vercel Analytics.
 - **24-Hour Forecasts & Actuals:** Interactive 12-to-12 forecast chart with observed actuals overlay, hourly forecast strip, and model family switcher (`auto`, `baseline`, `statistical`, `deep`, `gbdt`, `hybrid`).
 - **Worldwide Location Search:** Defaults to the Lahore ML forecast and supports live Open-Meteo geocoding and weather/AQI forecasts for any location worldwide.
-- **Metric-Aware Controls & Adaptive UI:** Per-metric unit switching (AQI `US`/`EU`, temp `°C`/`°F`, wind `km/h`/`mph`, rain `mm`/`in`), time-of-day skyline lighting, skeleton loaders, and lazy-loaded **Models & Metrics** and **Agents** tabs.
+- **Metric-Aware Controls & Adaptive UI:** Per-metric unit switching (AQI `US`/`EU`, temp `°C`/`°F`, wind `km/h`/`mph`, rain `mm`/`in`), time-of-day skyline lighting, skeleton loaders, and lazy-loaded **Models & Metrics**, **EDA & Explainability** (SHAP/LIME + 19 EDA charts), and **Agents** tabs.
 - **Private Space Proxy:** Next.js Route Handlers proxy `/api/*` and `/assets/*` to the private HuggingFace Space server-side so `HF_TOKEN` is never exposed to the browser.
 
 See [dashboard/README.md](dashboard/README.md) for local setup and Vercel deployment details.
