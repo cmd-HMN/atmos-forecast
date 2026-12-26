@@ -5,6 +5,7 @@
 ### Autonomous Multi-Metric Weather & AQI Forecasting System
 
 [![Live App](https://img.shields.io/badge/live%20app-weather.hafiz--muhammad--noor.site-111111?logo=vercel&logoColor=white)](https://weather.hafiz-muhammad-noor.site)
+[![Technical Report](https://img.shields.io/badge/technical%20report-PDF-B31B1B?logo=readthedocs&logoColor=white)](reports/report.pdf)
 [![Status](https://img.shields.io/badge/status-active--development-orange)](https://github.com/cmd-HMN/atmos-forecast)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Next.js](https://img.shields.io/badge/dashboard-Next.js%2016-000000?logo=nextdotjs&logoColor=white)](dashboard/README.md)
@@ -22,6 +23,8 @@
 **atmos** (AgentWeather) is an end-to-end machine learning and agentic forecasting system that predicts six weather and air-quality metrics **24 hours ahead** (`AQI`, `temp`, `humidity`, `uv_index`, `wind_speed`, and 2-stage `rain_mm`) for Lahore, Pakistan — served through a live **[Next.js Web Dashboard](https://weather.hafiz-muhammad-noor.site)**, backed by Open-Meteo, Hopsworks Feature Store, a pluggable `ModelRegistry` (`baseline`, `statistical`, `deep`, `gbdt`, and `hybrid` families), an isolated `tools/` layer, and a 4-node LangGraph `agents/` pipeline that publishes live briefings to [`reports/`](reports/README.md).
 
 > **Live App:** [weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)
+>
+> **Technical Report:** [reports/report.pdf](reports/report.pdf) — full system architecture, leakage-free feature pipeline, 22-model 5-family benchmark study, SLSQP hybrid blending, and agentic drift-retraining documentation.
 
 Contents
 
@@ -85,7 +88,7 @@ See [dashboard/README.md](dashboard/README.md) for local setup and Vercel deploy
 - [`agents/`](agents/README.md) — 4-node LangGraph orchestration (`forecast -> alert -> drift -> report`)
 - [`api/`](api/README.md) — FastAPI + Gradio service deployed on HuggingFace Spaces
 - [`dashboard/`](dashboard/README.md) — Next.js 16 App Router live web app deployed on Vercel
-- [`reports/`](reports/README.md) — latest auto-published daily weather report and 2×3 forecast chart
+- [`reports/`](reports/README.md) — latest auto-published daily weather report, 2×3 forecast chart, and full [technical report PDF](reports/report.pdf)
 
 ---
 
@@ -232,6 +235,8 @@ cd dashboard && npm run typecheck && npm run build
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/808ed6f3dbce1d8df85f139fb4087eb6d9b120b7) - **Feat:** cache per-family forecasts in dataset/predictions and sync to Hopsworks
+- [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/63a92ea11898407ace56d8cd2575bc6809c6bf54) - **Feat:** add hybrid/GBDT UI support and adaptive drift severity routing
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/3a98af01bdbf775a9aa068c939febcec30ca6f6a) - **Feat:** wire GBDT and adaptive hybrid drift retraining into API and drift tools
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/ea6fcf16a4aebb25a5e21ba07a3dc9ce8ef587dd) - **Feat:** add GBDT and cross-family SLSQP hybrid forecasting families
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/b86123e0794ac47999564d1574dddbefe6fda627) - **Feat:** migrate to Next.js App Router with SSR, SEO, skeleton loader, and Vercel Analytics
@@ -270,6 +275,41 @@ cd dashboard && npm run typecheck && npm run build
 <!-- TIMELINE:END -->
 
 </details>
+
+---
+
+## References & Research Literature
+
+### Data Sources & Physical Reanalysis
+- **Open-Meteo APIs:** [Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api) · [Air Quality API](https://open-meteo.com/en/docs/air-quality-api) · [Terms / CC BY 4.0](https://open-meteo.com/en/terms) · Zippenfenig (2023), [Zenodo Software Citation](https://doi.org/10.5281/zenodo.7970649)
+- **ERA5 Global Reanalysis:** Hersbach et al. (2020), *The ERA5 Global Reanalysis*, QJRMS — [DOI](https://doi.org/10.1002/qj.3803)
+- **CAMS Atmospheric Composition:** Inness et al. (2019), *The CAMS Reanalysis of Atmospheric Composition*, ACP — [Open Access Page](https://acp.copernicus.org/articles/19/3515/2019/) · [PDF](https://acp.copernicus.org/articles/19/3515/2019/acp-19-3515-2019.pdf)
+- **US EPA AQI Scale:** [AirNow AQI Basics](https://www.airnow.gov/aqi/aqi-basics/)
+
+### Forecasting Fundamentals & Statistical Models
+- **FPP3 (3rd ed.):** Hyndman & Athanasopoulos — [Simple Forecasting Benchmarks](https://otexts.com/fpp3/toolbox.html#sec-simple-methods) · [Time Series Cross-Validation](https://otexts.com/fpp3/toolbox.html#sec-tscv)
+- **Prophet:** Taylor & Letham (2017/2018), *Forecasting at Scale* — [PeerJ Preprints](https://peerj.com/preprints/3190.html) · [The American Statistician DOI](https://doi.org/10.1080/00031305.2017.1380080)
+- **NeuralProphet:** Triebe et al. (2021), *NeuralProphet: Explainable Forecasting at Scale* — [arXiv:2111.15397](https://arxiv.org/abs/2111.15397)
+
+### GBDT & Tabular Forecasting
+- **LightGBM:** Ke et al. (2017), *LightGBM: A Highly Efficient Gradient Boosting Decision Tree*, NeurIPS — [Paper](https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html)
+- **XGBoost:** Chen & Guestrin (2016), *XGBoost: A Scalable Tree Boosting System* — [arXiv:1603.02754](https://arxiv.org/abs/1603.02754)
+- **GBRT vs. Deep Learning:** Elsayed et al. (2021), *Do We Really Need Deep Learning Models for Time Series Forecasting?* — [arXiv:2101.02118](https://arxiv.org/abs/2101.02118) · [PDF](https://arxiv.org/pdf/2101.02118.pdf)
+
+### Deep Sequence Architectures
+- **LSTM:** Hochreiter & Schmidhuber (1997), *Long Short-Term Memory*, Neural Computation — [DOI](https://doi.org/10.1162/neco.1997.9.8.1735)
+- **GRU:** Cho et al. (2014), *Learning Phrase Representations using RNN Encoder-Decoder* — [arXiv:1406.1078](https://arxiv.org/abs/1406.1078)
+- **N-BEATS:** Oreshkin et al. (2020), *N-BEATS: Neural Basis Expansion Analysis for Interpretable Time Series Forecasting* — [arXiv:1905.10437](https://arxiv.org/abs/1905.10437)
+- **TFT:** Lim et al. (2021), *Temporal Fusion Transformers for Interpretable Multi-Horizon Time Series Forecasting* — [arXiv:1912.09363](https://arxiv.org/abs/1912.09363)
+- **DLinear:** Zeng et al. (2023), *Are Transformers Effective for Time Series Forecasting?* — [arXiv:2205.13504](https://arxiv.org/abs/2205.13504)
+- **PatchTST:** Nie et al. (2023), *A Time Series is Worth 64 Words: Long-Term Forecasting with Transformers* — [arXiv:2211.14730](https://arxiv.org/abs/2211.14730)
+- **iTransformer:** Liu et al. (2024), *iTransformer: Inverted Transformers Are Effective for Time Series Forecasting* — [arXiv:2310.06625](https://arxiv.org/abs/2310.06625)
+
+### Air-Quality Domain Studies & Benchmark Datasets
+- **Lahore / Open-Meteo AQI Benchmark:** Gondal, Qudous, & Farhan (2025), *Beyond the Hype: Comparing Lightweight and Deep Learning Models for Air Quality Forecasting* — [arXiv:2512.09076](https://arxiv.org/abs/2512.09076) · [PDF](https://arxiv.org/pdf/2512.09076.pdf)
+- **Lahore AQI with Prophet:** Waqas et al. (2024), *Time Series Forecasting of Air Quality Index in Lahore with Facebook Prophet*, IJSRST — [Article](https://ijsrst.com/home/article/view/IJSRST2411598)
+- **CNN-LSTM PM2.5 Forecasting:** *Air Quality PM2.5 Index Prediction Model Based on CNN-LSTM* (2025) — [arXiv:2508.11215](https://arxiv.org/abs/2508.11215) · [PDF](https://arxiv.org/pdf/2508.11215.pdf)
+- **Related Public Benchmarks:** [UCI Beijing PM2.5 Data](https://archive.ics.uci.edu/dataset/381/beijing+pm2+5+data) · [Kaggle Air Pollution LSTM](https://www.kaggle.com/datasets/rupakroy/lstm-datasets-multivariate-univariate) · [Kaggle Air Quality in India (2015–2020)](https://www.kaggle.com/datasets/rohanrao/air-quality-data-in-india) · [Kaggle Jena Climate](https://www.kaggle.com/datasets/mnassrib/jena-climate)
 
 ---
 
