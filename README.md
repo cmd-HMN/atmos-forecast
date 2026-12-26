@@ -235,6 +235,7 @@ cd dashboard && npm run typecheck && npm run build
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-26](https://github.com/cmd-HMN/atmos-forecast/commit/281c8a8800418fae766d803928e854e222be41d3) - **Feat:** add EDA/XAI tab and live agent telemetry
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/808ed6f3dbce1d8df85f139fb4087eb6d9b120b7) - **Feat:** cache per-family forecasts in dataset/predictions and sync to Hopsworks
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/63a92ea11898407ace56d8cd2575bc6809c6bf54) - **Feat:** add hybrid/GBDT UI support and adaptive drift severity routing
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/3a98af01bdbf775a9aa068c939febcec30ca6f6a) - **Feat:** wire GBDT and adaptive hybrid drift retraining into API and drift tools
