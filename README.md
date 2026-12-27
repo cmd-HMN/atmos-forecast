@@ -6,7 +6,7 @@
 
 [![Live App](https://img.shields.io/badge/live%20app-weather.hafiz--muhammad--noor.site-111111?logo=vercel&logoColor=white)](https://weather.hafiz-muhammad-noor.site)
 [![Technical Report](https://img.shields.io/badge/technical%20report-PDF-B31B1B?logo=readthedocs&logoColor=white)](reports/report.pdf)
-[![Status](https://img.shields.io/badge/status-active--development-orange)](https://github.com/cmd-HMN/atmos-forecast)
+[![Status](https://img.shields.io/badge/status-live%20v1.0.0-brightgreen)](https://github.com/cmd-HMN/atmos-forecast/releases/tag/v1.0.0)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Next.js](https://img.shields.io/badge/dashboard-Next.js%2016-000000?logo=nextdotjs&logoColor=white)](dashboard/README.md)
 [![uv](https://img.shields.io/badge/managed%20by-uv-DE5FE9?logo=uv&logoColor=white)](https://github.com/astral-sh/uv)
@@ -52,12 +52,12 @@ Contents
 
 Explore live forecasts, model benchmarks, and agent telemetry at **[weather.hafiz-muhammad-noor.site](https://weather.hafiz-muhammad-noor.site)** (`dashboard/`):
 
-https://github.com/user-attachments/assets/3292cc50-ecd6-43a5-93e4-1436d63adfb8
+https://github.com/user-attachments/assets/eb9a61d4-8e9c-424c-888f-0b46514d165d
 
 - **Next.js 16 App Router with SSR & SEO:** Server-rendered initial hydration (`revalidate = 60`), dynamic Open Graph image, JSON-LD structured data, sitemap, robots, web manifest, and Vercel Analytics.
 - **24-Hour Forecasts & Actuals:** Interactive 12-to-12 forecast chart with observed actuals overlay, hourly forecast strip, and model family switcher (`auto`, `baseline`, `statistical`, `deep`, `gbdt`, `hybrid`).
 - **Worldwide Location Search:** Defaults to the Lahore ML forecast and supports live Open-Meteo geocoding and weather/AQI forecasts for any location worldwide.
-- **Metric-Aware Controls & Adaptive UI:** Per-metric unit switching (AQI `US`/`EU`, temp `°C`/`°F`, wind `km/h`/`mph`, rain `mm`/`in`), time-of-day skyline lighting, skeleton loaders, and lazy-loaded **Models & Metrics** and **Agents** tabs.
+- **Metric-Aware Controls & Adaptive UI:** Per-metric unit switching (AQI `US`/`EU`, temp `°C`/`°F`, wind `km/h`/`mph`, rain `mm`/`in`), time-of-day skyline lighting, skeleton loaders, and lazy-loaded **Models & Metrics**, **EDA & Explainability** (SHAP/LIME + 19 EDA charts), and **Agents** tabs.
 - **Private Space Proxy:** Next.js Route Handlers proxy `/api/*` and `/assets/*` to the private HuggingFace Space server-side so `HF_TOKEN` is never exposed to the browser.
 
 See [dashboard/README.md](dashboard/README.md) for local setup and Vercel deployment details.
@@ -235,6 +235,7 @@ cd dashboard && npm run typecheck && npm run build
 <summary><b>Project Timeline</b></summary>
 
 <!-- TIMELINE:START -->
+- [2026-12-26](https://github.com/cmd-HMN/atmos-forecast/commit/281c8a8800418fae766d803928e854e222be41d3) - **Feat:** add EDA/XAI tab and live agent telemetry
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/808ed6f3dbce1d8df85f139fb4087eb6d9b120b7) - **Feat:** cache per-family forecasts in dataset/predictions and sync to Hopsworks
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/63a92ea11898407ace56d8cd2575bc6809c6bf54) - **Feat:** add hybrid/GBDT UI support and adaptive drift severity routing
 - [2026-12-25](https://github.com/cmd-HMN/atmos-forecast/commit/3a98af01bdbf775a9aa068c939febcec30ca6f6a) - **Feat:** wire GBDT and adaptive hybrid drift retraining into API and drift tools
