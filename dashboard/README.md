@@ -39,9 +39,10 @@ Contents
 ## Features
 
 - **SSR & SEO (`src/app/`):** Incremental Static Regeneration (`revalidate = 60`) preloads dashboard data server-side (`src/lib/server-api.ts`), paired with JSON-LD structured data, dynamic Open Graph image (`opengraph-image.tsx`), `sitemap.ts`, `robots.ts`, `manifest.ts`, and Vercel Analytics (`@vercel/analytics/next`).
-- **Three Lazy-Loaded Views:**
-  - **Overview & Forecast:** 12-to-12 forecast chart with observed actuals overlay, hourly forecast strip, 6 metric cards (`AQI`, `Temperature`, `Humidity`, `UV Index`, `Wind`, `Rain`), and live model family switcher (`auto`, `baseline`, `statistical`, `deep`).
+- **Four Lazy-Loaded Views:**
+  - **Overview & Forecast:** 12-to-12 forecast chart with observed actuals overlay, hourly forecast strip, 6 metric cards (`AQI`, `Temperature`, `Humidity`, `UV Index`, `Wind`, `Rain`), and live model family switcher (`auto`, `baseline`, `statistical`, `deep`, `gbdt`, `hybrid`).
   - **Models & Metrics:** Active champion summary, family leaderboards (`val` and `test` RMSE gains), KPI counts, and per-target RMSE comparisons.
+  - **EDA & Explainability:** SHAP/LIME feature attributions and 19 diagnostic EDA/model charts proxied from `/api/insights` and `/assets/*`.
   - **Agents:** Deterministic hazard alerts, latest LangGraph weather briefing (with GitHub report fallback), drift events, and agent audit timeline.
 - **Worldwide Location Picker (`LocationPicker.tsx`):** Defaults to Lahore's ML-powered 24-hour forecast and supports live Open-Meteo geocoding and weather/AQI forecasts for any location worldwide.
 - **Metric-Aware Units & Adaptive Visuals:** Per-metric unit selectors (AQI `US`/`EU`, Temperature `°C`/`°F`, Wind `km/h`/`mph`, Rain `mm`/`in`), time-of-day skyline lighting (`Skyline.tsx`), and per-tab skeleton loaders (`DashboardSkeleton.tsx`).
@@ -114,7 +115,7 @@ The production build writes Next.js output to `dashboard/.next`.
 ## Project Structure
 
 - `src/app/` — Next.js App Router pages, layout, SEO routes (`robots.ts`, `sitemap.ts`, `manifest.ts`, `opengraph-image.tsx`), and proxy Route Handler (`api/[...path]/route.ts`).
-- `src/components/` — UI panels (`OverviewPanel`, `ModelsPanel`, `DriftPanel`), `Sidebar`, `ForecastChart`, `HourlyForecastStrip`, `LocationPicker`, `MetricCard`, `AlertWarning`, `Skyline`, and `DashboardSkeleton`.
+- `src/components/` — UI panels (`OverviewPanel`, `ModelsPanel`, `InsightsPanel`, `DriftPanel`), `Sidebar`, `ForecastChart`, `HourlyForecastStrip`, `LocationPicker`, `MetricCard`, `AlertWarning`, `Skyline`, and `DashboardSkeleton`.
 - `src/lib/` — server-side API fetcher (`server-api.ts`), Open-Meteo location search/live weather (`location.ts`), metric/unit conversions (`metrics.ts`), and timestamp/number formatters (`format.ts`).
 - `src/api.ts` & `src/types.ts` — client fetch helpers and shared TypeScript payload contracts.
 
