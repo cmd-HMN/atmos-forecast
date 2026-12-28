@@ -99,9 +99,10 @@ See [dashboard/README.md](dashboard/README.md) for local setup and Vercel deploy
 Prerequisites: Python `3.12+`, git, and [uv](https://github.com/astral-sh/uv) (recommended).
 
 ```bash
-git clone git@github.com:cmd-HMN/atmos-forecast.git
+git clone https://github.com/cmd-HMN/atmos-forecast.git
 cd atmos-forecast
-uv sync
+uv sync                 # baseline, statistical, gbdt, API, and agents
+uv sync --extra deep    # optional: adds PyTorch for deep + hybrid_k4_v1_hybrid
 ```
 
 ### Configuration
@@ -114,7 +115,7 @@ cp sample.config.yaml config.yaml
 
 ```env
 OMT=your_open_meteo_api_key_optional
-HOPS=your_hopsworks_api_key
+HOPS=your_hopsworks_api_key_optional
 GROQ_API_KEY=your_groq_api_key_optional
 GROQ_MODEL=openai/gpt-oss-20b
 ```
@@ -126,9 +127,12 @@ GROQ_MODEL=openai/gpt-oss-20b
 ### Unified CLI
 
 ```bash
-# Sync raw & live datasets from Hopsworks or fetch live hour from Open-Meteo
-uv run atmos data pull
+# First-time local setup (no Hopsworks required): fetch 4-year archive + live hours from Open-Meteo
+uv run atmos data history
 uv run atmos data live
+
+# Or sync existing raw & live datasets from Hopsworks (requires HOPS in .env)
+uv run atmos data pull
 
 # Run exploratory data analysis (19 charts + eda/README.md)
 uv run atmos eda
@@ -141,9 +145,9 @@ uv run atmos model
 uv run atmos model --eval-only --norich
 
 # Run 4-node LangGraph agents (Forecast -> Alert -> Drift -> Weather Report)
+uv run atmos agents --trigger daily --no-llm
 uv run atmos agents --trigger hourly --pull-ledger --push
 uv run atmos agents --trigger daily --pull-ledger --push --retrain-on-drift
-uv run atmos agents --trigger daily --noreport --no-llm
 ```
 
 Every subcommand supports `--help` and `--norich` (plain stdout without Rich progress bars). Full logs with tracebacks are written to `log/`.
@@ -168,13 +172,21 @@ print(state.get("report_path"))
 
 ### Dashboard (Next.js)
 
+Start the local FastAPI backend from the repository root:
+
+```bash
+ATMOS_SKIP_BOOTSTRAP=true uv run uvicorn api.app:app --host 127.0.0.1 --port 7860
+```
+
+Then configure `dashboard/.env.local` (`HF_SPACE_URL=http://127.0.0.1:7860`, `HF_TOKEN=`) and start the dashboard:
+
 ```bash
 cd dashboard
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. Configure `HF_SPACE_URL` and `HF_TOKEN` in `dashboard/.env.local` (or point `HF_SPACE_URL=http://127.0.0.1:7860` to a local FastAPI instance). See [dashboard/README.md](dashboard/README.md) for full details.
+Open `http://localhost:3000`. To proxy a private HuggingFace Space instead, set `HF_SPACE_URL` and `HF_TOKEN` in `dashboard/.env.local`. See [dashboard/README.md](dashboard/README.md) for full details.
 
 ---
 
