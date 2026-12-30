@@ -16,7 +16,7 @@ Leakage-free feature engineering, archive-to-live parity alignment, and multi-mo
 
 ---
 
-The `preprocessing` package converts raw Open-Meteo archive and live hourly CSVs into verified, leakage-free datasets tailored for four model families: tree ensembles (`tab_raw`), regularized linear models (`tab_scaled`), 72-hour LSTM sequences (`seq_*.npz`), and statistical time-series models (`series_*.parquet`). Every table, plot, and metric below regenerates dynamically from the live dataset snapshot.
+The `preprocessing` package converts raw Open-Meteo archive and live hourly CSVs into verified, leakage-free datasets across four synchronized variants serving all five model families (`baseline`, `statistical`, `deep`, `gbdt`, and `hybrid`): unscaled tabular (`tab_raw`), train-standardized tabular (`tab_scaled`), 72-hour deep sequence tensors (`seq_*.npz`), and compact time-series (`series_*.parquet`). Every table, plot, and metric below regenerates dynamically from the live dataset snapshot.
 
 Contents
 
