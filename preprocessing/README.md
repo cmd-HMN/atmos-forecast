@@ -16,7 +16,7 @@ Leakage-free feature engineering, archive-to-live parity alignment, and multi-mo
 
 ---
 
-The `preprocessing` package converts raw Open-Meteo archive and live hourly CSVs into verified, leakage-free datasets tailored for four model families: tree ensembles (`tab_raw`), regularized linear models (`tab_scaled`), 72-hour LSTM sequences (`seq_*.npz`), and statistical time-series models (`series_*.parquet`). Every table, plot, and metric below regenerates dynamically from the live dataset snapshot.
+The `preprocessing` package converts raw Open-Meteo archive and live hourly CSVs into verified, leakage-free datasets across four synchronized variants serving all five model families (`baseline`, `statistical`, `deep`, `gbdt`, and `hybrid`): unscaled tabular (`tab_raw`), train-standardized tabular (`tab_scaled`), 72-hour deep sequence tensors (`seq_*.npz`), and compact time-series (`series_*.parquet`). Every table, plot, and metric below regenerates dynamically from the live dataset snapshot.
 
 Contents
 
@@ -43,7 +43,7 @@ Contents
 | **Causal 3-hour forward fill** (drop longer gaps) | Linear / spline interpolation | Interpolation uses future observations and leaks across gaps; short causal ffill (`limit=3h`) preserves causality. |
 | **Drop weekday & 168h lags** (~145 compact features) | Full 168h lag grid + weekday dummies | MSTL showed weekly seasonality is <5% everywhere; compact diurnal lags (`1..48h`) + `hour x month` interactions reduce overfitting. |
 | **48-hour embargo chronological splits** | Random split or contiguous split | Random splits leak temporal autocorrelation; 48h embargo gaps ensure 48h lags and 24h targets never cross split boundaries while every split retains a full Nov–Jan smog season. |
-| **Past-only `wind_speed` anomaly + recency weights** | Global detrending or dropping wind | Addresses the multi-year downward wind shift (`-29.7%`) strictly causally without touching future rows. |
+| **Past-only `wind_speed` anomaly + recency weights** | Global detrending or dropping wind | Addresses the multi-year downward wind shift (`-30.1%`) strictly causally without touching future rows. |
 | **Four synchronized dataset variants** | Single flat CSV | Trees need unscaled raw values (`tab_raw`), linear models need train-standardized features (`tab_scaled`), LSTMs need gap-free 72h tensors (`seq_*.npz`), and SARIMAX/Prophet need Fourier calendar series (`series_*.parquet`). |
 
 ### Notebooks & Module Architecture
@@ -74,7 +74,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ## Configuration (`config.yaml`) & Generated Artifacts
 
-*Generated dynamically on **2026-12-06 03:30 UTC** from the live dataset snapshot.*
+*Generated dynamically on **2026-12-30 05:49 UTC** from the live dataset snapshot.*
 
 ### Active `config.yaml` Settings Applied
 
@@ -96,15 +96,19 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | File Path | Size (MB) |
 | --- | ---: |
 | `dataset/processed/baseline_metrics.json` | 0.0 |
-| `dataset/processed/clean_hourly.parquet` | 1.26 |
-| `dataset/processed/features_base.parquet` | 2.8 |
+| `dataset/processed/clean_hourly.parquet` | 1.28 |
+| `dataset/processed/features_base.parquet` | 2.84 |
+| `dataset/processed/inference_raw.parquet` | 0.07 |
+| `dataset/processed/inference_scaled.parquet` | 0.07 |
+| `dataset/processed/inference_seq.npz` | 1.03 |
+| `dataset/processed/inference_series.parquet` | 0.01 |
 | `dataset/processed/manifest.json` | 0.0 |
 | `dataset/processed/parity_report.json` | 0.0 |
 | `dataset/processed/scalers.json` | 0.01 |
-| `dataset/processed/splits/test/seq_test.npz` | 463.03 |
-| `dataset/processed/splits/test/series_test.parquet` | 0.52 |
-| `dataset/processed/splits/test/tab_raw_test.parquet` | 3.65 |
-| `dataset/processed/splits/test/tab_scaled_test.parquet` | 4.09 |
+| `dataset/processed/splits/test/seq_test.npz` | 483.12 |
+| `dataset/processed/splits/test/series_test.parquet` | 0.54 |
+| `dataset/processed/splits/test/tab_raw_test.parquet` | 3.8 |
+| `dataset/processed/splits/test/tab_scaled_test.parquet` | 4.24 |
 | `dataset/processed/splits/train/seq_train.npz` | 738.73 |
 | `dataset/processed/splits/train/series_train.parquet` | 0.75 |
 | `dataset/processed/splits/train/tab_raw_train.parquet` | 5.61 |
@@ -114,7 +118,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | `dataset/processed/splits/val/tab_raw_val.parquet` | 2.99 |
 | `dataset/processed/splits/val/tab_scaled_val.parquet` | 3.41 |
 | `dataset/processed/splits.json` | 0.0 |
-| `dataset/processed/tabular_full.parquet` | 11.58 |
+| `dataset/processed/tabular_full.parquet` | 11.72 |
 | `dataset/processed/yeojohnson_lambdas.json` | 0.0 |
 
 ---
@@ -123,10 +127,10 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 | Metric | Result |
 | --- | --- |
-| Clean Hourly Shape | `37377` rows × `22` cols |
-| Raw / Live Snapped Sub-Hourly Rows | `19` / `3` |
-| Overlap Hours / Flagged Columns | `24` / `[]` |
-| Physical Bound Fixes / Gap-Filled / Long-Gap Dropped | `151` / `0` / `0` |
+| Clean Hourly Shape | `37851` rows × `22` cols |
+| Raw / Live Snapped Sub-Hourly Rows | `27` / `18` |
+| Overlap Hours / Flagged Columns | `434` / `['wind_deg']` |
+| Physical Bound Fixes / Gap-Filled / Long-Gap Dropped | `158` / `0` / `0` |
 
 ### Physical Bound Fixes Applied
 
@@ -134,7 +138,7 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | --- | ---: |
 | `aqi_clipped` | 9 |
 | `o3_clipped_min` | 4 |
-| `uv_zeroed_at_night` | 44 |
+| `uv_zeroed_at_night` | 51 |
 | `wind_gust_raised_to_speed` | 94 |
 
 ### Dropped Columns & Reasons
@@ -166,11 +170,11 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ![Clean Hourly Overview](../assets/preprocess/p1_overview.png)
 
-*Explanation (live snapshot):* Full-timeline overview across `37377` strictly hourly UTC rows (`aqi`, `temp`, `humidity`, `wind_speed`) showing the archive (navy), live tail (orange), `22` snapped sub-hourly row(s) (magenta), and `0` gap-filled hour(s).
+*Explanation (live snapshot):* Full-timeline overview across `37851` strictly hourly UTC rows (`aqi`, `temp`, `humidity`, `wind_speed`) showing the archive (navy), live tail (orange), `45` snapped sub-hourly row(s) (magenta), and `0` gap-filled hour(s).
 
 ![Archive vs Live Comparison](../assets/preprocess/p1_archive_vs_live.png)
 
-*Explanation (live snapshot):* Compares shared weather and air-quality series between archive and live (`overlap_hours=24`, `flagged=[]`) to confirm seamless unit, scale, and diurnal continuity into the live horizon.
+*Explanation (live snapshot):* Compares shared weather and air-quality series between archive and live (`overlap_hours=434`, `flagged=['wind_deg']`) to confirm seamless unit, scale, and diurnal continuity into the live horizon.
 
 ---
 
@@ -196,15 +200,15 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 | Feature | Train-Fit `λ` | Raw Skew | `log1p` Skew | Yeo-Johnson Skew |
 | --- | ---: | ---: | ---: | ---: |
-| `dust` | -0.1289 | 5.701 | 0.324 | -0.058 |
-| `co` | -0.1709 | 3.154 | 0.422 | 0.088 |
-| `pm10` | 0.1916 | 2.234 | -0.327 | 0.224 |
-| `so2` | -0.1013 | 2.003 | 0.297 | 0.088 |
-| `pm25` | 0.0992 | 1.725 | -0.127 | 0.133 |
-| `no2` | 0.1514 | 1.459 | -0.417 | -0.124 |
-| `aod` | -1.0529 | 1.344 | — | 0.143 |
-| `wind_speed` | 0.0567 | 1.18 | -0.103 | -0.04 |
-| `wind_gust` | -0.0446 | 1.192 | -0.156 | -0.215 |
+| `dust` | -0.1289 | 5.733 | 0.326 | -0.056 |
+| `co` | -0.1709 | 3.139 | 0.413 | 0.079 |
+| `pm10` | 0.1916 | 2.23 | -0.324 | 0.226 |
+| `so2` | -0.1013 | 2.026 | 0.297 | 0.088 |
+| `pm25` | 0.0992 | 1.74 | -0.126 | 0.134 |
+| `no2` | 0.1514 | 1.456 | -0.423 | -0.13 |
+| `aod` | -1.0529 | 1.337 | — | 0.147 |
+| `wind_speed` | 0.0567 | 1.186 | -0.098 | -0.035 |
+| `wind_gust` | -0.0446 | 1.197 | -0.154 | -0.214 |
 
 ![Log1p Histograms](../assets/preprocess/p2_log1p_histograms.png)
 
@@ -239,8 +243,8 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 | Check | Result |
 | --- | --- |
-| Latest Issue Time `t` (UTC) | `2026-12-06 03:00:00+00:00` |
-| Forecast Target `t+24` (UTC) | `2026-12-07 03:00:00+00:00` |
+| Latest Issue Time `t` (UTC) | `2026-12-25 21:00:00+00:00` |
+| Forecast Target `t+24` (UTC) | `2026-12-26 21:00:00+00:00` |
 | Latest Hour Zero Nulls | `PASS` |
 | Schema Matches `tab_raw` | `PASS` |
 | Continuous >=72h Context | `PASS` |
@@ -248,11 +252,11 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 
 ![AQI Issue-Time vs 24h Target](../assets/preprocess/p3_aqi_vs_target.png)
 
-*Explanation (live snapshot):* Issue-time `aqi` plotted against `y_aqi` at `t+24` with the `y = x` persistence diagonal; test persistence RMSE is `28.4554` (`R²=0.6458`), highlighting smog build-ups and washouts where models must beat persistence.
+*Explanation (live snapshot):* Issue-time `aqi` plotted against `y_aqi` at `t+24` with the `y = x` persistence diagonal; test persistence RMSE is `29.6353` (`R²=0.6251`), highlighting smog build-ups and washouts where models must beat persistence.
 
 ![Temperature Issue-Time vs 24h Target](../assets/preprocess/p3_temp_vs_target.png)
 
-*Explanation (live snapshot):* Issue-time `temp` aligns tightly along `y = x` with `y_temp` at `t+24` (test persistence RMSE `1.9722 °C`, `R²=0.938`), confirming why delta target `yd_temp` isolates synoptic weather shifts cleanly.
+*Explanation (live snapshot):* Issue-time `temp` aligns tightly along `y = x` with `y_temp` at `t+24` (test persistence RMSE `1.9515 °C`, `R²=0.9413`), confirming why delta target `yd_temp` isolates synoptic weather shifts cleanly.
 
 ![Nulls per Row — Warm-Up & Horizon Tail](../assets/preprocess/p3_row_nulls.png)
 
@@ -266,13 +270,13 @@ Logs (including full tracebacks on error) are saved to `log/preprocess.log`.
 | --- | ---: | ---: | ---: | ---: | --- | --- |
 | `train` | 17501 | 4416 | 170 / 170 | 35 | `[17430, 72, 154]` | `2022-09-02 19:00:00+00:00` -> `2024-08-31 23:00:00+00:00` |
 | `val` | 8712 | 2208 | 170 / 170 | 35 | `[8641, 72, 154]` | `2024-09-03 00:00:00+00:00` -> `2025-08-31 23:00:00+00:00` |
-| `test` | 10996 | 3028 | 170 / 170 | 35 | `[10925, 72, 154]` | `2025-09-03 00:00:00+00:00` -> `2026-12-05 03:00:00+00:00` |
+| `test` | 11470 | 3502 | 170 / 170 | 35 | `[11399, 72, 154]` | `2025-09-03 00:00:00+00:00` -> `2026-12-24 21:00:00+00:00` |
 
 Embargo gaps verified: `train -> val = 48h`, `val -> test = 48h`. All 6 hard verification checks (hourly continuity, zero export nulls, identical `tab_raw`/`tab_scaled` columns, train scaler `mean=0/std=1`, exact inverse transforms, and live-vs-history feature parity) passed.
 
 ![Chronological Splits](../assets/preprocess/p4_splits.png)
 
-*Explanation (live snapshot):* Chronological `train` (`17501` rows), `val` (`8712` rows), and `test` (`10996` rows) partitions with shaded `48h`/`48h` embargo gaps and Nov–Jan smog seasons confirming full winter coverage in every split.
+*Explanation (live snapshot):* Chronological `train` (`17501` rows), `val` (`8712` rows), and `test` (`11470` rows) partitions with shaded `48h`/`48h` embargo gaps and Nov–Jan smog seasons confirming full winter coverage in every split.
 
 ![Rows per Split per Month](../assets/preprocess/p4_rows_per_month.png)
 
@@ -280,25 +284,25 @@ Embargo gaps verified: `train -> val = 48h`, `val -> test = 48h`. All 6 hard ver
 
 ![Per-Split Distribution — AQI vs Wind Speed](../assets/preprocess/p4_split_distributions.png)
 
-*Explanation (live snapshot):* Per-split boxplots compare `aqi` (`train` median `153.0` -> `test` `159.0`, `3.9%`) against `wind_speed` (`train` median `2.09` -> `test` `1.47 m/s`, `-29.7%`), tracking live distribution shift across splits.
+*Explanation (live snapshot):* Per-split boxplots compare `aqi` (`train` median `153.0` -> `test` `159.0`, `3.9%`) against `wind_speed` (`train` median `2.09` -> `test` `1.46 m/s`, `-30.1%`), tracking live distribution shift across splits.
 
 ### Baseline Metrics (Value-at-`t` Persistence, Original Units)
 
 | Target | Train RMSE | Val RMSE | Test RMSE | Test MAE | Test R² |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `y_aqi` | 24.3008 | 38.4258 | 28.4554 | 19.5127 | 0.6458 |
-| `y_temp` | 1.9207 | 1.9833 | 1.9722 | 1.3493 | 0.938 |
-| `y_humidity` | 10.2221 | 10.5293 | 9.9783 | 7.0456 | 0.7756 |
-| `y_uv_index` | 0.5894 | 0.6864 | 0.515 | 0.1861 | 0.9382 |
-| `y_wind_speed` | 1.3811 | 1.1557 | 1.0789 | 0.8017 | -0.3742 |
-| `y_wind_u` | 2.0736 | 1.665 | 1.5486 | 1.1655 | -0.1214 |
-| `y_wind_v` | 1.8115 | 1.4796 | 1.3091 | 0.9477 | -0.3891 |
-| `y_raining` | 0.3333 | 0.3124 | 0.3221 | 0.1038 | -0.5726 |
-| `y_rain_wet_mm` | 2.7163 | 2.7186 | 2.0767 | 1.0068 | -0.4913 |
+| `y_aqi` | 24.3008 | 38.4258 | 29.6353 | 20.0108 | 0.6251 |
+| `y_temp` | 1.9207 | 1.9833 | 1.9515 | 1.337 | 0.9413 |
+| `y_humidity` | 10.2221 | 10.5293 | 9.9609 | 7.0423 | 0.7745 |
+| `y_uv_index` | 0.5894 | 0.6864 | 0.5091 | 0.1837 | 0.938 |
+| `y_wind_speed` | 1.3811 | 1.1557 | 1.0706 | 0.7968 | -0.3816 |
+| `y_wind_u` | 2.0736 | 1.665 | 1.5461 | 1.1664 | -0.1326 |
+| `y_wind_v` | 1.8115 | 1.4796 | 1.2975 | 0.9402 | -0.3837 |
+| `y_raining` | 0.3333 | 0.3124 | 0.3191 | 0.1018 | -0.5786 |
+| `y_rain_wet_mm` | 2.7163 | 2.7186 | 2.0586 | 0.9923 | -0.4867 |
 
 ![Baseline RMSE by Split](../assets/preprocess/p4_baseline_rmse.png)
 
-*Explanation (live snapshot):* Persistence (`value-at-t`) baseline RMSE across all continuous targets (e.g. test `y_aqi=28.4554`, `y_temp=1.9722`, `y_wind_speed=1.0789`), providing the live original-unit benchmark every trained model must beat.
+*Explanation (live snapshot):* Persistence (`value-at-t`) baseline RMSE across all continuous targets (e.g. test `y_aqi=29.6353`, `y_temp=1.9515`, `y_wind_speed=1.0706`), providing the live original-unit benchmark every trained model must beat.
 
 ---
 

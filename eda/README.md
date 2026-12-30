@@ -59,19 +59,19 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 ## Dataset Overview & Hourly Availability
 
-*Generated dynamically on **2026-12-06 03:21 UTC** from the live dataset snapshot.*
+*Generated dynamically on **2026-12-30 05:48 UTC** from the live dataset snapshot.*
 
 | Metric | Value |
 | --- | --- |
-| Total Hourly Rows | `37387` |
+| Total Hourly Rows | `37851` |
 | Columns | `32` |
-| Time Range | `2022-09-01 00:00:00` -> `2026-12-05 23:45:00` |
+| Time Range | `2022-09-01 00:00:00` -> `2026-12-24 23:00:00` |
 | Missing Columns (raw) | `0` |
 | Time Gaps (>1h) | `0` |
 
 ![Hourly Timestamp Availability Heatmap](../assets/eda/eda_time_continuity.png)
 
-*Explanation (live snapshot):* Exact 24h × Calendar Day availability heatmap across `37387` rows (`2022-09-01 00:00:00` to `2026-12-05 23:45:00`), showing `0` multi-hour gap(s) and `0` column(s) with nulls. Any missing hour appears as a red cell immediately when re-running `uv run atmos eda`.
+*Explanation (live snapshot):* Exact 24h × Calendar Day availability heatmap across `37851` rows (`2022-09-01 00:00:00` to `2026-12-24 23:00:00`), showing `0` multi-hour gap(s) and `0` column(s) with nulls. Any missing hour appears as a red cell immediately when re-running `uv run atmos eda`.
 
 ---
 
@@ -81,26 +81,26 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 | --- | ---: |
 | `aqi_out_of_range` | 9 |
 | `o3_negative` | 4 |
-| `uv_nonzero_at_night` | 42 |
+| `uv_nonzero_at_night` | 49 |
 | `wind_gust_lt_speed` | 94 |
 
 | Column | Flagged | Share (%) | Isolated |
 | --- | ---: | ---: | ---: |
-| `pm25` | 44 | 0.118% | 9 |
-| `pm10` | 87 | 0.233% | 17 |
+| `pm25` | 44 | 0.116% | 9 |
+| `pm10` | 87 | 0.23% | 17 |
 | `no2` | 17 | 0.045% | 3 |
-| `co` | 115 | 0.308% | 9 |
-| `so2` | 50 | 0.134% | 7 |
-| `o3` | 213 | 0.57% | 8 |
-| `aod` | 178 | 0.476% | 52 |
-| `dust` | 150 | 0.401% | 23 |
+| `co` | 115 | 0.304% | 9 |
+| `so2` | 50 | 0.132% | 7 |
+| `o3` | 222 | 0.587% | 8 |
+| `aod` | 180 | 0.476% | 54 |
+| `dust` | 157 | 0.415% | 23 |
 | `temp` | 0 | 0.0% | 0 |
-| `pressure` | 28 | 0.075% | 5 |
-| `wind_speed` | 30 | 0.08% | 24 |
+| `pressure` | 28 | 0.074% | 5 |
+| `wind_speed` | 30 | 0.079% | 24 |
 
 ![Flagged Spikes Overview](../assets/eda/eda_spikes_overview.png)
 
-*Explanation (live snapshot):* Physical checks found `149` minor row-wise anomalies, and rolling-MAD (`window=25`, `k=8`) flagged at most `0.57%` of rows per column (`0` in `temp`). Because flagged points correspond to real convective gusts, summer dust storms, and winter smog inversions, all spikes are retained.
+*Explanation (live snapshot):* Physical checks found `156` minor row-wise anomalies, and rolling-MAD (`window=25`, `k=8`) flagged at most `0.587%` of rows per column (`0` in `temp`). Because flagged points correspond to real convective gusts, summer dust storms, and winter smog inversions, all spikes are retained.
 
 ---
 
@@ -110,20 +110,20 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Column | Skew | Kurtosis | p1 | p5 | p50 | p95 | p99 | Max |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `aqi` | 0.889 | 2.512 | 72.0 | 87.0 | 155.0 | 243.0 | 294.0 | 538.0 |
-| `pm25` | 1.724 | 3.437 | 13.4 | 21.2 | 56.0 | 177.4 | 249.6 | 365.1 |
-| `pm10` | 2.232 | 9.38 | 17.5 | 31.1 | 85.2 | 242.1 | 355.8 | 890.3 |
-| `no2` | 1.458 | 2.887 | 2.3 | 4.1 | 31.7 | 115.9 | 165.1 | 317.7 |
-| `co` | 3.153 | 15.086 | 230.0 | 304.0 | 806.0 | 3447.0 | 6306.0 | 12926.0 |
-| `so2` | 2.001 | 5.378 | 5.1 | 6.8 | 14.5 | 41.8 | 60.5 | 109.1 |
-| `o3` | 0.596 | -0.745 | 0.0 | 4.0 | 71.0 | 210.0 | 238.0 | 332.0 |
-| `dust` | 5.701 | 45.614 | 0.0 | 1.0 | 11.0 | 164.0 | 437.0 | 1306.0 |
-| `aod` | 1.345 | 3.072 | 0.12 | 0.18 | 0.52 | 1.24 | 1.67 | 4.38 |
-| `temp` | -0.241 | -0.684 | 5.8 | 9.4 | 25.2 | 36.3 | 40.4 | 46.2 |
-| `humidity` | -0.408 | -0.73 | 14.0 | 24.0 | 67.0 | 95.0 | 99.0 | 100.0 |
-| `pressure` | -0.094 | -1.079 | 994.4 | 997.2 | 1009.5 | 1020.3 | 1022.7 | 1028.6 |
-| `wind_speed` | 1.18 | 3.043 | 0.2 | 0.47 | 1.84 | 3.89 | 5.41 | 9.98 |
-| `shortwave_rad` | 1.081 | -0.254 | 0.0 | 0.0 | 0.0 | 734.5 | 840.3 | 920.3 |
+| `aqi` | 0.907 | 2.618 | 72.0 | 87.0 | 155.0 | 243.0 | 295.0 | 538.0 |
+| `pm25` | 1.738 | 3.556 | 13.5 | 21.3 | 56.2 | 178.3 | 250.5 | 365.1 |
+| `pm10` | 2.228 | 9.323 | 17.6 | 31.1 | 85.2 | 242.1 | 356.7 | 890.3 |
+| `no2` | 1.455 | 2.885 | 2.3 | 4.1 | 31.8 | 115.75 | 164.55 | 317.7 |
+| `co` | 3.137 | 14.969 | 230.0 | 305.0 | 815.0 | 3452.0 | 6266.0 | 12926.0 |
+| `so2` | 2.024 | 5.569 | 5.1 | 6.9 | 14.6 | 42.1 | 61.3 | 109.1 |
+| `o3` | 0.602 | -0.736 | 0.0 | 4.0 | 71.0 | 209.0 | 238.0 | 332.0 |
+| `dust` | 5.733 | 46.145 | 0.0 | 0.0 | 11.0 | 163.0 | 430.5 | 1306.0 |
+| `aod` | 1.339 | 3.012 | 0.12 | 0.18 | 0.52 | 1.24 | 1.67 | 4.38 |
+| `temp` | -0.218 | -0.719 | 5.9 | 9.4 | 25.1 | 36.3 | 40.4 | 46.2 |
+| `humidity` | -0.419 | -0.717 | 14.0 | 24.0 | 67.0 | 95.0 | 99.0 | 100.0 |
+| `pressure` | -0.115 | -1.085 | 994.4 | 997.2 | 1009.7 | 1020.3 | 1022.7 | 1028.6 |
+| `wind_speed` | 1.187 | 3.074 | 0.2 | 0.47 | 1.84 | 3.89 | 5.41 | 9.98 |
+| `shortwave_rad` | 1.088 | -0.232 | 0.0 | 0.0 | 0.0 | 733.4 | 839.5 | 920.3 |
 
 ![Raw Numerical Feature Distributions](../assets/eda/eda_numeric_distributions.png)
 
@@ -137,16 +137,16 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Column | Skew Before | YJ Lambda | Skew After YJ | Skew After `log1p` |
 | --- | ---: | ---: | ---: | ---: |
-| `rain_mm` | 14.363 | -23.5822 | 3.28 | 7.506 |
-| `dust` | 5.701 | -0.0976 | 0.032 | 0.324 |
-| `co` | 3.153 | -0.2072 | 0.012 | 0.421 |
-| `pm10` | 2.232 | 0.1142 | 0.022 | -0.328 |
-| `so2` | 2.001 | -0.1507 | -0.025 | 0.297 |
-| `pm25` | 1.724 | 0.0485 | 0.008 | -0.126 |
-| `no2` | 1.458 | 0.1933 | -0.048 | -0.417 |
-| `aod` | 1.345 | -1.2756 | 0.047 | 0.664 |
-| `wind_speed` | 1.18 | 0.0926 | 0.001 | -0.102 |
-| `wind_gust` | 1.191 | 0.1223 | 0.003 | -0.159 |
+| `dust` | 5.733 | -0.0982 | 0.032 | 0.326 |
+| `co` | 3.137 | -0.2027 | 0.012 | 0.411 |
+| `pm10` | 2.228 | 0.1135 | 0.022 | -0.325 |
+| `so2` | 2.024 | -0.1506 | -0.025 | 0.297 |
+| `pm25` | 1.738 | 0.0483 | 0.008 | -0.125 |
+| `no2` | 1.455 | 0.1959 | -0.048 | -0.423 |
+| `wind_speed` | 1.187 | 0.0881 | 0.001 | -0.097 |
+| `wind_gust` | 1.197 | 0.1204 | 0.003 | -0.156 |
+| `rain_mm` | 14.451 | -23.867 | 3.294 | 7.552 |
+| `aod` | 1.339 | -1.2815 | 0.049 | 0.664 |
 
 ![Skewed Distributions — Raw vs Yeo-Johnson vs log1p](../assets/eda/eda_distributions_yj_log1p.png)
 
@@ -156,16 +156,16 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Band | Hours | Share (%) |
 | --- | ---: | ---: |
-| Unhealthy | 16107 | 43.08% |
-| USG | 11419 | 30.54% |
-| Very Unhealthy | 4862 | 13.0% |
-| Moderate | 4689 | 12.54% |
-| Hazardous | 266 | 0.71% |
+| Unhealthy | 16470 | 43.51% |
+| USG | 11457 | 30.27% |
+| Very Unhealthy | 4905 | 12.96% |
+| Moderate | 4689 | 12.39% |
+| Hazardous | 286 | 0.76% |
 | Good | 44 | 0.12% |
 
 ![Domain-Binned Categorical Distributions](../assets/eda/eda_categorical_bins.png)
 
-*Explanation (live snapshot):* Dominant EPA AQI band is `Unhealthy` (`43.08%`; median AQI = `155.0`), while wet hours (`>= 0.1 mm`) occur on only `7.36%` of the timeline.
+*Explanation (live snapshot):* Dominant EPA AQI band is `Unhealthy` (`43.51%`; median AQI = `155.0`), while wet hours (`>= 0.1 mm`) occur on only `7.29%` of the timeline.
 
 ---
 
@@ -173,17 +173,17 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Column | Hour Min | Hour Max | Weekday Spread (%) | Month Min | Month Max |
 | --- | --- | --- | ---: | --- | --- |
-| `aqi` | 06h (152.0) | 18h (172.0) | 1.9% | M04 (103.0) | M01 (221.0) |
-| `pm25` | 15h (39.8) | 22h (72.2) | 6.3% | M04 (32.0) | M01 (133.8) |
-| `pm10` | 15h (64.7) | 23h (102.2) | 3.5% | M04 (53.0) | M01 (167.6) |
-| `no2` | 13h (5.2) | 21h (77.0) | 8.1% | M05 (18.4) | M12 (60.0) |
-| `temp` | 06h (20.1) | 14h (30.8) | 0.8% | M01 (10.5) | M06 (32.5) |
-| `humidity` | 15h (44.0) | 06h (85.0) | 3.0% | M05 (37.0) | M01 (87.0) |
-| `pressure` | 16h (1008.0) | 09h (1011.5) | 0.0% | M07 (999.0) | M01 (1018.8) |
+| `aqi` | 00h (152.0) | 18h (172.0) | 1.3% | M04 (103.0) | M01 (221.0) |
+| `pm25` | 15h (39.9) | 23h (72.4) | 6.0% | M04 (32.0) | M01 (133.8) |
+| `pm10` | 15h (64.7) | 23h (102.4) | 2.9% | M04 (53.0) | M01 (167.6) |
+| `no2` | 13h (5.3) | 21h (76.9) | 7.2% | M05 (18.4) | M01 (58.3) |
+| `temp` | 06h (19.9) | 14h (30.6) | 1.2% | M01 (10.5) | M06 (32.5) |
+| `humidity` | 15h (44.0) | 06h (85.0) | 1.5% | M05 (37.0) | M01 (87.0) |
+| `pressure` | 16h (1008.0) | 10h (1011.6) | 0.1% | M07 (999.0) | M01 (1018.8) |
 
 ![Air Quality Temporal Profiles](../assets/eda/eda_temporal_aq.png)
 
-*Explanation (live snapshot):* Combustion pollutants peak overnight and trough in afternoon mixing while `o3` mirrors them; weekday spread stays low (max `8.1%`), whereas monthly curves separate winter smog from summer dust/ozone.
+*Explanation (live snapshot):* Combustion pollutants peak overnight and trough in afternoon mixing while `o3` mirrors them; weekday spread stays low (max `7.2%`), whereas monthly curves separate winter smog from summer dust/ozone.
 
 ![Weather Temporal Profiles](../assets/eda/eda_temporal_weather.png)
 
@@ -201,7 +201,7 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 | `2023-24` | 3648 | 172.0 | 235.0 |
 | `2024-25` | 3624 | 174.0 | 253.0 |
 | `2025-26` | 3624 | 181.0 | 248.0 |
-| `2026-27` | 1603 | 169.0 | 256.0 |
+| `2026-27` | 2067 | 169.0 | 251.0 |
 
 ![Year-over-Year Smog Comparison](../assets/eda/eda_yoy_smog.png)
 
@@ -211,19 +211,19 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | column | trend_share_% | daily_24h_share_% | weekly_168h_share_% | seasonality_total_% | residual_share_% | trend_vs_obs_% | seas_vs_obs_% | resid_vs_obs_% |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `aqi` | 68.7 | 5.85 | 2.47 | 8.32 | 22.98 | 64.09 | 7.43 | 21.43 |
-| `pm25` | 59.44 | 15.8 | 3.03 | 18.83 | 21.73 | 58.1 | 15.98 | 21.24 |
-| `pm10` | 45.26 | 11.97 | 4.13 | 16.1 | 38.64 | 43.1 | 13.83 | 36.8 |
-| `no2` | 27.61 | 42.96 | 3.53 | 46.49 | 25.9 | 27.9 | 43.33 | 26.17 |
-| `co` | 48.11 | 22.23 | 2.95 | 25.18 | 26.71 | 47.66 | 21.68 | 26.46 |
-| `so2` | 52.66 | 11.36 | 3.58 | 14.94 | 32.41 | 52.24 | 12.74 | 32.15 |
-| `o3` | 9.4 | 78.65 | 1.88 | 80.53 | 10.07 | 9.64 | 80.09 | 10.33 |
-| `dust` | 42.38 | 6.81 | 4.62 | 11.43 | 46.19 | 40.34 | 10.03 | 43.97 |
-| `aod` | 55.46 | 2.87 | 3.3 | 6.17 | 38.36 | 50.38 | 5.14 | 34.85 |
+| `aqi` | 68.48 | 5.78 | 2.53 | 8.31 | 23.21 | 63.67 | 7.4 | 21.58 |
+| `pm25` | 60.07 | 14.77 | 2.69 | 17.46 | 22.47 | 57.83 | 14.84 | 21.63 |
+| `pm10` | 45.6 | 11.48 | 3.95 | 15.44 | 38.96 | 43.07 | 13.31 | 36.8 |
+| `no2` | 27.74 | 42.46 | 3.25 | 45.71 | 26.55 | 27.75 | 42.3 | 26.56 |
+| `co` | 47.76 | 21.82 | 3.14 | 24.96 | 27.28 | 47.4 | 21.61 | 27.07 |
+| `so2` | 52.06 | 11.11 | 3.97 | 15.08 | 32.86 | 51.46 | 13.13 | 32.48 |
+| `o3` | 9.69 | 78.42 | 1.38 | 79.8 | 10.52 | 9.82 | 78.0 | 10.66 |
+| `dust` | 42.43 | 6.8 | 4.63 | 11.43 | 46.14 | 40.4 | 10.03 | 43.93 |
+| `aod` | 55.36 | 2.81 | 3.56 | 6.37 | 38.28 | 50.39 | 5.33 | 34.85 |
 
 ![MSTL Multi-Seasonal Decomposition](../assets/eda/eda_mstl_components.png)
 
-*Explanation (live snapshot):* MSTL confirms weekly (168h) seasonality is negligible everywhere (max `4.62%`), justifying dropping weekday features and 168-hour lags. `o3` and `no2` are diurnal-dominated, `aqi`/`pm25`/`aod` are trend-dominated, and `dust`/`pm10` are residual/weather-event dominated.
+*Explanation (live snapshot):* MSTL confirms weekly (168h) seasonality is negligible everywhere (max `4.63%`), justifying dropping weekday features and 168-hour lags. `o3` and `no2` are diurnal-dominated, `aqi`/`pm25`/`aod` are trend-dominated, and `dust`/`pm10` are residual/weather-event dominated.
 
 ---
 
@@ -233,11 +233,11 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Column | ACF 1h | ACF 24h | ACF 48h | ACF 168h | First ACF < 0.2 | Sig 24h PACF Lags |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| `aqi` | 0.992 | 0.808 | 0.667 | 0.498 | None | `[24, 48, 72, 96, 120, 144, 168]` |
-| `pm25` | 0.98 | 0.811 | 0.708 | 0.559 | None | `[24, 48, 72, 96, 120, 144, 168]` |
-| `o3` | 0.949 | 0.914 | 0.88 | 0.849 | 6 | `[24, 48, 72, 96, 120, 144, 168]` |
-| `temp` | 0.988 | 0.972 | 0.955 | 0.911 | None | `[24, 48, 72]` |
-| `wind_speed` | 0.791 | 0.329 | 0.204 | 0.177 | 30 | `[24, 48, 72, 96, 120, 144]` |
+| `aqi` | 0.991 | 0.802 | 0.66 | 0.495 | None | `[24, 48, 72, 96, 120, 144, 168]` |
+| `pm25` | 0.98 | 0.803 | 0.696 | 0.548 | None | `[24, 48, 72, 96, 120, 144, 168]` |
+| `o3` | 0.949 | 0.913 | 0.879 | 0.845 | 6 | `[24, 48, 72, 96, 120, 144, 168]` |
+| `temp` | 0.988 | 0.972 | 0.955 | 0.91 | None | `[24, 48, 72]` |
+| `wind_speed` | 0.792 | 0.33 | 0.204 | 0.18 | 30 | `[24, 48, 72, 96, 120, 144]` |
 
 ![Autocorrelation (ACF) & Partial Autocorrelation (PACF)](../assets/eda/eda_acf_pacf.png)
 
@@ -247,24 +247,24 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Column | Series | ADF Stat | ADF p | KPSS Stat | KPSS p | Verdict |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| `aqi` | `raw` | -11.577 | 0.0 | 0.429 | 0.0645 | `stationary` |
-| `aqi` | `deseasonalized` | -10.322 | 0.0 | 0.428 | 0.0649 | `stationary` |
-| `pm25` | `raw` | -9.873 | 0.0 | 0.476 | 0.047 | `cycle_or_trend_stationary` |
-| `pm25` | `deseasonalized` | -9.404 | 0.0 | 0.465 | 0.0495 | `cycle_or_trend_stationary` |
-| `pm10` | `raw` | -13.398 | 0.0 | 1.016 | 0.01 | `cycle_or_trend_stationary` |
-| `pm10` | `deseasonalized` | -12.521 | 0.0 | 1.007 | 0.01 | `cycle_or_trend_stationary` |
-| `no2` | `raw` | -12.455 | 0.0 | 2.485 | 0.01 | `cycle_or_trend_stationary` |
-| `no2` | `deseasonalized` | -11.401 | 0.0 | 2.116 | 0.01 | `cycle_or_trend_stationary` |
-| `co` | `raw` | -10.118 | 0.0 | 3.223 | 0.01 | `cycle_or_trend_stationary` |
-| `co` | `deseasonalized` | -9.343 | 0.0 | 3.074 | 0.01 | `cycle_or_trend_stationary` |
-| `so2` | `raw` | -11.327 | 0.0 | 2.421 | 0.01 | `cycle_or_trend_stationary` |
-| `so2` | `deseasonalized` | -10.623 | 0.0 | 2.395 | 0.01 | `cycle_or_trend_stationary` |
-| `o3` | `raw` | -9.334 | 0.0 | 2.492 | 0.01 | `cycle_or_trend_stationary` |
-| `o3` | `deseasonalized` | -8.944 | 0.0 | 1.652 | 0.01 | `cycle_or_trend_stationary` |
-| `dust` | `raw` | -14.755 | 0.0 | 1.89 | 0.01 | `cycle_or_trend_stationary` |
-| `dust` | `deseasonalized` | -13.569 | 0.0 | 1.881 | 0.01 | `cycle_or_trend_stationary` |
-| `aod` | `raw` | -13.723 | 0.0 | 0.225 | 0.1 | `stationary` |
-| `aod` | `deseasonalized` | -12.441 | 0.0 | 0.226 | 0.1 | `stationary` |
+| `aqi` | `raw` | -11.31 | 0.0 | 0.447 | 0.057 | `stationary` |
+| `aqi` | `deseasonalized` | -10.063 | 0.0 | 0.444 | 0.058 | `stationary` |
+| `pm25` | `raw` | -9.652 | 0.0 | 0.472 | 0.0481 | `cycle_or_trend_stationary` |
+| `pm25` | `deseasonalized` | -9.157 | 0.0 | 0.46 | 0.0514 | `stationary` |
+| `pm10` | `raw` | -13.522 | 0.0 | 0.985 | 0.01 | `cycle_or_trend_stationary` |
+| `pm10` | `deseasonalized` | -12.634 | 0.0 | 0.977 | 0.01 | `cycle_or_trend_stationary` |
+| `no2` | `raw` | -12.563 | 0.0 | 2.391 | 0.01 | `cycle_or_trend_stationary` |
+| `no2` | `deseasonalized` | -11.571 | 0.0 | 2.057 | 0.01 | `cycle_or_trend_stationary` |
+| `co` | `raw` | -10.256 | 0.0 | 3.069 | 0.01 | `cycle_or_trend_stationary` |
+| `co` | `deseasonalized` | -9.577 | 0.0 | 2.929 | 0.01 | `cycle_or_trend_stationary` |
+| `so2` | `raw` | -11.237 | 0.0 | 2.22 | 0.01 | `cycle_or_trend_stationary` |
+| `so2` | `deseasonalized` | -10.815 | 0.0 | 2.204 | 0.01 | `cycle_or_trend_stationary` |
+| `o3` | `raw` | -9.397 | 0.0 | 2.081 | 0.01 | `cycle_or_trend_stationary` |
+| `o3` | `deseasonalized` | -9.176 | 0.0 | 1.331 | 0.01 | `cycle_or_trend_stationary` |
+| `dust` | `raw` | -14.84 | 0.0 | 1.765 | 0.01 | `cycle_or_trend_stationary` |
+| `dust` | `deseasonalized` | -13.65 | 0.0 | 1.757 | 0.01 | `cycle_or_trend_stationary` |
+| `aod` | `raw` | -13.718 | 0.0 | 0.233 | 0.1 | `stationary` |
+| `aod` | `deseasonalized` | -12.462 | 0.0 | 0.232 | 0.1 | `stationary` |
 
 ![30-Day Rolling Mean & Std — Air Quality](../assets/eda/eda_rolling_aq.png)
 
@@ -274,11 +274,11 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Column | Series | ADF Stat | ADF p | KPSS Stat | KPSS p | Verdict |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| `temp` | `raw` | -3.86 | 0.0023 | 1.418 | 0.01 | `cycle_or_trend_stationary` |
-| `humidity` | `raw` | -8.193 | 0.0 | 0.391 | 0.0812 | `stationary` |
-| `pressure` | `raw` | -4.744 | 0.0001 | 0.76 | 0.01 | `cycle_or_trend_stationary` |
-| `wind_speed` | `raw` | -16.97 | 0.0 | 6.294 | 0.01 | `cycle_or_trend_stationary` |
-| `shortwave_rad` | `raw` | -8.178 | 0.0 | 0.533 | 0.0341 | `cycle_or_trend_stationary` |
+| `temp` | `raw` | -3.826 | 0.0027 | 1.11 | 0.01 | `cycle_or_trend_stationary` |
+| `humidity` | `raw` | -8.256 | 0.0 | 0.351 | 0.0984 | `stationary` |
+| `pressure` | `raw` | -4.729 | 0.0001 | 0.677 | 0.0156 | `cycle_or_trend_stationary` |
+| `wind_speed` | `raw` | -17.025 | 0.0 | 6.651 | 0.01 | `cycle_or_trend_stationary` |
+| `shortwave_rad` | `raw` | -8.249 | 0.0 | 0.432 | 0.0633 | `stationary` |
 
 ![30-Day Rolling Mean & Std — Weather](../assets/eda/eda_rolling_weather.png)
 
@@ -293,9 +293,9 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 | Column A | Column B | Pearson `r` |
 | --- | --- | ---: |
 | `pressure` | `surface_pressure` | 0.9981 |
-| `weather_code` | `raining` | 0.9904 |
-| `uv_index` | `uv_clear_sky` | 0.9739 |
-| `temp` | `feels_like` | 0.972 |
+| `weather_code` | `raining` | 0.9856 |
+| `uv_index` | `uv_clear_sky` | 0.9737 |
+| `temp` | `feels_like` | 0.9724 |
 | `shortwave_rad` | `direct_rad` | 0.9707 |
 
 ![Pearson and Spearman Correlation Matrices](../assets/eda/eda_corr_heatmaps.png)
@@ -330,14 +330,14 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 
 | Column | PSI (Val) | PSI (Test) | KS (Test) | Status |
 | --- | ---: | ---: | ---: | --- |
-| `aqi` | 0.0787 | 0.0308 | 0.0511 | OK |
-| `temp` | 0.0629 | 0.0552 | 0.0979 | OK |
-| `rain_mm` | 0.0 | 0.0 | 0.017 | OK |
-| `raining` | 0.0 | 0.0 | 0.0162 | OK |
-| `humidity` | 0.0465 | 0.0168 | 0.0469 | OK |
-| `uv_index` | 0.0038 | 0.0037 | 0.0253 | OK |
-| `wind_speed` | 0.1124 | 0.2077 | 0.2038 | DRIFT |
-| `wind_deg` | 0.0431 | 0.0225 | 0.0509 | OK |
+| `aqi` | 0.0814 | 0.0253 | 0.0482 | OK |
+| `temp` | 0.087 | 0.0521 | 0.0968 | OK |
+| `rain_mm` | 0.0 | 0.0 | 0.0174 | OK |
+| `raining` | 0.0 | 0.0 | 0.0159 | OK |
+| `humidity` | 0.049 | 0.0191 | 0.0454 | OK |
+| `uv_index` | 0.0039 | 0.0044 | 0.0285 | OK |
+| `wind_speed` | 0.1134 | 0.2019 | 0.2024 | DRIFT |
+| `wind_deg` | 0.04 | 0.0162 | 0.0486 | OK |
 
 ---
 
@@ -358,19 +358,19 @@ Logs (including full tracebacks on error) are saved to `log/eda.log`.
 | M09 | 9.39% | 0.2 |
 | M10 | 3.41% | 0.3 |
 | M11 | 1.74% | 0.5 |
-| M12 | 1.16% | 0.2 |
+| M12 | 1.32% | 0.2 |
 
 ![Operational Checks — Rain Seasonality & 24h AQI Movement](../assets/eda/eda_operational_checks.png)
 
-*Explanation (live snapshot):* Rain rate swings from `1.16%` (M12) to `23.76%` (M08, overall `7.36%`), while median 24-hour AQI movement is `14.0` points.
+*Explanation (live snapshot):* Rain rate swings from `1.32%` (M12) to `23.76%` (M08, overall `7.29%`), while median 24-hour AQI movement is `14.0` points.
 
 ---
 
 ## Dataset Verdict & Model Readiness Recommendations
 
 ### Overall Dataset Verdict
-- **Data Quality:** **High.** Continuous hourly ERA5/CAMS archive (`37387` rows, `0` gap(s), `149` minor row-wise bound fixes). Ready for production forecasting once `:15` live timestamps are snapped to UTC hours.
-- **Drift Verdict:** Seven of eight targets are stable across years; flagged/watch drift column(s): `wind_speed (PSI=0.2077)`. Mitigate with a past-only 30-day rolling anomaly and causal exponential recency weights on `train`.
+- **Data Quality:** **High.** Continuous hourly ERA5/CAMS archive (`37851` rows, `0` gap(s), `156` minor row-wise bound fixes). Ready for production forecasting once `:15` live timestamps are snapped to UTC hours.
+- **Drift Verdict:** Seven of eight targets are stable across years; flagged/watch drift column(s): `wind_speed (PSI=0.2019)`. Mitigate with a past-only 30-day rolling anomaly and causal exponential recency weights on `train`.
 
 ### Recommended Split & Feature Policy
 - **Chronological Split (48h embargo gaps):** `train` (`2022-09`–`2024-08`, 2 winters), `val` (`2024-09`–`2025-08`, 1 winter), `test` (`2025-09`–end, 1+ winter) so every partition contains a Nov–Jan smog season and zero 48h lags/24h targets leak across boundaries.

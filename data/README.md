@@ -6,7 +6,7 @@ Hourly weather and air quality datasets for Lahore, built from Open-Meteo.
 
 ![Python](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)
 ![Data Source](https://img.shields.io/badge/data-Open--Meteo-1e88e5)
-![Tests](https://img.shields.io/badge/tests-63%20passed-0A9EDC?logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-72%20passed-0A9EDC?logo=pytest&logoColor=white)
 ![Pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -267,13 +267,14 @@ pip install pytest pytest-cov
 pytest --cov=data --cov-report=term-missing
 ```
 
-The test suite contains 56 unit and behavioral tests under `tests/data/` with 79% statement coverage across the `data` package:
+The test suite contains 72 unit and behavioral tests under `tests/data/` across the `data` package:
 
 - `tests/data/scheme/`: Schema mapping uniqueness, live vs history column parity, exclusion of visibility.
 - `tests/data/core/`: Coordinate bounds, missing environment variables, date range resolution, HTTP retries, exception handling, and API key sanitization.
 - `tests/data/storage/`: Slug formatting, directory creation, CSV writing, and live record deduplication.
 - `tests/data/fetchers/`: Expected column presence, `raining` threshold logic (0.1 mm), payload validation, and hourly fallback extraction.
 - `tests/data/cli/`: CLI argument parsing, type casting, flag validation, and command dispatching.
+- `tests/data/test_ledger.py`: JSONL Forecast Ledger persistence, querying, and `atmos.data` exports.
 
 All tests run without live network calls using mocked HTTP boundaries.
 
